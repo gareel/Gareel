@@ -1,11 +1,19 @@
 ---
 title: Getting started
-description: Run Gareel, connect a model and start your first chat.
+description: Install Gareel, connect a model and start your first chat.
 ---
 
-There is no download yet. Run Gareel from the source code, or build the Windows installer from it.
+## Install Gareel
 
-## Run Gareel
+Gareel runs on Windows.
+
+1. Open the [newest version on GitHub](https://github.com/gareel/Gareel/releases/latest).
+2. Under **Assets**, download `Gareel-Setup-<version>.exe` and open it.
+3. The installer is not signed yet, so Windows may warn about an unknown publisher. Choose **More info**, then **Run anyway**.
+
+Gareel updates itself after that. Uninstalling keeps your chats and settings.
+
+## Run it from the source code
 
 You need [Node.js](https://nodejs.org/) 22 or newer.
 
@@ -16,7 +24,7 @@ npm run dev
 
 `npm install` also downloads the Python runtime that Gareel uses to run code.
 
-To install Gareel like any other Windows program, run `npm run dist` and open the installer it makes in the `dist` folder. Chats and settings are the same either way, and uninstalling keeps them.
+To build the installer yourself, run `npm run dist`. It ends up in the `dist` folder. Chats and settings are the same as in the installed app.
 
 ## Add a model
 
