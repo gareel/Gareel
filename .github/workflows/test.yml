@@ -1,0 +1,49 @@
+# Checks every pull request, and main after a merge.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # The release runs the same checks first.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    # Gareel is made for Windows, so it is tested there.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      # Actions are pinned to a commit, so nobody can change what runs here behind a version number.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prettier --check --end-of-line auto src scripts tests
+      - run: npm run build
+      - run: npm test
+
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+      - run: npm run build

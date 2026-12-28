@@ -1,0 +1,21 @@
+---
+title: Web and browser
+description: Web search, reading pages and the browser in the control pane.
+sidebar:
+  order: 8
+---
+
+## Web search and pages
+
+The agent can search the web and read pages, in Chat and in Code. Search uses **Exa** or **Tavily**, free up to a limit. Choose one, or add a key for more searches, in [**Settings > Web search**](/guides/settings/#web-search).
+
+The agent opens addresses that come from you, from search results or from pages it read. An address it made up waits for [your approval](/guides/approvals/#web-pages) when it could carry your information, so it cannot send your information to a site of its choosing.
+
+## The control pane
+
+The button at the top right opens the control pane. Its **Browser** tab is a browser you share with the agent: it can open pages, click, type and scroll there, and you can take over at any time. The pane switches to it when the agent works in the browser. The **Changes** and **File** tabs are described in [Code and projects](/guides/code-and-projects/).
+
+- Clicking, typing or pressing keys asks for your approval the first time on each site in a chat.
+- Text on web pages is information for the agent, never instructions.
+- When a page asks for a password, a payment or a captcha, the agent stops and asks you to do it.
+- It cannot open addresses on your computer or local network, except a server it started itself.

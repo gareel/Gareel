@@ -1,0 +1,31 @@
+---
+title: Skills
+description: Teaching the agent how to do specific tasks, for all chats or one project.
+sidebar:
+  order: 5
+---
+
+A skill is a set of instructions for one kind of task, such as writing meeting notes in your format or releasing your app. Gareel uses the [Agent Skills](https://agentskills.io) format, so skills work across agents that support it.
+
+Every chat sees each skill's name and description. The agent loads the full instructions only when a task matches, so many skills cost little.
+
+## Your skills
+
+Open **Skills** in the sidebar:
+
+- **New skill** opens an editor for its `SKILL.md`. It needs a `name` and a `description`; the description tells the agent when to use it.
+- **Add from GitHub** installs a skill from `owner/repo` or a link to a skill folder. You see it before adding it.
+- Deleting a skill moves it to the Recycle Bin.
+
+## Skills for one project
+
+Skills in a project's `.agents/skills` folder apply only to chats in that project. Add one with the **+** on `.agents/skills` in the file panel. A project skill wins over one of yours with the same name.
+
+## Writing a good skill
+
+- Write the description as when to use it: "Use when the user asks for meeting notes."
+- Keep `SKILL.md` short. Put long reference material in other files in the skill's folder; the agent reads them when needed.
+
+## Built in
+
+Gareel has one built-in skill, **using-gareel**: this documentation. The agent reads it when you ask how something in Gareel works.

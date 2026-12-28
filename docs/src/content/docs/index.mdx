@@ -1,0 +1,28 @@
+---
+title: Gareel
+description: A lightweight, open desktop AI agent. Bring your own key.
+template: splash
+hero:
+  tagline: A lightweight desktop AI agent. Bring your own key, choose your own model.
+  actions:
+    - text: Get started
+      link: /getting-started/
+      icon: right-arrow
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components'
+
+<CardGrid>
+  <Card title="Your key, your model" icon="seti:config">
+    Connect Anthropic or any OpenAI-compatible endpoint. Gareel has no default provider and no account.
+  </Card>
+  <Card title="Works in your folders" icon="open-book">
+    Reads, writes and edits files in the folder you choose. Undo puts changes back.
+  </Card>
+  <Card title="Web and browser" icon="random">
+    Searches and reads the web, and uses a browser pane that you share with it.
+  </Card>
+  <Card title="You approve what matters" icon="approve-check">
+    Changes, clicks on new sites and commands wait for your approval.
+  </Card>
+</CardGrid>

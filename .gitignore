@@ -1,0 +1,12 @@
+node_modules
+dist
+out
+.DS_Store
+.eslintcache
+*.log*
+*.tsbuildinfo
+resources/python
+resources/THIRD-PARTY-LICENSES.txt
+
+# Internal working brief; the README is the public version.
+DESIGN_PROMPT.md

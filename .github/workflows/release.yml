@@ -1,0 +1,62 @@
+# Builds the installer of the version in package.json and puts it in a draft release.
+# Started by hand: Actions > Release > Run workflow. Nobody gets it until the draft is published.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/test.yml
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache here: what goes to users is built from fresh downloads.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          # The installed app needs all three to update.
+          path: |
+            dist/Gareel-Setup-*.exe
+            dist/Gareel-Setup-*.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  # Apart from the build, so no package that runs there can reach the right to publish.
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+      - name: Make the draft release
+        run: |
+          version="$(sed -n 's/^version: //p' latest.yml)"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::error::There is a release or draft v$version already. Raise the version in package.json, or delete the draft."
+            exit 1
+          fi
+          gh release create "v$version" Gareel-Setup-* latest.yml --draft --target "$GITHUB_SHA" --title "Gareel $version" --generate-notes

@@ -1,0 +1,359 @@
+import { getToolName, type DynamicToolUIPart, type ToolUIPart } from 'ai'
+import { Tip } from '@/components/tip'
+import { ChevronRightIcon, Undo2Icon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { Rule } from './AllowedCommands'
+import { call } from './api'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { MessageResponse } from '@/components/ai-elements/message'
+import { Confirmation, ConfirmationAction, ConfirmationActions } from '@/components/ai-elements/confirmation'
+import { Shimmer } from '@/components/ai-elements/shimmer'
+import { HelperStep, TodoStep } from './AgentWork'
+
+type Part = ToolUIPart | DynamicToolUIPart
+type Replacement = { oldText?: string; newText?: string }
+// edits is a list; chats from before that have a single oldText and newText.
+type Input = {
+  path?: string
+  pattern?: string
+  content?: string
+  markdown?: string
+  replace?: boolean
+  code?: string
+  files?: string[]
+  save?: string[]
+  edits?: Replacement[]
+  name?: string
+  note?: string
+  url?: string
+  query?: string
+  ref?: string
+  text?: string
+  submit?: boolean
+  key?: string
+  direction?: string
+  command?: string
+  background?: boolean
+  port?: number
+  id?: string
+  plan?: string
+} & Replacement
+
+const labels: Record<string, string> = {
+  read: 'Read',
+  list: 'List',
+  grep: 'Search',
+  write: 'Write',
+  edit: 'Edit',
+  write_document: 'Document',
+  run_python: 'Python',
+  run_command: 'Command',
+  propose_plan: 'Plan',
+  process_output: 'Read output',
+  stop_process: 'Stop process',
+  skill: 'Skill',
+  remember: 'Memory',
+  search_chats: 'Search chats',
+  web_fetch: 'Read page',
+  web_search: 'Web search',
+  browser_open: 'Open page',
+  browser_snapshot: 'Read browser',
+  browser_click: 'Click',
+  browser_type: 'Type',
+  browser_press: 'Press',
+  browser_scroll: 'Scroll'
+}
+
+const BROWSER_ACTIONS = ['browser_click', 'browser_type', 'browser_press']
+
+// What a waiting browser action would do, and on which site, from the page the pane shows now.
+function BrowserAction({ name, input }: { name: string; input: Input }) {
+  const [target, setTarget] = useState<{ site: string; element: { role: string; name: string } | null } | null>(null)
+  useEffect(() => {
+    void call<{ site: string; element: { role: string; name: string } | null }>('/browser/describe', { ref: input.ref ?? '' })
+      .then(setTarget)
+      .catch(() => setTarget(null))
+  }, [input.ref])
+  const host = (() => {
+    try {
+      return new URL(target?.site ?? '').host
+    } catch {
+      return target?.site ?? ''
+    }
+  })()
+  const element = target?.element ? `${target.element.role} "${target.element.name}"` : input.ref
+  return (
+    <div className="space-y-2 text-sm">
+      <p>
+        {name === 'browser_click' && <>Click {element}</>}
+        {name === 'browser_type' && (
+          <>
+            Type into {element}
+            {input.submit ? ', then press Enter' : ''}
+          </>
+        )}
+        {name === 'browser_press' && <>Press {input.key}</>} on <span className="font-mono text-xs text-foreground">{host || 'the page'}</span>.
+      </p>
+      {name === 'browser_type' && <Block label="Text" text={input.text ?? ''} />}
+      <p className="text-muted-foreground">Approving lets the assistant click and type on {host || 'this site'} for the rest of this chat.</p>
+    </div>
+  )
+}
+
+const Block = ({ label, text, tone = 'bg-muted' }: { label: string; text: string; tone?: string }) => (
+  <div>
+    <h4 className="mb-1 text-xs text-muted-foreground">{label}</h4>
+    <pre className={`max-h-64 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-md p-2 font-mono text-xs ${tone}`}>{text}</pre>
+  </div>
+)
+
+// One tool call, as a step above the reply. It is a quiet line that expands on click;
+// a call that waits on the user is a Confirmation card with Approve and Decline.
+type Props = {
+  part: Part
+  // The project folder, for "Always allow", and whether file changes there wait for approval.
+  folder: string | null
+  allowEdits: boolean
+  onDecision: (approvalId: string, approved: boolean) => void
+  undone: boolean
+  canUndo: boolean
+  onUndo: (toolCallId: string) => Promise<void>
+  // Whether the reply is still being written: a helper left unfinished by Stop is not running.
+  live?: boolean
+}
+
+export function ToolCall(props: Props) {
+  // The task list and helpers have their own look.
+  const name = getToolName(props.part)
+  if (name === 'todo') return <TodoStep part={props.part} />
+  if (name === 'task') return <HelperStep part={props.part} live={props.live ?? false} />
+  return <ToolCallCard {...props} />
+}
+
+// What "Always allow" would cover for a waiting command, as the main process works it out.
+function useRule(command: string | undefined): Rule | null {
+  const [rule, setRule] = useState<Rule | null>(null)
+  useEffect(() => {
+    if (command === undefined) return
+    void call<Rule>('/commands/rule', { command }).then(setRule, () => setRule(null))
+  }, [command])
+  return rule
+}
+
+function ToolCallCard({ part, folder, allowEdits, onDecision, undone, canUndo, onUndo }: Props) {
+  const name = getToolName(part)
+  const input = (part.input ?? {}) as Input
+  const waiting = part.state === 'approval-requested'
+  const connector = name.includes('__')
+  const [open, setOpen] = useState(false)
+  const running = part.state === 'input-streaming' || part.state === 'input-available' || part.state === 'approval-responded'
+  const [undoError, setUndoError] = useState('')
+  const planning = name === 'propose_plan'
+  const rule = useRule(waiting && name === 'run_command' && folder ? input.command : undefined)
+  async function alwaysAllow(approvalId: string) {
+    setUndoError('')
+    try {
+      await call('/commands/allow', { folder, command: input.command })
+      onDecision(approvalId, true)
+    } catch (caught) {
+      setUndoError(caught instanceof Error ? caught.message : String(caught))
+    }
+  }
+  // Python changes files only when it saved some.
+  const saved = part.state === 'output-available' ? ((part.output as { saved?: string[] } | undefined)?.saved ?? []) : []
+  const changed =
+    (name === 'write' || name === 'edit' || name === 'write_document' || (name === 'run_python' && saved.length > 0)) && part.state === 'output-available'
+  const replacements = input.edits ?? [input]
+  // Changes report { message, added, removed }; chats from before that report plain text.
+  const output =
+    part.state === 'output-available'
+      ? (part.output as { message?: string; added?: number; removed?: number; image?: { mediaType: string; data: string } } | string)
+      : undefined
+  // An image the agent looked at.
+  const image = name === 'read' && typeof output === 'object' ? output.image : undefined
+  // Connector results are MCP content: show their text parts.
+  const mcp = output as { content?: { type: string; text?: string }[] } | undefined
+  const result = Array.isArray(mcp?.content)
+    ? mcp.content.map((item) => (item.type === 'text' ? item.text : `[${item.type}]`)).join('\n')
+    : typeof output === 'object'
+      ? output.message
+      : output
+  // Documents are not text, so they have no line counts.
+  const lines = changed && !undone && typeof output === 'object' && typeof output.added === 'number' ? output : undefined
+  const note = part.state === 'output-error' ? 'failed' : part.state === 'output-denied' ? 'declined' : waiting ? 'needs your approval' : undone ? 'undone' : ''
+
+  async function undo() {
+    setUndoError('')
+    await onUndo(part.toolCallId).catch((caught) => setUndoError(caught instanceof Error ? caught.message : String(caught)))
+  }
+
+  const label = labels[name] ?? name.replace('__', ': ')
+
+  const summary =
+    input.command ??
+    input.path ??
+    input.pattern ??
+    input.name ??
+    input.url ??
+    input.query ??
+    (BROWSER_ACTIONS.includes(name) && result ? String(result).split('\n')[0] : undefined) ??
+    (name === 'browser_type' ? `"${input.text}"` : undefined) ??
+    input.key ??
+    input.direction ??
+    (name === 'run_python' ? (input.save?.length ? `saves ${input.save.join(', ')}` : input.files?.join(', ')) : undefined)
+
+  const card = (
+    <Collapsible open={open || waiting} onOpenChange={setOpen}>
+      <div className="group/row flex max-w-full items-center gap-2">
+        <CollapsibleTrigger className="group flex min-w-0 items-center gap-1.5 text-left text-sm text-muted-foreground hover:text-foreground">
+          {running ? (
+            <Shimmer as="span" duration={1.5}>
+              {label}
+            </Shimmer>
+          ) : (
+            <span className={waiting ? 'text-foreground' : ''}>{label}</span>
+          )}
+          {summary && <span className="truncate font-mono text-xs">{summary}</span>}
+          {input.note && <span className="truncate text-xs">{input.note}</span>}
+          {lines && (
+            <span className="font-mono text-xs tabular-nums">
+              <span className="text-green-500">+{lines.added}</span> <span className="text-red-500">-{lines.removed}</span>
+            </span>
+          )}
+          {note && <span className={`shrink-0 whitespace-nowrap ${part.state === 'output-error' ? 'text-destructive' : 'text-foreground'}`}>· {note}</span>}
+          {!waiting && (
+            <ChevronRightIcon className="size-3.5 shrink-0 opacity-0 transition group-hover:opacity-100 group-data-[state=open]:rotate-90 group-data-[state=open]:opacity-100" />
+          )}
+        </CollapsibleTrigger>
+        {changed && canUndo && !undone && (
+          <Tip label="Put the file back as it was before this change">
+            <Button variant="ghost" size="xs" onClick={undo} className="text-muted-foreground">
+              <Undo2Icon />
+              Undo
+            </Button>
+          </Tip>
+        )}
+      </div>
+      {undoError && <p className="mt-1 text-xs text-destructive">{undoError}</p>}
+      <CollapsibleContent className="mt-2 space-y-3">
+        {connector && <Block label="Sends" text={JSON.stringify(part.input ?? {}, null, 2)} />}
+        {name === 'write' && <Block label="New content" text={input.content ?? ''} tone="bg-green-500/10" />}
+        {name === 'run_command' && (
+          <>
+            <Block label="Command" text={input.command ?? ''} />
+            {waiting && (
+              <p className="text-sm text-foreground">
+                This runs on your computer as you, in this chat's folder, with internet access. Undo can't put back what it changes.
+                {input.background &&
+                  ` It keeps running in the background${input.port ? ` and serves localhost:${input.port}` : ''}; you can stop it above the message box.`}
+              </p>
+            )}
+            {rule && (
+              <p className="text-sm text-muted-foreground">
+                <span className="text-foreground">Always allow</span> runs{' '}
+                {rule.wide ? (
+                  <>
+                    every command that starts with <span className="font-mono text-xs text-foreground">{rule.command}</span>
+                  </>
+                ) : (
+                  'exactly this command'
+                )}{' '}
+                in this project without asking.
+              </p>
+            )}
+          </>
+        )}
+        {name === 'run_python' && (
+          <>
+            <Block label="Code" text={input.code ?? ''} />
+            {waiting && (
+              <p className="text-sm text-foreground">
+                Python runs without network or access to your disk. Approving saves {input.save?.join(', ')} in the folder; Undo puts things back.
+              </p>
+            )}
+          </>
+        )}
+        {planning && (
+          <>
+            <div className="max-h-[60vh] overflow-auto text-sm">
+              <MessageResponse>{input.plan ?? ''}</MessageResponse>
+            </div>
+            {waiting && (
+              <p className="text-sm text-muted-foreground">
+                Nothing has changed yet. Once you start, file changes {allowEdits ? 'run without asking' : 'wait for your approval'}. To change the plan, type
+                what should be different.
+              </p>
+            )}
+          </>
+        )}
+        {name === 'write_document' && (
+          <div>
+            <h4 className="mb-1 text-xs text-muted-foreground">Document</h4>
+            <div className="max-h-96 overflow-auto rounded-md border bg-background p-3 text-sm">
+              {/* Like every reply: no images, so nothing loads from an address the model chose. */}
+              <MessageResponse>{input.markdown ?? ''}</MessageResponse>
+            </div>
+            {input.replace && <p className="mt-2 text-sm text-foreground">This replaces the existing file. Its formatting is lost; Undo puts it back.</p>}
+          </div>
+        )}
+        {name === 'edit' &&
+          replacements.map((replacement, index) => {
+            const of = replacements.length > 1 ? ` (${index + 1} of ${replacements.length})` : ''
+            return (
+              <div key={index} className="space-y-3">
+                <Block label={`Remove${of}`} text={replacement?.oldText ?? ''} tone="bg-red-500/10" />
+                <Block label={`Add${of}`} text={replacement?.newText ?? ''} tone="bg-green-500/10" />
+              </div>
+            )
+          })}
+        {waiting && BROWSER_ACTIONS.includes(name) && <BrowserAction name={name} input={input} />}
+        {waiting && (name === 'web_fetch' || name === 'browser_open') && (
+          <p className="text-sm text-muted-foreground">
+            The agent wants to open <span className="break-all font-mono text-xs text-foreground">{input.url}</span>. The agent made up this address, so check
+            it does not carry your information.
+          </p>
+        )}
+        {part.state === 'output-denied' && (
+          <p className="text-sm text-muted-foreground">
+            {name === 'web_fetch' || name === 'browser_open'
+              ? 'The page was not opened.'
+              : BROWSER_ACTIONS.includes(name)
+                ? 'Nothing was done on the page.'
+                : planning
+                  ? 'You did not start this plan.'
+                  : name === 'run_command'
+                    ? 'The command did not run.'
+                    : connector
+                      ? 'The connector was not used.'
+                      : 'Nothing was changed.'}
+          </p>
+        )}
+        {image ? (
+          <img src={`data:${image.mediaType};base64,${image.data}`} alt={input.path ?? ''} className="max-h-96 max-w-full rounded-md border" />
+        ) : (
+          part.state === 'output-available' && !planning && <Block label="Result" text={String(result ?? '')} />
+        )}
+        {part.state === 'output-error' && <Block label="Error" text={part.errorText} tone="bg-destructive/10 text-destructive" />}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+
+  if (!waiting) return card
+  return (
+    <Confirmation approval={part.approval} state={part.state} className="block space-y-3">
+      {card}
+      <ConfirmationActions>
+        <ConfirmationAction variant="outline" onClick={() => onDecision(part.approval.id, false)}>
+          {planning ? 'Keep planning' : 'Decline'}
+        </ConfirmationAction>
+        {rule && (
+          <ConfirmationAction variant="outline" onClick={() => void alwaysAllow(part.approval.id)}>
+            Always allow
+          </ConfirmationAction>
+        )}
+        <ConfirmationAction onClick={() => onDecision(part.approval.id, true)}>{planning ? 'Start' : 'Approve'}</ConfirmationAction>
+      </ConfirmationActions>
+    </Confirmation>
+  )
+}

@@ -1,0 +1,945 @@
+import { AnthropicLogo, types } from './ModelsScreen'
+import { Tip } from '@/components/tip'
+import { useChat } from '@ai-sdk/react'
+import {
+  DefaultChatTransport,
+  type DynamicToolUIPart,
+  type FileUIPart,
+  getToolName,
+  lastAssistantMessageIsCompleteWithApprovalResponses,
+  type LanguageModelUsage,
+  type ToolUIPart,
+  type UIMessage
+} from 'ai'
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ClipboardListIcon,
+  CopyIcon,
+  CpuIcon,
+  FileTextIcon,
+  GitBranchIcon,
+  PaperclipIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  FolderIcon,
+  FolderOpenIcon,
+  SettingsIcon,
+  ShieldCheckIcon,
+  ShieldOffIcon,
+  SquareTerminalIcon,
+  XIcon
+} from 'lucide-react'
+import { TodoList } from './AgentWork'
+import { AllowedCommands } from './AllowedCommands'
+import { Fragment, type MutableRefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { MarkupDialog } from './Markup'
+import { Conversation, ConversationContent, ConversationScrollButton } from '@/components/ai-elements/conversation'
+import {
+  Context,
+  ContextContent,
+  ContextContentBody,
+  ContextContentHeader,
+  ContextInputUsage,
+  ContextOutputUsage,
+  ContextTrigger
+} from '@/components/ai-elements/context'
+import { Message, MessageAction, MessageActions, MessageContent, MessageResponse } from '@/components/ai-elements/message'
+import {
+  PromptInput,
+  PromptInputProvider,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  usePromptInputAttachments,
+  usePromptInputController,
+  useProviderAttachments
+} from '@/components/ai-elements/prompt-input'
+import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isComplete, type Provider } from './api'
+import { ParticleField } from './ParticleField'
+import { ToolCall } from './ToolCall'
+import { Processes } from './Processes'
+import { isAnswer, isWork, Steps } from './Steps'
+import { InputGroupAddon } from '@/components/ui/input-group'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+
+type Props = {
+  id: string
+  initialFolder: string | null
+  initialAllowEdits: boolean
+  // Plan first: the agent only looks until the user starts its plan.
+  initialPlan: boolean
+  initialUndone: string[]
+  // Earlier changes with no kept copy, so no Undo.
+  noCopy: string[]
+  initialMessages: UIMessage[]
+  // A reply is being written: the chat picks it up from its start.
+  running: boolean
+  // Why the last reply failed, when that happened before this chat was opened.
+  initialError: string | undefined
+  providers: Provider[]
+  provider: Provider | undefined
+  onOpenSettings: () => void
+  onModelChange: (model: string) => void
+  onProviderChange: (id: string) => void
+  onSaved: (chats: ChatSummary[]) => void
+  onOpenChat: (id: string) => void
+  // Chat or Work, from the sidebar's switch. Work needs a folder before it can start.
+  mode: 'chat' | 'work'
+  // Project folders for the project menu of a new Code chat, most recent first.
+  projects: string[]
+  // The folder this chat works in, as it changes before the chat starts: the project panel shows it.
+  onFolderChange: (folder: string | null) => void
+  // Filled in by the chat: adds a file to its input box, as the attach button does.
+  attachRef: MutableRefObject<((file: File) => void) | null>
+  // Filled in by the chat: undoes one of its changes, for the Changes tab. Kept copies are named by a cleaned-up tool call id.
+  undoRef: MutableRefObject<((toolCallId: string) => Promise<void>) | null>
+}
+
+// Lets the chat put text in the input box, for a rewind.
+function InputBridge({ setText }: { setText: React.MutableRefObject<(text: string) => void> }) {
+  setText.current = usePromptInputController().textInput.setInput
+  return null
+}
+
+// Attachments: images go to the model as images, documents as their text (on the server).
+const ATTACH = 'image/png,image/jpeg,image/gif,image/webp,.pdf,.docx,.xlsx,.xlsm,.xls,.ods,.csv,.txt,.md'
+const MAX_ATTACHMENT = 20_000_000
+
+function AttachButton() {
+  const attachments = usePromptInputAttachments()
+  return (
+    <Tip label="Attach files">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground"
+        aria-label="Attach files"
+
+        onClick={attachments.openFileDialog}
+      >
+        <PaperclipIcon />
+      </Button>
+    </Tip>
+  )
+}
+
+// A file in a sent message, or waiting in the input when onRemove is given.
+function FileChip({ part, onRemove, onMarkup }: { part: FileUIPart; onRemove?: () => void; onMarkup?: () => void }) {
+  const image = part.mediaType.startsWith('image/')
+  return (
+    <span className="inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border bg-background/60 pr-1 pl-1.5 text-xs">
+      {image ? <img src={part.url} alt="" className="size-5 rounded-sm object-cover" /> : <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />}
+      <Tip label={part.filename} delay={500}>
+        <span className="truncate">{part.filename ?? 'file'}</span>
+      </Tip>
+      {onMarkup && image && (
+        <Tip label="Mark up">
+          <button
+            type="button"
+            onClick={onMarkup}
+            aria-label={`Mark up ${part.filename ?? 'image'}`}
+
+            className="rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <PencilIcon className="size-3" />
+          </button>
+        </Tip>
+      )}
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remove ${part.filename ?? 'file'}`}
+          className="rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <XIcon className="size-3" />
+        </button>
+      )}
+    </span>
+  )
+}
+
+// Lets the project panel, outside the chat, add a file to the input box.
+function AttachBridge({ attachRef }: { attachRef: MutableRefObject<((file: File) => void) | null> }) {
+  const { add } = useProviderAttachments()
+  useEffect(() => {
+    attachRef.current = (file) => add([file])
+    return () => {
+      attachRef.current = null
+    }
+  }, [add, attachRef])
+  return null
+}
+
+// Files waiting to be sent, above the input box.
+function PendingFiles() {
+  const attachments = useProviderAttachments()
+  const [marking, setMarking] = useState<string | null>(null)
+  const marked = attachments.files.find((file) => file.id === marking)
+  if (!attachments.files.length) return null
+  return (
+    <div className="mb-1.5 flex flex-wrap gap-1.5">
+      {attachments.files.map((file) => (
+        <FileChip key={file.id} part={file} onRemove={() => attachments.remove(file.id)} onMarkup={() => setMarking(file.id)} />
+      ))}
+      {marked && (
+        <MarkupDialog
+          url={marked.url}
+          name={marked.filename ?? 'image'}
+          onClose={() => setMarking(null)}
+          onDone={(file) => {
+            // The marked-up copy takes the original's place.
+            attachments.remove(marked.id)
+            attachments.add([file])
+            setMarking(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+const textOf = (message: UIMessage): string => message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
+
+// File changes in these messages that can still be undone, latest last.
+const changesIn = (messages: UIMessage[], undone: string[], noCopy: string[]): string[] =>
+  messages
+    .flatMap((message) => message.parts)
+    .filter(
+      (part: any) =>
+        part.state === 'output-available' &&
+        (['tool-write', 'tool-edit', 'tool-write_document'].includes(part.type) || (part.type === 'tool-run_python' && part.output?.saved?.length))
+    )
+    .map((part: any) => part.toolCallId as string)
+    .filter((toolCallId) => !undone.includes(toolCallId) && !noCopy.includes(toolCallId))
+
+const rememberedAllow = (folder: string): boolean => localStorage.getItem(`allowEdits:${folder}`) === '1'
+
+type ModelMenuProps = {
+  providers: Provider[]
+  provider: Provider | undefined
+  onChange: (model: string) => void
+  onProviderChange: (id: string) => void
+  onOpenSettings: () => void
+}
+
+// The models of the provider in use, asked for each time the menu opens, and the other providers to switch to.
+function ModelMenu({ providers, provider, onChange, onProviderChange, onOpenSettings }: ModelMenuProps) {
+  const model = provider?.model ?? ''
+  const others = providers.filter((item) => item.id !== provider?.id && isComplete(item))
+  const [models, setModels] = useState<{ id: string; name: string }[]>([])
+  const [note, setNote] = useState('')
+
+  function load(open: boolean) {
+    if (!open || !provider) return
+    setNote('Loading models...')
+    call<{ id: string; name: string }[]>('/models', { id: provider.id })
+      .then((list) => {
+        setModels(list)
+        setNote(list.length ? '' : 'The provider returned no models.')
+      })
+      .catch((caught) => {
+        setModels([])
+        setNote(caught instanceof Error ? caught.message : String(caught))
+      })
+  }
+  // The current model stays in the list even when the provider does not report it.
+  const options = model && !models.some((item) => item.id === model) ? [{ id: model, name: model }, ...models] : models
+
+  return (
+    <DropdownMenu onOpenChange={load}>
+      <Tip label="Choose a model">
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm">
+            {provider?.type === 'anthropic' && model ? <AnthropicLogo /> : <CpuIcon />}
+            <span className="max-w-48 truncate">{model || 'Set up a model'}</span>
+            <ChevronDownIcon className="text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+      </Tip>
+      <DropdownMenuContent align="start" className="max-h-80 w-64">
+        <DropdownMenuLabel>{provider?.name ?? 'No provider yet'}</DropdownMenuLabel>
+        {note && <p className="px-2 py-1 text-xs text-muted-foreground">{note}</p>}
+        <DropdownMenuRadioGroup value={model} onValueChange={onChange}>
+          {options.map((item) => (
+            <DropdownMenuRadioItem key={item.id} value={item.id}>
+              <span className="truncate">{item.name}</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        {others.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Switch provider</DropdownMenuLabel>
+            {others.map((item) => {
+              const { Icon } = types[item.type]
+              return (
+                <DropdownMenuItem key={item.id} onSelect={() => onProviderChange(item.id)}>
+                  <Icon />
+                  <span className="truncate">{item.name}</span>
+                  <span className="ml-auto max-w-28 truncate text-xs text-muted-foreground">{item.model}</span>
+                </DropdownMenuItem>
+              )
+            })}
+          </>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onOpenSettings}>
+          <SettingsIcon />
+          Models...
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+type Usage = { input: number; output: number; cached?: number; context?: number; window?: number }
+
+const tokens = (count: number): string => (count < 1000 ? String(count) : `${(count / 1000).toFixed(1)}k`)
+
+const UsageNote = ({ usage }: { usage: Usage }) => (
+  <Tip label="Tokens sent to the model, including the whole conversation each step, and tokens it wrote. Cached tokens were sent before and cost about a tenth.">
+    <p className="ml-1 text-xs text-muted-foreground">
+      {tokens(usage.input)} in{usage.cached ? ` (${tokens(usage.cached)} cached)` : ''} · {tokens(usage.output)} out
+    </p>
+  </Tip>
+)
+
+// Copies the reply's text as markdown, without tool calls.
+function CopyReply({ message }: { message: UIMessage }) {
+  const [copied, setCopied] = useState(false)
+  const text = message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n')
+  if (!text.trim()) return null
+  return (
+    <MessageAction
+      tooltip={copied ? 'Copied' : 'Copy'}
+      className="text-muted-foreground"
+      onClick={async () => {
+        await call('/copy', { text })
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1500)
+      }}
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+    </MessageAction>
+  )
+}
+
+const folderName = (folder: string): string => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
+
+export function Chat({
+  id,
+  initialFolder,
+  initialAllowEdits,
+  initialPlan,
+  initialUndone,
+  noCopy,
+  initialMessages,
+  running,
+  initialError,
+  providers,
+  provider,
+  onOpenSettings,
+  onModelChange,
+  onProviderChange,
+  onSaved,
+  onOpenChat,
+  mode,
+  projects,
+  onFolderChange,
+  attachRef,
+  undoRef
+}: Props) {
+  const [folder, setFolder] = useState(initialFolder)
+  // A chat opened in a folder (the + on a project) starts with the choice made for that folder before.
+  const [allowEdits, setAllowEdits] = useState(initialMessages.length ? initialAllowEdits : !!folder && rememberedAllow(folder))
+  const [asking, setAsking] = useState<string | null>(null)
+  const folderRef = useRef(folder)
+  folderRef.current = folder
+  const needsFolder = mode === 'work' && !folder
+  useEffect(() => onFolderChange(folder), [folder, onFolderChange])
+  const allowRef = useRef(allowEdits)
+  allowRef.current = allowEdits
+  const [plan, setPlan] = useState(initialPlan)
+  const planRef = useRef(plan)
+  planRef.current = plan
+  const [showAllowed, setShowAllowed] = useState(false)
+  const [undone, setUndone] = useState(initialUndone)
+  const undoneRef = useRef(undone)
+  undoneRef.current = undone
+
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: `${apiUrl}/chat`,
+        headers: apiHeaders,
+        // A reply that goes on after an approval adds to its message. A replay would clear that message first;
+        // this keeps it. A new reply has its own message, so it starts empty either way.
+        resumeStreamIsReplay: false,
+        body: () => ({ folder: folderRef.current, allowEdits: allowRef.current, plan: planRef.current, undone: undoneRef.current })
+      }),
+    []
+  )
+  const chat = useChat({
+    id,
+    messages: initialMessages,
+    resume: running,
+    transport,
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses
+  })
+  const { messages, setMessages, sendMessage, regenerate, status, clearError, addToolApprovalResponse } = chat
+  const replying = status === 'submitted' || status === 'streaming'
+  // Opened while a reply is being written: busy from the first frame, until the window has joined it.
+  const [joining, setJoining] = useState(running)
+  useEffect(() => {
+    if (replying) return setJoining(false)
+    const timer = setTimeout(() => setJoining(false), 3000)
+    return () => clearTimeout(timer)
+  }, [replying])
+  const busy = replying || joining
+  // Shown until the next reply starts.
+  const [earlierError, setEarlierError] = useState(initialError)
+  useEffect(() => {
+    if (busy) setEarlierError(undefined)
+  }, [busy])
+  const error = chat.error ?? (earlierError && !busy ? new Error(earlierError) : undefined)
+  // The reply belongs to the main process: leaving this chat only stops following it. Stop ends it there too.
+  function stop() {
+    void call(`/chat/${id}/stop`, {})
+    void chat.stop()
+  }
+  const started = messages.length > 0
+  const exitField = useRef<(() => void) | null>(null)
+
+  // The main process saves what is sent and each reply. The window saves what the user changes besides that:
+  // the approval choice, an undone change, an answered approval, a rewind. Only when something changed,
+  // so opening a chat does not move it to the top of the list.
+  const savedSettings = useRef(JSON.stringify({ folder, allowEdits, plan, undone }))
+  const savedMessages = useRef(messages)
+  const wasBusy = useRef(busy)
+  useEffect(() => {
+    // Also at the moment a reply ends: after Stop, the main process can have more of it than the window does.
+    if (busy || wasBusy.current) savedMessages.current = messages
+    wasBusy.current = busy
+    const settings = { folder, allowEdits, plan, undone }
+    const text = JSON.stringify(settings)
+    const changed = messages !== savedMessages.current
+    if (!changed && (text === savedSettings.current || !started)) return
+    savedSettings.current = text
+    savedMessages.current = messages
+    call<ChatSummary[]>(`/chats/${id}`, changed ? { ...settings, messages } : settings).then(onSaved)
+  }, [busy, started, folder, allowEdits, plan, undone, messages, id, onSaved])
+
+  async function undoChange(toolCallId: string) {
+    await call(`/chats/${id}/undo`, { toolCallId })
+    setUndone((list) => [...list, toolCallId])
+  }
+  useEffect(() => {
+    undoRef.current = (copyId) => {
+      const part = messages.flatMap((message) => message.parts).find((item) => 'toolCallId' in item && item.toolCallId.replace(/[^\w-]/g, '_') === copyId) as
+        { toolCallId: string } | undefined
+      return undoChange(part?.toolCallId ?? copyId)
+    }
+  })
+
+  // A new message instead of an answer to an approval: what waited can no longer be approved.
+  // The main process does the same to the saved chat (closeOpenCalls).
+  function closeWaiting() {
+    const waits = (part: UIMessage['parts'][number]) => 'toolCallId' in part && part.state === 'approval-requested'
+    if (!messages.some((message) => message.parts.some(waits))) return
+    const errorText = 'Not carried out: the user went on without approving it.'
+    setMessages((list) =>
+      list.map((message) =>
+        message.parts.some(waits)
+          ? {
+              ...message,
+              parts: message.parts.map((part) =>
+                waits(part) ? ({ ...part, approval: undefined, state: 'output-error', errorText } as unknown as typeof part) : part
+              )
+            }
+          : message
+      )
+    )
+  }
+
+  // Rewind: drop a message of the user's and everything after it, and put its text back in the input.
+  // The file changes made after it can be undone at the same time, latest first.
+  const setText = useRef<(text: string) => void>(() => {})
+  const [rewindTo, setRewindTo] = useState<number | null>(null)
+  const [attachError, setAttachError] = useState('')
+  const [rewindError, setRewindError] = useState('')
+  const laterChanges = rewindTo === null ? [] : changesIn(messages.slice(rewindTo), undone, noCopy)
+
+  async function rewind(undoFiles: boolean) {
+    if (rewindTo === null) return
+    setRewindError('')
+    if (undoFiles) {
+      for (const toolCallId of [...laterChanges].reverse()) {
+        try {
+          await undoChange(toolCallId)
+        } catch (caught) {
+          return setRewindError(caught instanceof Error ? caught.message : String(caught))
+        }
+      }
+    }
+    const text = textOf(messages[rewindTo])
+    setMessages(messages.slice(0, rewindTo))
+    setRewindTo(null)
+    setTimeout(() => setText.current(text))
+  }
+
+  // Branch: a new chat with this chat up to and including a reply, to try another direction.
+  async function branch(index: number) {
+    const branchId = crypto.randomUUID()
+    const title = `${textOf(messages[0]).slice(0, 70)} (branch)`
+    onSaved(await call<ChatSummary[]>(`/chats/${branchId}`, { title, folder, allowEdits, plan, undone, branchOf: id, messages: messages.slice(0, index + 1) }))
+    onOpenChat(branchId)
+  }
+
+  // A reply that did not come to its end, and the button that goes on from there.
+  const unfinished = unfinishedNote(messages.at(-1))
+  function goOn() {
+    clearError()
+    // No reply at all: ask for one again. Otherwise the model goes on from what it did.
+    if (messages.at(-1)?.role === 'user') void regenerate()
+    else void sendMessage({ text: 'Continue' })
+  }
+
+  // Where the model's view of the chat starts after a compaction.
+  const summarisedBefore = messages
+    .map((message) => (message.metadata as { compaction?: { from: string } } | undefined)?.compaction)
+    .filter(Boolean)
+    .at(-1)?.from
+
+  // Tokens sent to and received from the model, as the provider reports them.
+  const usage = messages.reduce(
+    (sum, message) => {
+      const used = (message.metadata as { usage?: Usage } | undefined)?.usage
+      return used ? { input: sum.input + used.input, output: sum.output + used.output } : sum
+    },
+    { input: 0, output: 0 }
+  )
+  // How full the model's context window is: the latest request, when the provider reports the window size.
+  const latest = messages.findLast((message) => (message.metadata as { usage?: Usage } | undefined)?.usage)
+  const latestUsage = (latest?.metadata as { usage?: Usage } | undefined)?.usage
+
+  // One folder picker at a time: a second click while it is open does nothing.
+  const picking = useRef(false)
+  async function pickFolder() {
+    if (picking.current) return
+    picking.current = true
+    const picked = await call<{ folder: string | null }>('/pick-folder', {})
+      .then((result) => result.folder)
+      .finally(() => (picking.current = false))
+    if (picked) chooseFolder(picked)
+  }
+
+  // A folder used before keeps the approval choice made for it; a new one asks.
+  function chooseFolder(next: string) {
+    localStorage.setItem('lastFolder', next)
+    folderRef.current = next
+    setFolder(next)
+    const remembered = localStorage.getItem(`allowEdits:${next}`)
+    allowRef.current = remembered === '1'
+    setAllowEdits(remembered === '1')
+    if (remembered === null) setAsking(next)
+  }
+
+  // Above the input of a new Code chat: which project it works in. Recent projects, or another folder.
+  const projectPicker = mode === 'work' && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className="mb-2 max-w-full">
+          <FolderIcon />
+          <span className="truncate">{folder ? folderName(folder) : 'Choose a project'}</span>
+          <ChevronDownIcon className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
+        {projects.length > 0 && (
+          <>
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Recent projects</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={folder ?? ''} onValueChange={chooseFolder}>
+              {projects.slice(0, 8).map((project) => (
+                <DropdownMenuRadioItem key={project} value={project} className="items-start">
+                  <FolderIcon className="mt-0.5" />
+                  <div className="min-w-0">
+                    <div className="truncate">{folderName(project)}</div>
+                    <div className="truncate text-xs text-muted-foreground">{project}</div>
+                  </div>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem onSelect={() => void pickFolder()}>
+          <FolderOpenIcon />
+          Open folder…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
+  function decide(allow: boolean) {
+    if (folder) localStorage.setItem(`allowEdits:${folder}`, allow ? '1' : '0')
+    allowRef.current = allow
+    setAllowEdits(allow)
+    setAsking(null)
+  }
+
+  function choose(next: string) {
+    planRef.current = next === 'plan'
+    setPlan(next === 'plan')
+    if (next !== 'plan') decide(next === 'allow')
+  }
+
+  // Starting a plan ends plan mode. What was chosen before it, ask first or allow changes, applies again.
+  function answerCall(part: ToolUIPart | DynamicToolUIPart, approvalId: string, approved: boolean) {
+    const planned = getToolName(part) === 'propose_plan'
+    if (planned && approved) {
+      planRef.current = false
+      setPlan(false)
+    }
+    void addToolApprovalResponse({
+      id: approvalId,
+      approved,
+      ...(planned && !approved ? { reason: 'The user wants a different plan. Ask what should change.' } : {})
+    })
+  }
+
+  const input = (
+    <PromptInputProvider>
+      <InputBridge setText={setText} />
+      <AttachBridge attachRef={attachRef} />
+      <TodoList messages={messages} />
+      <Processes />
+      <PendingFiles />
+      <PromptInput
+        className={started ? undefined : 'rounded-lg bg-background'}
+        accept={ATTACH}
+        multiple
+        globalDrop
+        maxFileSize={MAX_ATTACHMENT}
+        onError={(problem) =>
+          setAttachError(
+            problem.code === 'max_file_size'
+              ? 'Files can be up to 20 MB.'
+              : problem.code === 'accept'
+                ? 'Attach images, PDF, Word, spreadsheet or text files.'
+                : problem.message
+          )
+        }
+        // Throwing keeps the typed text in the box.
+        onSubmit={async ({ text, files }) => {
+          if ((!text.trim() && !files.length) || busy) throw new Error('Nothing to send')
+          clearError()
+          setAttachError('')
+          exitField.current?.()
+          closeWaiting()
+          sendMessage({ text, files })
+        }}
+      >
+        {/* One line that grows with the text, up to a limit; send stays at the bottom right. */}
+        <PromptInputTextarea
+          disabled={needsFolder}
+          placeholder={needsFolder ? 'Choose a project above to start' : folder ? 'Describe your task...' : 'Ask anything...'}
+          rows={1}
+          className="min-h-0 py-2 pl-3"
+          autoFocus
+        />
+        <InputGroupAddon align="inline-end" className="self-end gap-0.5 py-1 pr-[0.3rem] has-[>button]:mr-0">
+          <AttachButton />
+          <PromptInputSubmit status={status} onStop={stop} disabled={needsFolder} />
+        </InputGroupAddon>
+      </PromptInput>
+      {attachError && <p className="mt-1 text-xs text-destructive">{attachError}</p>}
+    </PromptInputProvider>
+  )
+
+  // Folder, approval and model sit in a row under the input box.
+  const controls = (
+    <div className="mt-1 flex flex-wrap items-center gap-1">
+      {/* A started Code chat shows its folder; before it starts, the project menu above the input chooses it. */}
+      {folder && started && (
+        <Tip label={folder} delay={500}>
+          <span className="flex items-center gap-1.5 px-2 text-sm text-muted-foreground [&_svg]:size-4">
+            <FolderIcon />
+            {folderName(folder)}
+          </span>
+        </Tip>
+      )}
+      {folder && (
+        <DropdownMenu>
+          <Tip label="When changes need your approval">
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm">
+                {plan ? <ClipboardListIcon /> : allowEdits ? <ShieldOffIcon /> : <ShieldCheckIcon />}
+                <span className="hidden sm:inline">{plan ? 'Plans first' : allowEdits ? 'Changes allowed' : 'Asks first'}</span>
+                <ChevronDownIcon className="text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+          </Tip>
+          <DropdownMenuContent align="start" className="w-72">
+            <DropdownMenuRadioGroup value={plan ? 'plan' : allowEdits ? 'allow' : 'ask'} onValueChange={choose}>
+              <DropdownMenuRadioItem value="plan" className="items-start">
+                <ClipboardListIcon className="mt-0.5" />
+                <div>
+                  <div>Plan first</div>
+                  <div className="text-xs text-muted-foreground">Only looks around, and changes nothing until you start its plan</div>
+                </div>
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="ask" className="items-start">
+                <ShieldCheckIcon className="mt-0.5" />
+                <div>
+                  <div>Ask first</div>
+                  <div className="text-xs text-muted-foreground">Every change waits for your approval</div>
+                </div>
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="allow" className="items-start">
+                <ShieldOffIcon className="mt-0.5" />
+                <div>
+                  <div>Allow changes</div>
+                  <div className="text-xs text-muted-foreground">Changes in {folderName(folder)} run without asking</div>
+                </div>
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setShowAllowed(true)}>
+              <SquareTerminalIcon />
+              Allowed commands…
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {folder && <AllowedCommands folder={folder} open={showAllowed} onOpenChange={setShowAllowed} />}
+      <ModelMenu providers={providers} provider={provider} onChange={onModelChange} onProviderChange={onProviderChange} onOpenSettings={onOpenSettings} />
+      {latestUsage?.window && latestUsage.context ? (
+        <Context
+          usedTokens={latestUsage.context}
+          maxTokens={latestUsage.window}
+          usage={{ inputTokens: usage.input, outputTokens: usage.output } as LanguageModelUsage}
+        >
+          <ContextTrigger size="sm" className="ml-auto" />
+          <ContextContent align="end">
+            <ContextContentHeader />
+            <ContextContentBody className="space-y-1">
+              <p className="pb-1 text-xs text-muted-foreground">This chat, all steps</p>
+              <ContextInputUsage />
+              <ContextOutputUsage />
+            </ContextContentBody>
+          </ContextContent>
+        </Context>
+      ) : (
+        usage.input + usage.output > 0 && (
+          <Tip label={`This chat: ${usage.input.toLocaleString()} tokens sent, ${usage.output.toLocaleString()} received`}>
+            <span className="ml-auto px-2 text-xs text-muted-foreground">{tokens(usage.input + usage.output)} tokens</span>
+          </Tip>
+        )
+      )}
+    </div>
+  )
+
+  // Asked once when a folder is chosen. Closing the dialog keeps the safe choice.
+  const permission = (
+    <Dialog open={asking !== null} onOpenChange={(open) => !open && decide(false)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Allow changes in {asking && folderName(asking)}?</DialogTitle>
+          <DialogDescription>
+            The assistant can create and edit files in <span className="break-all text-foreground">{asking}</span> and its subfolders, and nowhere else. Allow
+            it to do so without asking, or approve each change yourself. You can switch this in the chat at any time.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => decide(false)}>
+            Ask before each change
+          </Button>
+          <Button onClick={() => decide(true)}>Allow changes</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+
+  if (!started)
+    return (
+      <div className="relative isolate flex min-h-0 flex-1 flex-col">
+        <ParticleField exit={exitField} />
+        {/* Greeting and input at the bottom, where the input stays once the chat starts; the animation fills the space above. */}
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-end px-4">
+          <div className="h-[min(46vh,320px)] [@media(max-height:480px)]:hidden" />
+          <h1 className="mb-6 text-center text-2xl font-medium tracking-tight">{mode === 'work' ? 'What do you need done?' : 'What do you want to know?'}</h1>
+        </div>
+        <div className="mx-auto w-full max-w-3xl px-4 pb-3">
+          {projectPicker}
+          {input}
+          {controls}
+          {error && <ErrorNote error={error} />}
+          {permission}
+        </div>
+      </div>
+    )
+
+  return (
+    <>
+      {/* An opened chat starts at its latest message, without scrolling there; a reply still scrolls smoothly as it comes in. */}
+      <Conversation className="min-h-0 flex-1" initial="instant">
+        <ConversationContent className="mx-auto w-full max-w-3xl gap-4">
+          {messages.map((message, messageIndex) => (
+            <Fragment key={message.id}>
+              {message.id === summarisedBefore && messageIndex > 0 && (
+                <Tip label="The model now reads a summary of the messages above, to make room in its context window.">
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span className="h-px flex-1 bg-border" />
+                    Earlier messages summarised for the model
+                    <span className="h-px flex-1 bg-border" />
+                  </div>
+                </Tip>
+              )}
+              <Message from={message.role}>
+                {(() => {
+                  // A reply's work (thoughts, tool calls, notes between them) sits above it, out of the bubble;
+                  // the bubble holds only the answer: what comes after the last tool call or thought.
+                  const lastWork = message.role === 'assistant' ? message.parts.findLastIndex(isWork) : -1
+                  const work = message.parts.slice(0, lastWork + 1)
+                  const answer = message.parts.slice(lastWork + 1).filter((part) => part.type !== 'text' || part.text.trim())
+                  const live = busy && message.id === messages.at(-1)?.id
+                  return (
+                    <>
+                      {lastWork >= 0 && (
+                        <Steps
+                          parts={work}
+                          active={live}
+                          answering={isAnswer(answer.map((part) => (part.type === 'text' ? part.text : '')).join(''))}
+                          tool={(part) => (
+                            <ToolCall
+                              part={part}
+                              live={live}
+                              folder={folder}
+                              allowEdits={allowEdits}
+                              onDecision={(approvalId, approved) => answerCall(part, approvalId, approved)}
+                              undone={undone.includes(part.toolCallId)}
+                              canUndo={!noCopy.includes(part.toolCallId)}
+                              onUndo={undoChange}
+                            />
+                          )}
+                        />
+                      )}
+                      {answer.some((part) => part.type === 'text' || part.type === 'file') && (
+                        <MessageContent>
+                          {answer.map((part, index) => {
+                            // What the user typed is shown as typed; only replies are markdown.
+                            if (part.type === 'text' && message.role === 'user')
+                              return (
+                                <p key={index} className="whitespace-pre-wrap break-words">
+                                  {part.text}
+                                </p>
+                              )
+                            if (part.type === 'text') return <MessageResponse key={index}>{part.text}</MessageResponse>
+                            if (part.type === 'file' && part.mediaType.startsWith('image/'))
+                              return <img key={index} src={part.url} alt={part.filename ?? ''} className="max-h-48 max-w-full rounded-md" />
+                            if (part.type === 'file') return <FileChip key={index} part={part} />
+                            return null
+                          })}
+                        </MessageContent>
+                      )}
+                    </>
+                  )
+                })()}
+                {/* Hidden while a reply runs, but keeping their place, so the chat does not shift when they come back. */}
+                {message.role === 'assistant' && (
+                  <MessageActions className={cn('-mt-1 -ml-1.5', busy && message.id === messages.at(-1)?.id && 'invisible')}>
+                    <CopyReply message={message} />
+                    <MessageAction
+                      tooltip="Branch into a new chat from here"
+                      className="text-muted-foreground"
+                      disabled={busy}
+                      onClick={() => branch(messageIndex)}
+                    >
+                      <GitBranchIcon />
+                    </MessageAction>
+                    {(message.metadata as { usage?: Usage } | undefined)?.usage && <UsageNote usage={(message.metadata as { usage: Usage }).usage} />}
+                  </MessageActions>
+                )}
+                {message.role === 'user' && (
+                  <MessageActions
+                    className={cn('-mt-1 justify-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100', busy && 'invisible')}
+                  >
+                    <MessageAction tooltip="Rewind to here" className="text-muted-foreground" onClick={() => setRewindTo(messageIndex)}>
+                      <RotateCcwIcon />
+                    </MessageAction>
+                  </MessageActions>
+                )}
+              </Message>
+            </Fragment>
+          ))}
+          {error && <ErrorNote error={error} />}
+          {!busy && unfinished && (
+            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+              {unfinished.text}
+              <Button variant="outline" size="sm" onClick={goOn}>
+                {unfinished.button}
+              </Button>
+            </div>
+          )}
+        </ConversationContent>
+        <ConversationScrollButton />
+      </Conversation>
+      <div className="mx-auto w-full max-w-3xl px-4 pb-3">
+        {input}
+        {controls}
+      </div>
+      {permission}
+      <Dialog open={rewindTo !== null} onOpenChange={(open) => !open && (setRewindTo(null), setRewindError(''))}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Rewind to this message?</DialogTitle>
+            <DialogDescription>
+              This message and everything after it are removed, and its text goes back in the input box.
+              {laterChanges.length > 0 && ` ${laterChanges.length} file ${laterChanges.length === 1 ? 'change was' : 'changes were'} made after it.`}
+            </DialogDescription>
+          </DialogHeader>
+          {rewindError && <p className="text-sm text-destructive">{rewindError}</p>}
+          <DialogFooter>
+            {laterChanges.length > 0 && (
+              <Button variant="outline" onClick={() => rewind(false)}>
+                Keep file changes
+              </Button>
+            )}
+            <Button onClick={() => rewind(laterChanges.length > 0)}>{laterChanges.length > 0 ? 'Rewind and undo changes' : 'Rewind'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+// Why the last message has no finished reply, if so. Replies from before this was recorded have no state and count as finished.
+function unfinishedNote(last: UIMessage | undefined): { text: string; button: string } | null {
+  if (!last) return null
+  if (last.role === 'user') return { text: 'This message has no reply yet.', button: 'Try again' }
+  if (last.parts.some((part) => 'state' in part && part.state === 'approval-requested')) return null
+  const state = (last.metadata as { state?: 'working' | 'done' | 'limit' } | undefined)?.state
+  if (state === 'limit') return { text: 'Paused: this reply reached the limit of steps for one reply.', button: 'Continue' }
+  if (state === 'working') return { text: 'This reply stopped before it was finished.', button: 'Continue' }
+  return null
+}
+
+const ErrorNote = ({ error }: { error: Error }) => (
+  <p role="alert" className="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+    {errorText(error)}
+  </p>
+)

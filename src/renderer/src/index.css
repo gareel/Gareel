@@ -1,0 +1,204 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+/* Markdown in replies is styled with Tailwind classes inside streamdown, so Tailwind must scan it. */
+@source "../../../node_modules/streamdown/dist/*.js";
+@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* One spacing unit behind every padding, gap and height: 10% under Tailwind's 4px, for a denser layout. */
+@theme {
+  --spacing: 0.225rem;
+}
+
+/* Icons keep Tailwind's 4px unit: on 3.6px they come out at sizes like 14.4px, between pixels, and their thin lines blur.
+   size-4 on an icon is 16px again, size-3.5 14px, size-3 12px. */
+svg {
+  --spacing: 0.25rem;
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: 'IBM Plex Sans Variable', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Warm near-neutral greys, one amber accent (send, focus, approvals), near-square corners. */
+:root {
+  --background: oklch(0.985 0.004 85);
+  --foreground: oklch(0.2 0.01 70);
+  --card: oklch(0.995 0.003 85);
+  --card-foreground: oklch(0.2 0.01 70);
+  --popover: oklch(0.995 0.003 85);
+  --popover-foreground: oklch(0.2 0.01 70);
+  --primary: oklch(0.74 0.16 68);
+  --primary-foreground: oklch(0.2 0.02 60);
+  --secondary: oklch(0.95 0.006 85);
+  --secondary-foreground: oklch(0.2 0.01 70);
+  --muted: oklch(0.95 0.006 85);
+  --muted-foreground: oklch(0.5 0.012 70);
+  --accent: oklch(0.94 0.008 85);
+  --accent-foreground: oklch(0.2 0.01 70);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.9 0.008 80);
+  --input: oklch(0.88 0.008 80);
+  --ring: oklch(0.74 0.16 68);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.25rem;
+  --sidebar: oklch(0.965 0.006 85);
+  --sidebar-foreground: oklch(0.2 0.01 70);
+  --sidebar-primary: oklch(0.74 0.16 68);
+  --sidebar-primary-foreground: oklch(0.2 0.02 60);
+  --sidebar-accent: oklch(0.93 0.008 85);
+  --sidebar-accent-foreground: oklch(0.2 0.01 70);
+  --sidebar-border: oklch(0.9 0.008 80);
+  --sidebar-ring: oklch(0.74 0.16 68);
+}
+
+.dark {
+  --background: oklch(0.165 0.004 70);
+  --foreground: oklch(0.94 0.008 80);
+  --card: oklch(0.2 0.005 70);
+  --card-foreground: oklch(0.94 0.008 80);
+  --popover: oklch(0.2 0.005 70);
+  --popover-foreground: oklch(0.94 0.008 80);
+  --primary: oklch(0.8 0.15 75);
+  --primary-foreground: oklch(0.2 0.02 60);
+  --secondary: oklch(0.25 0.006 70);
+  --secondary-foreground: oklch(0.94 0.008 80);
+  --muted: oklch(0.25 0.006 70);
+  --muted-foreground: oklch(0.7 0.01 75);
+  --accent: oklch(0.26 0.006 70);
+  --accent-foreground: oklch(0.94 0.008 80);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(0.94 0.01 80 / 11%);
+  --input: oklch(0.94 0.01 80 / 16%);
+  --ring: oklch(0.8 0.15 75);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.185 0.005 70);
+  --sidebar-foreground: oklch(0.94 0.008 80);
+  --sidebar-primary: oklch(0.8 0.15 75);
+  --sidebar-primary-foreground: oklch(0.2 0.02 60);
+  --sidebar-accent: oklch(0.25 0.006 70);
+  --sidebar-accent-foreground: oklch(0.94 0.008 80);
+  --sidebar-border: oklch(0.94 0.01 80 / 11%);
+  --sidebar-ring: oklch(0.8 0.15 75);
+}
+
+/* Second accent. Amber is the default in :root and .dark above. */
+:root[data-accent='blue'] {
+  --primary: oklch(0.55 0.17 255);
+  --primary-foreground: oklch(0.985 0.004 85);
+  --ring: oklch(0.55 0.17 255);
+  --sidebar-primary: oklch(0.55 0.17 255);
+  --sidebar-primary-foreground: oklch(0.985 0.004 85);
+  --sidebar-ring: oklch(0.55 0.17 255);
+}
+.dark[data-accent='blue'] {
+  --primary: oklch(0.72 0.14 250);
+  --primary-foreground: oklch(0.18 0.03 255);
+  --ring: oklch(0.72 0.14 250);
+  --sidebar-primary: oklch(0.72 0.14 250);
+  --sidebar-primary-foreground: oklch(0.18 0.03 255);
+  --sidebar-ring: oklch(0.72 0.14 250);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  /* A hand over everything clickable. Tailwind 4 leaves buttons with the arrow; this is shadcn's documented fix.
+     Menu and list items get cursor-pointer in their components in components/ui. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab'],
+  input[type='checkbox'],
+  input[type='radio'],
+  summary,
+  select {
+    cursor: pointer;
+  }
+  /* A hover hint never catches a click meant for what is under it. The rule is on its positioning wrapper, which Radix makes. */
+  [data-radix-popper-content-wrapper]:has(> [data-slot='tooltip-content']) {
+    pointer-events: none;
+  }
+  /* Thin rounded scrollbars in the theme's colours, without the system's arrow buttons. */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: color-mix(in oklch, var(--muted-foreground) 40%, transparent) padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* Inline code in chat text: Plex Mono looks larger than Plex Sans at the same size, so it is drawn
+   a little smaller, relative to the text around it, and at normal weight inside bold text. */
+[data-streamdown='inline-code'] {
+  font-size: 0.875em;
+  font-weight: 400;
+}

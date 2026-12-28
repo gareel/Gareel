@@ -1,0 +1,134 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app } from 'electron'
+import { writeSafely } from './save'
+
+// One JSON file per chat, so the user can read, copy or delete them by hand.
+export type Chat = {
+  id: string
+  title: string
+  folder: string | null
+  allowEdits?: boolean
+  // Plan first: nothing changes until the user approves a plan.
+  plan?: boolean
+  undone?: string[]
+  updatedAt: number
+  // Why the last reply failed, for a chat that was not open when it did.
+  error?: string
+  messages: any[]
+}
+export type ChatSummary = Pick<Chat, 'id' | 'title' | 'folder' | 'updatedAt'> & { waiting: boolean }
+
+const chatsDir = (): string => join(app.getPath('userData'), 'chats')
+
+export function chatFile(id: string): string {
+  if (!/^[\w-]+$/.test(id)) throw new Error('Invalid chat id')
+  mkdirSync(chatsDir(), { recursive: true })
+  return join(chatsDir(), `${id}.json`)
+}
+
+export const loadChat = (id: string): Chat => JSON.parse(readFileSync(chatFile(id), 'utf8'))
+
+// A file that cannot be read, such as one damaged by a crash or edited by hand, is left out and left alone:
+// it must not keep the other chats from showing.
+function readable(id: string): Chat | undefined {
+  try {
+    const chat = loadChat(id)
+    return Array.isArray(chat?.messages) ? chat : undefined
+  } catch (error) {
+    console.warn(`Could not read chat ${id}:`, error)
+    return undefined
+  }
+}
+
+function allChats(): Chat[] {
+  if (!existsSync(chatsDir())) return []
+  return readdirSync(chatsDir())
+    .filter((name) => /^[\w-]+\.json$/.test(name))
+    .flatMap((name) => readable(name.slice(0, -5)) ?? [])
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+// Waiting: the reply asked for an approval that has not been given.
+const isWaiting = (chat: Chat): boolean => (chat.messages.at(-1)?.parts ?? []).some((part: any) => part.state === 'approval-requested')
+
+export const listChats = (): ChatSummary[] =>
+  allChats().map((chat) => ({ id: chat.id, title: chat.title, folder: chat.folder, updatedAt: chat.updatedAt, waiting: isWaiting(chat) }))
+
+// Changes what is given and keeps the rest. A title, once set, stays: a rewound first message keeps the chat recognisable.
+export function saveChat(id: string, change: Partial<Pick<Chat, 'title' | 'folder' | 'allowEdits' | 'plan' | 'undone' | 'messages' | 'error'>>): void {
+  const old = existsSync(chatFile(id)) ? readable(id) : undefined
+  const messages = change.messages ?? old?.messages
+  // Only settings, for a chat that has not started: nothing to keep yet.
+  if (!messages) return
+  const firstText = messages[0]?.parts?.find((part: any) => part.type === 'text')?.text ?? 'New chat'
+  const chat: Chat = {
+    folder: null,
+    allowEdits: false,
+    undone: [],
+    ...old,
+    ...change,
+    id,
+    title: change.title ?? old?.title ?? firstText.slice(0, 80),
+    updatedAt: Date.now(),
+    messages
+  }
+  writeSafely(chatFile(id), JSON.stringify(chat, null, 2))
+}
+
+// A new name for a chat that still exists. Its place in the list, by last activity, stays.
+export function renameChat(id: string, title: string): void {
+  const chat = existsSync(chatFile(id)) ? readable(id) : undefined
+  if (chat) writeSafely(chatFile(id), JSON.stringify({ ...chat, title }, null, 2))
+}
+
+// Earlier chats, by words: each hit is a message that has every word, with its chat and a snippet.
+// Plain text matching over the saved files, so it needs no index and finds exact names and terms.
+export function searchChats(query: string, except: string): string {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) throw new Error('Give one or more words to search for.')
+  const hits: string[] = []
+  for (const chat of allChats()) {
+    if (chat.id === except) continue
+    for (const message of chat.messages) {
+      const text: string = (message.parts ?? [])
+        .filter((part: any) => part.type === 'text')
+        .map((part: any) => part.text)
+        .join('\n')
+      const lower = text.toLowerCase()
+      if (!words.every((word) => lower.includes(word))) continue
+      const at = lower.indexOf(words[0])
+      const snippet = text
+        .slice(Math.max(0, at - 150), at + 250)
+        .replace(/\s+/g, ' ')
+        .trim()
+      const date = new Date(chat.updatedAt).toISOString().slice(0, 10)
+      hits.push(`"${chat.title}" (${date}${chat.folder ? `, folder ${chat.folder}` : ''}), ${message.role}: …${snippet}…`)
+      if (hits.length >= 10) return hits.join('\n\n') + '\n\nMore matches left out; search with more specific words.'
+    }
+  }
+  return hits.length ? hits.join('\n\n') : 'No earlier chat has all of these words.'
+}
+
+// A tool call a stopped or interrupted reply left without a result. Models refuse a history with one,
+// so it gets a result that says what happened. The last message is left alone while it is the assistant's:
+// that reply is about to continue with its approved calls.
+export function closeOpenCalls(messages: any[]): any[] {
+  const reasons: Record<string, string> = {
+    'input-available': 'Stopped before this finished. It may have been carried out in part.',
+    'approval-requested': 'Not carried out: the user went on without approving it.',
+    'approval-responded': 'Stopped before this finished. It may have been carried out in part.'
+  }
+  return messages.map((message, index) => {
+    if (message.role !== 'assistant' || index === messages.length - 1) return message
+    if (!(message.parts ?? []).some((part: any) => part.toolCallId && reasons[part.state])) return message
+    return {
+      ...message,
+      parts: message.parts.map((part: any) => {
+        if (!part.toolCallId || !reasons[part.state]) return part
+        const { approval: _, ...call } = part
+        return { ...call, state: 'output-error', errorText: reasons[part.state] }
+      })
+    }
+  })
+}

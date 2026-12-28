@@ -1,0 +1,697 @@
+{
+  "source": "https://github.com/docker/mcp-registry/tree/7acac061940d9b3d6bbfc7dd26b1e9c2ee17b15c",
+  "updated": "2026-12-20",
+  "license": "MIT License\n\nCopyright (c) 2025 Docker\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+  "connectors": [
+    {
+      "id": "notion-remote",
+      "name": "Notion",
+      "description": "Manage projects, create documentation, and organize information in collaborative workspaces",
+      "category": "productivity",
+      "url": "https://mcp.notion.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAZlBMVEX///8AAADw8PD5+flJSUnj4+ORkZHn5+f8/Pzr6+tnZ2dkZGTNzc3FxcX09PRubm6Kioqnp6dTU1O0tLQNDQ3c3NyXl5ehoaF4eHgtLS2BgYG7u7smJiY8PDwcHBwTExNcXFw0NDTQXY2XAAACQElEQVRYhdWXWbakIBBEUVDEGSwUpyrf/jfZvBJxwNmP7o4/MON6SFJMAPhPBInDuXM+3osdHkZZkaciYO3LGiQ2GUTG1zRPK5+15WgwJeI1e7HjMEQv+z9Ny5IqLfJ3P35HS8DCUCLmV25O6yjkJIaTQKoiGJ757X62kPHO6gonyXUVovJMANv3KsXCTIU9rPXcPuNArTRcAizLyM6KICF6HQbAypfhHtQllXSs/azu6ARgBQ5xZEllsqQSWVILw1KNCbgo7ykAXgE0iAVC1lcm6wXH9BhQIj+pZHwt64t4y+yCbgPQyBc4JDYNSyUbAPtEKewCzvr/BoDL+ipkfSF6BoA5jzJapIkY/J4OEScAlbUIfwCwMkVomu+QZfgiwNLn19fjTAebAGhH41QzANzzADA7aZOngCEN9wHKdR3AkJp9mwD/FAAO08E9AAL1ME9vAvql/orfBAD1R7Ve3k0AH9NwDzD+/GlxDwDY8Ky7CYDT5/rTugAA4RoguAAA6VMAaJ8CyFPAWNJ3AWNJrwC8NUBPzSL9k/xsA0a6BowbpzspvgOwDUBmAvqSLtt4BaA7UBPQkDEN8yZ0Bpjss4qVTQjZ71rnAGzuwpHmAJBfBnRzACgvAvrETwD8DMCz8bcNLVLVck/vAukKIMa/bS4tXOEHaDgcJ3rNovtSaynNXXlzQj97NyeldAYIjw0LITCXOLZoNW0naiNHzVb45+d77VLXKBsaTiU4fFVv1PnCLfq2GB53rRNhfLpV/Wf0B25EIU/f4RGaAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "linear",
+      "name": "Linear",
+      "description": "Track issues, plan sprints, and manage product development with a fast, keyboard-first interface designed for software teams",
+      "category": "productivity",
+      "url": "https://mcp.linear.app/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIAEAAQAMBIgACEQEDEQH/xAAcAAACAQUBAAAAAAAAAAAAAAAGBwIBAwQFCAD/xAAvEAABAwMDAAgHAQEBAAAAAAABAgMEAAYRBSExEhMUMkFhcZEHIkJRUmKBI1MV/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAH/xAAVEQEBAAAAAAAAAAAAAAAAAAAAEf/aAAwDAQACEQMRAD8AWAVUgqrINXozTsl9thhtTjriglCEDJUTwAKtEgqppQtXdSTTks34TxYzTcu5f95BGeyIVhDfkojvH029aY0PTYEFsNwoUdhA8G2kppRyqpK095JHqKtlVdXTdNgTmy3Ngx30HwcaSqlxeXwniyWXJVtf4SAM9kWrKF+SSe6fXb0pQliqolVSkNOxn3GH21NutqKVoWMFJHIIqyTVogDR5ZlpanO0NdyaBOQnVYUg9RGSQVKAG+fsTk4B5HrQAVYBPOPCmi1Bk2Y1GuS05Jn6eWEHUYxWCFDG6wR9Oc78pPOQTiBkWLeka6YSkrT2bU4+0qKrYpPHSGfDPtwaKelSm1eC1cqI942PI6jWW/mW2MAvkd5Ch+fkdlD+Gieyb1jXPCUFpEfUo/yyoqtik8ZGd8Z9jsagMSuolwVguSgBzWOqZ50C9+NltNOxU3JDRh5opamAfWg7JX6g4T6Efak2TXSuuBGpaNPgud2RGcb9CUnB98VzMlXSQFfcZoPUbW5qM+0o8KW6712izgFJeZBUIzpHzJI+/OU8KGSMkEUDZossvV2w27o81CHo74IDLnddSdyjyIPzJI3BziqCSQ09bkldxWwhK9OWAqfpzasoSj/o3+niD9GfxO2x1KCm40s3bZr/AFWtN7lI27TjlCxwHMbb7KGPI1oYsiRZMxlQddk2/IcIYfKcrjLPKFAbZxnI4UMqHiKzZsR+2XzctqpS9pbqQudAbVlAR+aP035+jzTxAZWjdke5Yavl7PqDG0mKrYoPGRnfGf6ODW5cVigPVIDdyNsXZZj/AFWtN95AwO0YG6FjjrMbb7KH8Nbe2LpYuKGolPUTmPlkxVbFB4yM74z7cGg2Gt6gNP0mbLWdmWFr9T0Tge+K56SOihKfsMUwvihcaHANEiL6WFBcpQPGN0o99z6Cl5mgiDXskEEEgg5BBwQagDVc1QYaJeTaWHINwR+1RXk9B1QGzif2A8QdwpO4IBxmsjR7kYtTU0s6fqH/AKGhvf6N4B62Pk7hSSORvkcKG4xkigfNeoGHqU2DbOpI1m1p8RyLKIErSkvDbO4UgchP28UnbcGtPdd0RNT1hnVNEZkwZ6UkPSgoJL2RjdIzuOOlnfbI2zQmMA5AquaCRJJJJJJOSSckmqZqmapmg//Z"
+    },
+    {
+      "id": "atlassian-remote",
+      "name": "Atlassian",
+      "description": "Interact with Jira, Confluence, and Compass to manage projects, create documentation, and track services",
+      "category": "productivity",
+      "url": "https://mcp.atlassian.com/v1/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAADo0lEQVRoge2Yy28bVRSHv3Pu2I4or/JSARlXapyQhsCyEhJSERvYAi1QirpwpK66bFKlCUyREBtWIMFfgEAskdgh2kqFFbBBFbFdHmKRIkFBiiIRiD2HhZ100vgxdzwDG5/NlebeOef3+Xcfcw3jGMc4xvF/huSWOTSdCvgMY1+jzVFCifIoo3kkBZgKeA14FuGpqQLH86qTiwMHQ5soOeomPNJ99H2jxWN5uJCLAyXH6Zh4gJlqwEt51MoFwITTtz4TWCG0zOtlnrD6ph0BZnp05eJC5gCinOzbByt8Yi7LenlMoacH9M1UG9nuSJkCzL1t++k9feJxIUsXMgX4p8WRYTkFqtVmdmshU4AIKokGGmFWLmQKIPBgwnGZuZDtIlbuSzpULJsdKetdyOdT4dHpBi+PWjDbKRSx6TM+gjeOhhaMUjNTABM2fMYLVK+PeDqnBzh2tagvfPshz3+zFBP0g2+aUV1IDVAIWvPi9IQ6fYsXv54HkIhV3zyjupDuPvBcs1Tc/3fTzMoWRZjZZrvNkw/NPVG/PeAPoOSZsd6YYpbj0vaVksqB2+6PaupcWVVR51DViSCQ99dC/gKupEg5Pd3klTRa/B040yzt26BpUVQ2M7oOYFFEO7KThx6fO4Dxjm9ag+bDLQ5fCqXl8563A3duFmqqWu7+8tsOIM7hAj0vW3wEbPnmFaheL/ifC34Ax64WVWRht3iHdFtVN/PLtdWDAp/6CgGIjNd9dyQvgHsfuKumgauouph47YjvtiZ6qq285ye9EwLVtcBvLSQGmA2tKC5YjIu9Vbw6RZ0+c21JLotx2R8BwM+FxAA31m/UnLqK9hIda53TQxO1HysoF9LpZ9LHhUQAs6EVVd1iXKwMgCiqHq6fl4sGl1JCJHYhEcD65sa8Oq0kEa9OcaoV6F7i00ViF4YCTJ6xkqieSyq+szbkAEBjWa7k7cJQgOjurZpzrjxcvNtpxbmdw0iV5ZQAk2sFTowEMPmulTTQc/3Fu1irXfGKEuwcZPUl+RK4mArBWBnmwkAAXadz6u4Ru1v0LvHq0AI/x/OIjrAWhrjQF2A2tCKwgAiiukfsHvEa26HEfRfP1XXhi1QIQ1zoC9By1Ij9TSIig8W7nan126933NPoUWiUHelVbwATzvZ6LiK9nbi5Lj6mxxfl6rJ8BXyeCgEW+nUMWgMDr4fb00q2ITrT53fR4IN+70TCIvDncL174qcU74xjHOMYx38Q/wIvAO8wp0890AAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "asana",
+      "name": "Asana",
+      "description": "Interact with your Asana workspace",
+      "category": "productivity",
+      "url": "https://mcp.asana.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "monday",
+      "name": "Monday.com",
+      "description": "Manage projects, workflows, and team collaboration with AI-powered automation and customizable boards",
+      "category": "productivity",
+      "url": "https://mcp.monday.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAtFBMVEX/////zAD7J10AynL/yAD/ygD7AE77AEn7EFP///v7HVj7AEz/7r0AxWL7I1sAyW3/6ar/7LH/++78g5z/44//+OP8YIL/0Cb9uMb/5Zf/+vz8bIr+5Or+w878d5T/1k/7MmX/7/P9rr3+z9j/89D9jKP9prj/3G/8Vnv/5p79nbD/1ET+1t7/4IH/2V7/3nnd9ulx2qIu0IKg5sCS47j7SHJS1ZPq+vKs6cjM8d667dKB361ZnNNCAAAB+ElEQVRYhe2VW1PCMBCFm17T0jRQQBGoAoIgKiLeQP///7JpS7u7SETfnOl5PDN7ul+S3RpGrVq1aunUTyaTa2r6YbM5Pa1+1uCcu/wGlc9tJxVrnfD5ETczuWeVGTOHZbLnPwYsArMQb5cmK2Xf/lA/cc1S3rAwO06V4Ph6AFBv8mVudm0GAkJtwFkAAoLL3DxnMKCjq+/BBvYBF87JAX0emQcICCAN0N3kAALsDxEBpNegOcSkYR4S3Dq4gQtNAwECiALlxRiAnWvqLzFAI1HmHQHoHq+/JgADZTYJgO4KIgzA+woA1zOmqW9z1IDbU+YVAdDM872HAbJRbBGAB00DZoQbGKee/wuAGQGYKHP1d4CFMkPyhh+VuX6SQmyeacAIAzSOArwIaaWS1juqX2KAfB3OcYAdZvVWIQkThhggelXmlACoZbgu6y35BgLoECoAOoRMDeGnLAMsAVrADXy7BTIAwwKS24oAraFolJkhPoFVZgoY8HIkoFjFU7zH8i0iYQC4SrSJZ7mH9oBdrLE3eAa7KqAdUAADL4KrwvuADOAWwC4t/yXwFJ14b27KFsQHCDDu3byHwEsqs3zJTjUDvlUkCPKYxwMv/SN7iyE0u3fqj2yvYmh+Ciml2OwMqn7SS8bUjMNWGBPP322364PyWrVq/Xt9AYWQH20Wa7NBAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "miro-remote",
+      "name": "Miro",
+      "description": "Create diagrams, manage documents, and explore board content in collaborative visual workspaces",
+      "category": "productivity",
+      "url": "https://mcp.miro.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAANlBMVEVHcEz72jL/3TP92zP83DP/3TKYhSj21TJ4aSWtlyocHB7/3TP/5TQAAhwPEx1IQSHBqC3bvi8hpd4/AAAACnRSTlMAV8isFZX/+P7+s87dtgAAAn5JREFUWIWtV1migyAMtFZFJSDe/7IvbAmb8lqbr7GFyUzYh4HjNY9CdkOM82toxPTu9+WYp7L//El3R5H3/4f0MkQiYvq8u43pYX9m+EK/D/Fl/TjmRwZsTM8ESPlGgif9pcT5m32DixJmOI9X7sAcNlbbFFaHjcVid/hsUMzDmAnYNYY6bMtTOWzZYAlYVhRjPgmw5Y7hGGDVHts/HNyVNiWDKGvoCHZ9OAkeawFgPEY6UVAUBCHtrvcEKwNweIwfC9wRSBFS7UoA4xXOiFFEVsySgFOh8iDBFYXwbot5TSApldYnScAPQxj57gggaXdyWqwrwxVuCGSSShkmSEKZOwVxJKu0DNVdEWky+V5JXq7oek/AI5mmVUvbQYuARhKrlRSUJ4LsEWjOxWJIlz6gQ5BY4EmxEFfuoEXATbeNJ3YCOwQ8CkrEymueyoWDFgEPAUG1wcGwZ4HNQrI0Lxw0CHi8aA2jlgT2CGK1cOcgaHhL2noEVC11MhTMVR6kNQFXO9YQJz/vJ+WuWhEIki0hgZFr6RKQWaByIiSus2xf7YlhGtlUwbfdgGh6VyfL1aaKqYgLHRh14aC2EE8WYC5JY1s7qAhOyhrHwzqg9VEfryVBTAU0HjZrENNwcHG0uY3bcNYgptgKmgSas3oxLqtgXR0C31Knx/tJlckOlDZBGC63YrwYv/qCmIaDkiBcMNxHwpX+fE/gqu2letlu9aU/VwT5FYel+hp6B95N04HIL1kuq979LU1FB9FNS8CYXfNgc1JdJ7+L+v3Du2k6mJ9fNB9fdYePHltlzL+47j9+cDx/8nxfx589+5Dh4cPzB09fFPERxbt6fNv46vn/B2GxpqaZOnXLAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "granola-remote",
+      "name": "Granola",
+      "description": "Access meeting notes and conversations from Granola to use as context for tasks like creating tickets, drafting summaries, and scaffolding features.",
+      "category": "productivity",
+      "url": "https://mcp.granola.ai/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAclBMVEWywkgeHh6zw0i2xkkcHB4ZGB0XFh25ykoAABoaGh0TERyntkUVExysvEY5PCVSWCyVoj8HABsPDBspKiGhr0N+iDhnbzJESCiap0GMmD2GkTtudzR4gjclJiBWXC1zfDVcYy8vMSM1NyRMUSo+QSZhaTD1uGRCAAAD50lEQVRYhe1XWXujMAwEH4BtrpjD5koCCf//L64tG5o2JG0fd7/VUw9rGGlGwgTB//i3AyFsIoawP6FfpuOs7pq2yOdpmvOi7UuBfg6BcCzGIp9SHjFigkWcVrdW4B9ioKw7JzJi4WMQyvlVZ/gH6XF5nqKPRMIYIw6Mz7f6WwRct0lEfDblpFryPF/mMKUWLZLDewSEy5xunGWihr7UtYmya5SUBpicsnd9QOhCfH40qVFY/RCEETQYiyoN1TsGCI3UVcuk6sQX6Y2yZdOLdwTwkLrq6dIfOQd94yfc+/zTTe8H0RZvErf8cvLSt/GejjNRa61rkX3v5fiaQnpy8Y02jPVwVssyL7k6X3T8HgOJEAog2/Nx3VQnHlHrZkYjmeTjuw6ioOU2P725Uwj3Of3sZhqpPn4JgcrKHieh44/EVdLwa9BkfUkCN+B/esEu/yydISJ5ShIpeergmApeIMRgYXqHJ6BAcWfn+7XRQoyXy3on0CKpjjkgBE/krSvgAr+l01gHGIyMg7pPHcc1PqygO4GFagtgHAFPu2UPKwTh+gY6J/0RBQzPZBOg49aelNcvg4dEBWUeFwEuYvcYOnCCc0+SYacUbZ4nEmWFKZBUPd7KIVXn9ICN7K3pHmOgnwGEMuzI4lowGAnoDQpAWdn1XSmwPwadSp5rMACGHMsdgPVkukK+WKcwDStVOoQ4tzXI5xocgw1gNUTTFqopJAE7MSguwKOtIV1/UEJ0NiW4doIDK2CNO1h3xdNidE0MQ+CGeyMpmTUyXPg2Bgn01OhAXgjpZJxBxiyxbLTJWNMN4KSdxWZiB+IZAGhvAsWWDpPmJXL9AHAWe8kAaJvXUOwrtcfuOm53gGT7zwsvoszNQumGsbVw9CT3V5wrzg/9QRMN7Rlcqmpnn3zvngs5gozxOTqW0U6TZUsmr7c4c/KYvzpfiiQ8NtLWnjCctF9JbcqZxyBS+UUHrT6y8ocT6OJci2KxqolKzuk0ty7DiXg4TKCDc11682OMkOj6sR37Tgd+UStYjEfjDA1a3N5Mmq3HMMr7NKPMLdoXC8USdFcDMo0H29+AFd4RzcvN7vZiSJJWfCWJgs4rS4vDDrhDV28cZuZ/36d2K8f16t+8kZvYFwheCfMYeevqLIAOBEI358TbglX67RVFnzbzRuFSXIfLZVivamb7X/2mfBlYq92BLEo5N++0iO6epMu31zwkBsY/v5T3YCf1lr9HwNm6pAcQJL0fyXsEEegh/HzTJebSyNc37X9iEVyKmVJqrrmERjydlmL4wSXpEQJlur/f7V1fnYfGSPrb7wX7vRE/fG38Nv1//FXxBwmVOX5NmoUjAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "hubspot",
+      "name": "HubSpot",
+      "description": "Unite marketing, sales, and customer service with AI-powered automation, lead management, and comprehensive analytics",
+      "category": "crm",
+      "url": "https://app.hubspot.com/mcp/v1/http",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAbFBMVEX/SAD49e7/RQD4+/X/PwD4+fL/NwD/OwD4/vj/MAD48un3//v49/H6xLP46uD8mX7608X9fVv+Wij53M/7uqf/VB36ybj8noX9gmL+bET7v637tqP9iWv+YDL/TgX+aD/7qZT55Nn7sJv8k3dh7eeXAAACdUlEQVRYhe1W2ZKqMBQkyclCCMiiiAIq8v//eJOwCU5hMj7e6Seq4HS6zxaC4A9/eAPG34Wz2x2z33NAW0RClLefGDBnHD6d31KFECLJDz4gP6ZxxvYJWGHiNcORv8VXgiga1bsM+CRsPFLJ9jscUPsmyvZc4HYkQCLcCjgQ+4KWb9pWoCOB3KYLHgOBKnY9sJiMHuR9fRI0gzh63VWAcUIUUppFkX7tgkmbX3Hf7xEMz0QW50RbEfGqn3CeaAZV7adAQ3cL40GqRZDu9JoI0CUihw99MB8XPrVlSquX73FuCD614gxWUWPjGc42PAm04s7YKIIpxJdAz2VsbMjLmDa4aYLea1DD3tRUnE09OVRHimjan3wo+F2aRJScQ42E6VJKSNl+rOQCgFSY6W7k2KGGQzwca2mA2SNCtjVfIMrtqO2BZUukmhiuHhp0IsZBFrSTYhhX0XiUk5X2YFJkIQvb68Am3SXg3IaIOjSHYlbZsSa9s4Rhk6g5b8yuJpo6S2CpsS3yuX1YYi25T5VdA91SOF5vGD8gtPUrF8VwNh7ExZlAbiz7ErDOWJaLhaGs7hZ4bCyTuXPwjfo1wrjP5bhYcJgaATR2H0mQtpGTlgEAx6ntq8g5BVPS9ESWfdbUyBpQqcc8Yj7ed4oQMj7Sk7sAjLtpipeFsHtFb+PNLTWdPCihmWsGMUDQUb1H7sdoolCiyF3PZ5dDZeNbYO1VCp0DgdIsdO7BUocoG29Sydumby7AnO3zevgjkC3MhsDnWoHBM+k9roEVhp5H5OGxP1cYN4+ofksAfWSXsc8VsJHQy0jEwRf/3sBu8MV/t8F30X/4v/APeCwZ2Ivm9jMAAAAASUVORK5CYII="
+    },
+    {
+      "id": "stripe-remote",
+      "name": "Stripe",
+      "description": "Interact with Stripe services over the Stripe API.",
+      "category": "payments",
+      "url": "https://mcp.stripe.com",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAP1BMVEU3JrhNMv3y8f9oVP5UOvxTOv7///9TOv5ONu9QOPVDIP1RNv3Z1/8yA/2poP+Kfv5fSP6/uv93Zv75+P////+WWfkRAAAAFXRSTlMB////h///3UCW/////////////wEOWdCmAAABDElEQVRYhe2XyxKDIAxFCTRVeYn6//9aUjqdPgSh6Uy74K4950Y2mQgRM04DNmeYRnHLqZ1OOSX+g/b7FKz+2wwjh0ccxcQTTJwXoAyCxyN2wS8EhiEwoLUOnwkMgHYuzN5a9TxDhYB6gVh5jpEKGgSGerWalwS3CajYELudH1MlSMWrfyiuFqSXjuw7WiWA60vLLUMfCoyy9FGBPxCAyk3eBV3QBV3wl4LSZioKNmmXWennAaoF0vo1XHcNtgpisZ/ROQfwClcI4tAr0nLdY8uC+MNe0YbLs3kBDR0MFRfZHUHcTMS64+KMADEUf7hC0MLuCprTBd8QsE8e9tHFPvvYhyf/9OUf37zz/wIR81RmJMEmwwAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "paypal",
+      "name": "PayPal",
+      "description": "Process online payments, manage transactions, and integrate PayPal's payment solutions into applications",
+      "category": "payments",
+      "url": "https://mcp.paypal.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAn1BMVEX///8AKZFgzf8AjP8ANp/X8/+v5v8kpP+frtX1/P900/+/yePr+f9q0P/D7P8QN5ggRJ+Qoc9AX60qqP9+1v+AlMhQbbMwUqbP1+rv8vgAc+Owvd1Ivf9Uxf8MlP9ayf8GkP/f5PFwh8Hh9f8AQq0AYc9IpOMYUq2R3P9geroATrpuvvgAVcE2sf8eXLMwe8hCmd0qccE2hc99rNyl4//LCfhEAAABlElEQVRYhe2VWVPCQBCEwwgRQQgSkHAlKB6A9/H/f5uk0J0hyfQuW1q+0I8U/e1OOj0JgqOO+iMNa0VFo/X0AMBlCZCr13QGjCoBW8SVI0DxbwmJkz9RAY53aOuAWt8FcAEAtbYD4BoBXK7QR4BobAdE5t/1gvLf7EGM+bjJSUGTTd3+OokQiv5cD+c2wNT4b6oAs9bSAhhiwJyoiwFcpccKf0pEHXwHrtJtBSDeAmgAASCE3QSEhxBV0i5AtAKAKQKk2Q5AZzqAq1QOYTH/9lNDB6wNYKP70UPgKhVDSNmPAFylQghxxn4wglKlRTwjKf0hiiqdGj3Nsj07epM4hB7pAo+A99mz7m+BSnMILzog1P2iSq/6BYBfVOnOZwBZpUzx423AVYp8zpf77L76+BD0MBfvs7eq0212meK7sa3CnbrWhR7IKnEIliW8J1ElDgEsj5K4SnWe3Dq3EFeJQ+gc4A+S5o8+DAB/BFSFBvDpB1gZAKoe0MArBCG/EFhLvxBY3d8LAX1Hgf4/hIaRXwhHHaQvk5wYMelrzTYAAAAASUVORK5CYII="
+    },
+    {
+      "id": "sentry-remote",
+      "name": "Sentry",
+      "description": "Track application errors, monitor performance, and debug issues in real-time across your entire development stack",
+      "category": "monitoring",
+      "url": "https://mcp.sentry.dev/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "webflow-remote",
+      "name": "Webflow",
+      "description": "Design and build professional websites visually with no-code tools, advanced CMS, and responsive layouts",
+      "category": "web",
+      "url": "https://mcp.webflow.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAZlBMVEUUbvX///8AafV/p/kMbPWIrfkAYfQAZfU2fvbo8P4AZ/UAX/SDqvkAY/RGhfb4+/9unPifvPqNsPlbkfcwevbg6v2sxfpnl/fy9/66z/uRs/kAUPTW4/1Qi/fE1/wccvUAV/QAW/Q6mpbHAAABZUlEQVRYhe2Uy5aDIBBEeQVUIlFjEnWcMfn/nxxfSJOTRnczC+6KOqTqNKSEkEgkEvmfCLYxaysEFFZ/8pszXzlNCWqVZzM6ssLu8fMVScgquqFHya3gbAx3e7TGAk4wQOQXKwpGXje3d1fIEfwAVW7iwVgBBkDvwA8gTlyZbpzqMsTvB+StE0Z1TjQa88OARidg5oQBUbBDAV898JC7W9/wAWBA+g38tAZrg93gW8ANBvyApcT9hPEmtVCEITDAmCAX9LNH/GiHPNSADqCCA8wIJTvMTiu0Q6s5UzopL6g/0KHFn3Rt826CtxHo0Az8nDc/6FC/M4D3LVgP+KSCHUICWtjoNtShzwH8dQUq3KEPAWmtNCjEgQ75AZUW7lUcyfc7BAIuZZbBV5HS006HvICey6mz4FWk6d5fOAdMPUhbTuRSmAEc4LHToRlhCpNLZX8q6sRx4ACTxX+wBeCQPxKJRP6UXzUtDuo47tiIAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "wix",
+      "name": "Wix",
+      "description": "Build and manage websites with drag-and-drop tools, content management, and dynamic pages",
+      "category": "web",
+      "url": "https://mcp.wix.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAJ1BMVEX///8AAADr6+va2trLy8u8vLwrKytmZmaAgIChoaGRkZH4+PhNTU0iXnggAAABOUlEQVRYhe2USZbDIAxEETM29z9vgwbAHfA6eU+1KifiSyWTGKNSqVSqL5TzVqz34qx3/Ow8WimYxUMXAJ1z0ETFAaAYUwHo08KlzcbNBNDrjLkBJZXOWHq6BjY19zkAVlvq2hUGkwEmct+wzPJQpFO5fd26Xc0WgDQBHXdRo7o732fMxPGBahKeEACH6AHuLSDQiD0J7wNwrwOAIQLH24gK6ey6vQlwtJ59AGlIuWtvwyNNAIY4BZDICVeM+8i0lAXQwacAhpdOubE5v5YFgHckHwEYn0a0bO0TUGHe0sMSCt8WsnhwAviOwRHQGkQeMaFND0APkO63ELTk8s8OQMV45SWEnxEXKwC5QvEc4p4JF8sADCDPpxDLW0rjR8+AOhoXkL+OD6WFPbzFydfo+e06qlQqleqn9QdtkAWbuTC0YAAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "hugging-face",
+      "name": "Hugging Face",
+      "description": "Tools for interacting with Hugging Face models, datasets, research papers, and more.",
+      "category": "ai",
+      "url": "https://huggingface.co/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "microsoft-learn",
+      "name": "Microsoft Learn",
+      "description": "Add trusted and up-to-date content from Microsoft Learn to your AI agent.",
+      "category": "documentation",
+      "url": "https://learn.microsoft.com/api/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "apify",
+      "name": "Apify Remote",
+      "description": "Apify is the world's largest marketplace of tools for web scraping, data extraction, and web automation. You can extract structured data from social media, e-commerce, search engines, maps, travel sites, or any other website.",
+      "category": "automation",
+      "url": "https://mcp.apify.com",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAADzElEQVR4nOWbT24TMRSHf2+STkvZ5AZEQuzLDdobdIsEtNmEPwIJTtD0BikqFbAhN2iAA3SOkGUlivANCBK0TZoZs2hcpW4msWeePdPwLTsZ2+/L700VOwH+cwgA6oebNZzGm15mDCqReNQVaZcfvJbbPpZRqSA6bpOoAgD+xOsAffYxMZJkF0Br2qX7r+SmBLysI47RAdAIAAABaj4mBaiPUdBJXVQVERGEn7VcEvicDJTsikZ6/EWb+jJBw+OKPAogisTjb+15LzvZp0hK7PlYEuBTwAUZv7NxFS1freBHQIKZ0dfx2QruBUgSYutry/Y2X63gXkBMG5lv9dAKbgVYRl/HRyu4E5Ax+jon+xQB6OZeTwruBOSIvs6oggaAPtd4k7gRkDP6OqJNfSndtAK/AKbo6/zYpy6AiHtcfgGM0depOmgFbgF7nNHXOW6TQIJdzjH5BEgSGAUttvFSOHlPbTC2Ap8AooZodJ08qXU4W4FHAFFHPOlGLGMZwNkK+QVIErgg1r40gasVGBJArP/zbeBohXwCiDriabeTa4wccLRCdgEFRV8nbyvkSEBx0dehGG+z3ptNQMHR1/l+QD1QtlawF1CS6OucvKMWCD3b+zIkoDzR16GR/SdGOwEli77O9wPq2e4jmgsoafR1bPcRzQUEidNPelzY7iOaCTA81SkLNlvqBgKob3OqY8OgGe6cN8Ofw5d317jHNm2F+QIS6ST6g2a4Iy+PyetydHHELcG0FWYLcLS/N1H85TRAzYUEk1aYLcDB/p5evEICtWR0cXj2fKXOOd+8VkgXwLy1DaQXP0GdkuSIU8K8VpguwEH0DYpXsEuY1QrTBTBH36J4BbuEuIoWpmye3BTAHP0MxStYJaSdLl0XwBz9HMUrWCWMT5euHbReChhWeiCKOKPPULyCVcL4oDVKJL4A4y9KcsNY/CRCBsHGnQ/ngnNQdgGOilewS2AV4Lh4BasEtqMxT8UD42eCfFNj+XYriwCPxSvqw9NTFgm5W6CA4q8goBeurm5Qu5/5dCiXgCKLV+SVkFlAGYpX5JGQSUCZildklWD9ECxj8QAggbXB2dmh7X1WAspa/BVSrg+ehVa/ODFugdIXPwEROssfh0YbuUYCblPxClMJcwUMX6xsJXHSYVmVZ0wkzBRwm4tXzJOQ+hBchOIBQEpsD5rhTtr1qQlYlOInIaC1/Gl443D3hoBFLF4xTcI1AYtcvEKXcCVAbqM2CMNfxSzLL0F16WF48LcHAFX1R+qgf9bEbkC4V9zS3CNBv5fCJVH0OkrDP49/DckE9YkjAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "astro-docs",
+      "name": "Astro Docs",
+      "description": "Access the latest Astro web framework documentation, guides, and API references",
+      "category": "documentation",
+      "url": "https://mcp.docs.astro.build/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij4KICA8Zz4KICAgIDxwYXRoCiAgICAgICAgICBkPSJNNDcuNyAxMDcuMWMtNS41LTUtNy4yLTE1LjctNC45LTIzLjQgNCA0LjkgOS42IDYuNCAxNS40IDcuMyA4LjkgMS4zIDE3LjYuOCAyNS45LTMuMmwyLjgtMS43YTE4IDE4IDAgMCAxLTcuMiAyMGwtNS41IDMuOGMtNS42IDMuOC03LjIgOC4yLTUgMTQuN2wuMi43YTE0IDE0IDAgMCAxLTYuNi01LjYgMTUuOCAxNS44IDAgMCAxLTIuNi04LjZjMC0xLjUgMC0zLS4yLTQuNS0uNS0zLjctMi4yLTUuMy01LjUtNS40LTMuMy0uMS01LjkgMi02LjYgNS4ybC0uMi43WiIgLz4KICAgIDxwYXRoCiAgICAgICAgICBkPSJNMTYgODIuNHMxNi41LTggMzMtOGwxMi40LTM4LjNjLjUtMiAxLjgtMy4yIDMuMy0zLjIgMS42IDAgMyAxLjMgMy40IDMuMmwxMi40IDM4LjNjMTkuNiAwIDMzIDggMzMgOGwtMjgtNzZjLS44LTIuMy0yLjItMy43LTQtMy43SDQ4Yy0xLjggMC0zLjEgMS40LTQgMy43bC0yOCA3NloiIC8+CiAgPC9nPgogIDxwYXRoIGZpbGw9InVybCgjYSkiCiAgICAgICAgZD0iTTQ3LjcgMTA3LjFjLTUuNS01LTcuMi0xNS43LTQuOS0yMy40IDQgNC45IDkuNiA2LjQgMTUuNCA3LjMgOC45IDEuMyAxNy42LjggMjUuOS0zLjJsMi44LTEuN2ExOCAxOCAwIDAgMS03LjIgMjBsLTUuNSAzLjhjLTUuNiAzLjgtNy4yIDguMi01IDE0LjdsLjIuN2ExNCAxNCAwIDAgMS02LjYtNS42IDE1LjggMTUuOCAwIDAgMS0yLjYtOC42YzAtMS41IDAtMy0uMi00LjUtLjUtMy43LTIuMi01LjMtNS41LTUuNC0zLjMtLjEtNS45IDItNi42IDUuMmwtLjIuN1oiIC8+CgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iNjQuNyIgeDI9Ijc3LjQiIHkxPSIxMTkuMiIgeTI9Ijc3LjQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iI0Q4MzMzMyIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRjA0MUZGIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CgogIDxzdHlsZT4KICAgIGcgewogICAgICBmaWxsOiAjMDAwOwogICAgfQoKICAgIEBtZWRpYSAocHJlZmVycy1jb2xvci1zY2hlbWU6IGRhcmspIHsKICAgICAgZyB7CiAgICAgICAgZmlsbDogI0ZGRjsKICAgICAgfQogICAgfQogIDwvc3R5bGU+Cjwvc3ZnPgo="
+    },
+    {
+      "id": "audioscrape",
+      "name": "Audioscrape",
+      "description": "Search and analyze audio content from a massive database of podcasts, interviews, and other talks",
+      "category": "ai",
+      "url": "https://mcp.audioscrape.com",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAn1BMVEUAAAD///9VtoXi4uIqKir29vZmZmaLi4sGBgbz8/NRUVEREREKCgpJSUmioqLo6OiXl5c4ODggICCysrLX19dAQEAbGxtXV1e9vb0vLy92dnbJyckPDw+BgYFERESRkZF8fHzR3tc0Rz0PIRgKFhDl9Oya07ZovpJJnHIsXkVcuIoGDgrI59cVLSDp9e/Pz8+138oaNyixyb1urIwya07HCrE/AAABNklEQVRIie2TWXODIBSFxQ0XFFHURGPSNm1iuqXb//9tjVyadUD67nlj5nxzuJeDZU2a9B9VrGSVqTlOUooG0Ywtxu2knnnoT2E6H/MHTYjO1eYjQHLpR6gItP4FFy6vwJ0cBEVaoAZTEx+GWcIshRZYeYM4HDIB8FgHLP1B0Xmc42ojzhUZAkHlJn6HMS6MgIDh9mK1IwBpnKuHGAEa2YuQUhoaAHL3Dq6TsrwzAGZQU1f0wWBLOQzgwwmA+4f1o7JPDPozPwFPm61t97sXBVACkMDpUA1vYwvtFIDryE9AApKvhoBnAGxFBGlhqTzDqSj6q/Tbb4qI+urVjsBaNXZ2+tAo9ND7Fvy9ym/F+Fikvb9H6EMM0X8qAYuwQoTQLieYc/713fc/ygvJlLKOmP7vT5p0o1+StRAC9RhdVwAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "brightdata",
+      "name": "Bright Data",
+      "description": "One MCP for the Web. Easily search, crawl, navigate, and extract websites without getting blocked. Ideal for discovering and retrieving structured insights from any public source - effortlessly and ethically.\n\nThe Web MCP is your gateway to giving AI assistants true web capabilities. No more outdated responses, no more \"I can't access real-time information\" - just seamless, reliable web access that actually works.\n\nBuilt by Bright Data, the world's #1 web data platform, this MCP server ensures your AI never gets blocked, rate-limited, or served CAPTCHAs.",
+      "category": "web-scraping",
+      "url": "https://mcp.brightdata.com/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFEAAABRCAYAAACqj0o2AAADxklEQVR4nO2dv28jRRTHv28cn7ZwJJebCiMlUrrzdRRZcBm6UICutOlBVyLE4fXBKeWRvyDpKTANobTIKaLD5UmchFOxdCtdCkvn3UexSc5J1mdbN/G80b2PFFnrTKSvPpm382MnMaGEVsz119nrNhnzCYGaADfK2r0PMGgI8CjP819Pf7h3VNaGbr4RfTfZQwWHAOp3HdBDRlme927KNNMXUTd7hgp+gQqcRaNizOHO91l3+s0riTu9rAvwo9Xn8g8ijqNu9uzqGgCix5M2DA7dxfKUDJ+d/LjWJwD4uJv9w+/x4PEOpBWqfFiJHk/aILRdp/GUIMuz/wyI91wn8RlD1DJM5gPXQbyG6L4hcNN1Ds9pmPltlHmoRAuoRAuoRAuIlrjbJOxs39ojEYdYiWEd+HbPYCt0nWQ+YiVGFz3w848MQuF7SmIlNhuFxFoAHLQNaoHjQG9BlMTp+9/mVBlv1AlPH5rSdhJYcx1gmk6Lrkp3o35d1IMGod0iJCmwFQLPXzgIOANREs/HwNe7s4vjy5bBqzHj9yGvMNV8RJXzVji/TNcDwuYC7VaJGIk727Tw4PGgsXjbVSBGYrS9XPuwLqc3ipG4rJR17Ynvzqux6wRvECNxOFp8xE1S4GUiZ4QWI/F4WExxFuFwkN9tmCURIzFJeSE5x0PGsbB5oqjJ9s9/MoC8dNPhfFx8X1ovBACKuhNZv9YLoql5Y5ICfyfA+VhkVFk9cZqTFzKFlSHmnugzYnviJbWg2OXeDIFaQNioF6/7fTn3RhESawHQbBSvWyGhFhA2w0LeelC+ktnvrzbj2xAh8atdg0+bctbCy6L3RAuoRAuoRAuIuCcWK5Vis1X649EyREh8mTD2+29EPn0o+xHpTcSV818jFru8m4U4iT6iEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi2gEi0g4mnf5aGl4qs4izOPTovwb8oX57cXP6p8F4iQ+Ns3laV/ptO6XkRf/JQhSW0lWg4tZwuoRAuIKOck9eth/U3EHnz3CS1nC6hEC6hEC6hECxgwzlyH8BkGDQ3AQ9dBfIY4PzM58cB1EJ/JDPdNlapHABytOr1ndBrfOzKDmFIQOq7T+EhGeQ+4GJ1P4rU+Mx+4jeQXxNw7jYvPILia4jx/Un1ExD1nqTyCmQ/+eFKNL69vfwpGPGkTU1f/A3wpKQidk3jt2p9nztxCjuJJGznvAWiA6P6dx5MK4wzgYU48qFL1aBDTrUH4f0u58DFCLKw6AAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "carbon-voice",
+      "name": "Carbon Voice",
+      "description": "Communicate asynchronously with voice messages featuring AI transcription, summaries, and automated action item extraction",
+      "category": "productivity",
+      "url": "https://mcp.carbonvoice.app",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "circleci",
+      "name": "CircleCI",
+      "description": "Connect AI agents to CircleCI's hosted MCP server to diagnose pipeline failures, pull build and test logs, detect flaky tests, and answer CI/CD questions in natural language, with zero local install and centralized OAuth authentication.",
+      "category": "devops",
+      "url": "https://mcp.circleci.com/v1/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "close",
+      "name": "Close",
+      "description": "Streamline sales processes with integrated calling, email, SMS, and automated workflows for small and scaling businesses",
+      "category": "crm",
+      "url": "https://mcp.close.com/mcp",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAq1BMVEVHcEz/vAAQYf8TY/8TYv/0vRD/vAARYf9PxXBPxm9CrZ3/vAD/vQASYv8RYf9Ow3X/vQD/vABOw3VHxX1Ow3X/vgAQXf+owEcRYv7/vQD/vQAQWv8SYv+GiLVNwnhKw3ZOw3Uke+REwXtIw3f/uQB6wmPLpWxfxGqBoJtGtY9Ow3X/vAAUY/8GX/8JW/9Pxm4+wnv/wAA0lcPnuSrKvjisl5KawVRQdN1rfc2EGOKnAAAAKnRSTlMAkLjoiFzNQlYw/kCrzJvieOC5DKPxIhdcLb4Nc/R/JsD1QfIG6vn7nrnh77dGAAAD6UlEQVRYhd1X2XbiMAwNSyCEQAuUrew0QJvEJgvb/3/Z2JKd2CGmZx5n9NTaudeSLF8Jy/oPrd1vRFGj12yri91aaxyGA6/7O5yhpdUFh18Lcxv/QtGMNOtN2JoC5/b+F3hmfTss2wuG9hOeWZaUGeZGAnEo83vR7ksCeuUMta7PUtnCPJjwMwDk2W8SAgtkNc69fgcG20AAF9Av/q9dKTLUizWPE3xW4xfwtfptkkXoRDNf9MGFFxEUh8FZ4R0ZlvnyJ1+tLoam9iXefuL1MJUzuf5uvsm6mkLMVlhjy5QbkRtdvuxVEsBZE/hzJMrnEgfB+RzErpum+xFsTc1ZhEtYWJ31NjgVeLQzowmC7bpjWXyjZSQgP/zzuIxXbHh5SUA5Jr4APqvCs93gllUSdHacwGVf3NABDQYh5ByHzhN8NDwjAfsQ8fZ+MxJ7m/136sZnlWS70eC+w85IWc2Q9CwCqJWuiN3kLnUVCkfd3gaCINo5c8APyi7Co6CWcwhkarbF5htE6fKn07MGQDAtE8zEoxiEl5OgeNPwQfDFCYhtUh2s6QXcz5fGMMT/PrAQjJKxQG1IIL61KAq+4eDf7GKYCBGQn+rXxh8buYoEd4pMojtTDBMdqC40nkcaSv4pMkgHsDCEhybVXEbknuR60hEufGD8mCeavVAsfgBEKPYF8q1wwJo9XjnAskBVTe3gRYhI0I4vMsDtUUTADKEaAajYykwAfeGoE6ghoI7RiQHugxol94kWgppEfkByVduAbiDUGRUiL5DKNfp4AIkMLqADK9IoHOCVFOSFZOMB/EWZHQgpKi8W0pellrKHEaj9UbW5cACah1LK8jGtrTH/4MEJGlUE2JoJtK8P5TEVzxmkqF1qhrnhO/+GVneqFoQ4uLCXKt79E4EQKhgZSvg8iiCOD86CVgYBTTWcO5GUXlXS8kyitKW7iNJSELZoNec0Auktiarlj4YFA7PYTdeqrDuyVUjtHo6eYtwctE6kNpIghmce3qT07p4bC7NBdosN3SwrejUQVBc71/PLsAqPrSYE9h8SmUoVGoIP7V32c8SLXnmC9j6JjAStQo1G+zR13RhaqsTbmLZJZAzBUwW9TWCy6csLzHvlrDQLKlbTWtISh6u6GJbyqUgfxTSzdUXGwZvcS52ip02zmuEM6ZcZyDFR8OVpVLOWGiuPAodMulIaRd18CTJdeV+0x0cxK9N8zFxG5giYjTHfXN7mkNJMDOxMILiMTeD8arkB64ZP9pAMihkdePp5xG9l9oSvUCsjQ4sXZl/HVxdREcW4gHuiyy5UitlrPDP7k3MMPO13TbvPC6hR/x3+D9ofY0wgaxGD1KoAAAAASUVORK5CYII="
+    },
+    {
+      "id": "cloudflare-ai-gateway",
+      "name": "Cloudflare AI Gateway",
+      "description": "Search your logs, get details about the prompts and responses",
+      "category": "ai",
+      "url": "https://ai-gateway.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-audit-logs",
+      "name": "Cloudflare Audit Logs",
+      "description": "Query audit logs and generate reports for review",
+      "category": "security",
+      "url": "https://auditlogs.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-autorag",
+      "name": "Cloudflare AutoRAG",
+      "description": "List and search documents on your AutoRAGs",
+      "category": "ai",
+      "url": "https://autorag.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-browser-rendering",
+      "name": "Cloudflare Browser Rendering",
+      "description": "Fetch web pages, convert them to markdown and take screenshots",
+      "category": "tools",
+      "url": "https://browser.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-container",
+      "name": "Cloudflare Container",
+      "description": "Spin up a sandbox development environment",
+      "category": "devops",
+      "url": "https://containers.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-digital-experience-monitoring",
+      "name": "Cloudflare Digital Experience Monitoring",
+      "description": "Get quick insight on critical applications for your organization",
+      "category": "monitoring",
+      "url": "https://dex.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-dns-analytics",
+      "name": "Cloudflare DNS Analytics",
+      "description": "Optimize DNS performance and debug issues based on current set up",
+      "category": "analytics",
+      "url": "https://dns-analytics.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-docs",
+      "name": "Cloudflare Docs",
+      "description": "Access the latest documentation on Cloudflare products such as Workers, Pages, R2, D1, KV.",
+      "category": "documentation",
+      "url": "https://docs.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/vnd.microsoft.icon;base64,iVBORw0KGgoAAAANSUhEUgAAAGMAAABgCAMAAAA+cTwJAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAABCUExURUdwTP9QCv9PC/9PCf//6/9PD5NwcP9QCv/79fZNCf1PCvpOCvRMCf/s4P3Nt/1eH/ujfvy6nf2RZv17Rv/byf2vjnXJwEoAAAAHdFJOUwDWVIwBEAHHGD0SAAAC1UlEQVRo3u3aCY+rIBAA4NpLmJFD0P//Vx8eVVCwhUKzeXGSptsqfDvDYXfr5TLG43qrKqyzBVbV7Xpx4pqx+zUqW7nVheJWnliRa10wpnI9q5IGPoqnMSdyK2uMI1KVNapfGVjWgMGoC8dpnMZpnMZp/HFD6J4zQgjruBJFDN0P/S/BVXZDcLINpvIakhFPcJHPEC3xB9O5DNGRYKg8xhFBiM5i9EcEYSKDochxdN8bgr0xiPzaaN8Rh9U6NEBrPbQV5H3IJENM+4ZZye0HxkEiYUOuzdkHxsEiCRqSREYba0A0QRhEGoJFG7zWUiotPjZUNEEUdIFrSsDg8aUSInRN8RsQn0aLKjSRsxkaeejy6DUg3mCILLRcfAZA/LTSVASvKXtDSB4/cSXdGeuYbA0h4wFDNJRSHlr4G0OkCExRY6AOXYFdQycQrBdDFgbZloD7DF8W5jPnK9pX9PIVymweTTMZtBFayb41Z7oj4hi+LFTzPug2uDN/bcO7STFmZbKmsiQyF4qieZg0ZGvyYO6o20bKeJuOxEigZ0Z2sDU0SYt+ENA3XdjOaBMNIgzhvxgAgGNAl2ooxEANRmIxjMhSDY2BpcsQ3FoBSTcCn4Y7dGsFycZuW18XumuYWqWORx8aDTNQo3G/DwYYw0yOYR2FlvH0NP+8vB5XxhLTsbnRsE3iOLHmPGA0/MSouHuGZbvC2oFlPO+vWh2m0Yy/HnWQXR4OMh3yGzS44TXWk8VtiLle1DLutoF2b02z7c0buDesDKc87PGYz3vXrZ+wE1kO2XkAgJNJiuE5MO0l93V9YLZYZJjyWNf5F0ig6ZTGazzscsX27284vb3ZE2soEHUeI9ww+FkU5sfQdH1nfgnzq92fZWCftj3l/L/oaZzGsVH4u1T8n753/sV39L+41+CBxUv1k3s/fnIPy0/uxTHlKjKB0b6n6Pm8ZL43CoZ7ox5z9/8AXA8Zr53RgkAAAAAASUVORK5CYII="
+    },
+    {
+      "id": "cloudflare-graphql",
+      "name": "Cloudflare GraphQL",
+      "description": "Get analytics data using Cloudflare's GraphQL API",
+      "category": "analytics",
+      "url": "https://graphql.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-logpush",
+      "name": "Cloudflare Logpush",
+      "description": "Get quick summaries for Logpush job health",
+      "category": "monitoring",
+      "url": "https://logs.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-observability",
+      "name": "Cloudflare Observability",
+      "description": "Monitor application performance, analyze logs, and gain insights with comprehensive observability tools and real-time analytics",
+      "category": "monitoring",
+      "url": "https://observability.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-one-casb",
+      "name": "Cloudflare One CASB",
+      "description": "Quickly identify any security misconfigurations for SaaS applications to safeguard users & data",
+      "category": "security",
+      "url": "https://casb.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-radar",
+      "name": "Cloudflare Radar",
+      "description": "Get global Internet traffic insights, trends, URL scans, and other utilities",
+      "category": "analytics",
+      "url": "https://radar.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-workers-bindings",
+      "name": "Cloudflare Workers Bindings",
+      "description": "Build Workers applications with storage, AI, and compute primitives",
+      "category": "devops",
+      "url": "https://bindings.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "cloudflare-workers-builds",
+      "name": "Cloudflare Workers Builds",
+      "description": "Get insights and manage your Cloudflare Workers Builds",
+      "category": "devops",
+      "url": "https://builds.mcp.cloudflare.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "deepwiki",
+      "name": "DeepWiki",
+      "description": "Tools for fetching and asking questions about GitHub repositories.",
+      "category": "knowledge",
+      "url": "https://mcp.deepwiki.com/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "dialer",
+      "name": "Dialer",
+      "description": "Enable AI agents to conduct professional outbound calls for research, interviews, and market validation using your phone number",
+      "category": "communication",
+      "url": "https://getdialer.app/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "docker-docs",
+      "name": "Docker Docs",
+      "description": "Search and retrieve Docker documentation to help with containerization, Docker Compose, Docker Hub, and related topics",
+      "category": "documentation",
+      "url": "https://mcp-docs.docker.com/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "dodo-payments",
+      "name": "Dodo Payments",
+      "description": "Tools for cross-border payments, taxes, and compliance.",
+      "category": "payments",
+      "url": "https://mcp.dodopayments.com/mcp",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAe1BMVEXG/h4AFg3H/x/H/x4AAAyy6A+99Bi27BLK/x7O/x/B+RsAFA278RYACw0AEQ0ADw07VREySxCTwBhcfBOg0BqBqRdXdhNkhhSz5xyKtRip2htMaRGPuxhighQmPhAOJA4sRBAiNg6ZxxkKIA5wlRUbLQ1HZBJ2nRZBWxGWYvRWAAADfElEQVRYhaVX65qiMAytJPQm6HhHdEcdnXHe/wk3LWBTEGQ++2O/dUpOTk4ubYV4upJEWJkpldJSKpPW/WX0gsRmZEp20tKS0v1KMwvjMBIhydj7BACCA/B8CESK1xDenD6ELi23k72CSOSAnwTc7hBCIlQqoeOc05Cp6ieR2KFd5qOPYTbMr/lMptnTz8jejsoTEX2GkKhUDETfQlAdBPI/1p60FB0Of7InhHYUJIz9g72PIhZ8lP4tl/yX6oryEoHZxGijFxVt+G8DBtqEpQdlCW4pAw97efy3+PzYLU6T63m3lGYIAh6ZCFz08YL5PMd8NpvliNNdpgcAagpcAW1XOKnWlNYM8+MQiSp0CAroL6zt5+hXPsNdPwK5dnv2QQDs6jL39njaZ8ao4xmn+M8MULBOwpBPMDvPIL9YlwFKyRFz3PRySBTJmLB0gsKpJ1Bqbw7CFFfEtcut1rozq0A6545Go8GmInA2Lp7brgCh5QHx++OwvW2WhTCtpLjwLatC8+MB8EYA+hfxRB0GptjfPytNr9t1KxzyLlkb6M/cA9w1EaBosHCfUyxllZwZ4m9UGYmSIguNDaJKQsVgi3iuZ4Q5NNUxQSwYQpJlQjENoQLIF04D2G/qLSge9rR5CgZORd5Twix8CFNPHXTTTLW2DYedZgCp4KOooYrbqHjMlgPMrszCpjyLwRUuOYL+4QAVv+cAUKtNH/EmYhp69DYA00R8zxuEbaFd9VH5gVkNAjARRd0LHgEv2/v+a10Wxfoyd83d7OQq5I1EVBzgEYP7sG7purFz968DmX/yLCheSOKRyICSUw+sy7LIsqLcH9y44ClyhSSjia6XUbgT6uVKB7e0ySiheAwMXCnbeKSbRsYaoIz6D8wNkcfscsjz6MZqrHgZdx+Y84qViPOeRCo+OrIBWLcmAJQpbwU6EPhI8wBrnDKAe3uu87HkR1pbhLju8t+BkVqHD62TGVJGYYoDx3491jtHq+Hdi5uBs6lxncYyApyDjlR3fRSao80drvE3umRB4FcfhXC4du4noafcfOsBYKF3VACYsD7a9yCwyDtXnOgMiio1EIht2kEAW68C8D/tyGtur4G7KL9z0Xz/qusv22OjeHrZfv+6//6D4/0nz5hHFww+usSrZ5949exzPl49PF/n+s2nr4eAtx7fFUb1/E/9Gnz+/wcb/CfYP8h3kgAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "excalidraw-remote",
+      "name": "Excalidraw",
+      "description": "Create hand-drawn style diagrams and sketches with streaming animations. Renders interactive Excalidraw diagrams directly in chat with smooth draw-on effects.",
+      "category": "productivity",
+      "url": "https://excalidraw-mcp-app.vercel.app/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAZlBMVEX///9pZdtnY9tkYNpiXtpgW9leWdlZVNh7d99rZ9tcV9ltady0suyEgeH7+/7h4Pepp+na2fWYleXPzvLq6fmhn+eLiOKRjuP09Pylo+jKyfGwruvCwO9+et90cN1wbNy7uu1RTNexDQQXAAAC0ElEQVRYhe1WycKzKgxVAooD1eKAxbHv/5I/YG2FQtu7upvv7AROSHKSYBT94Q//Dy7XjVeedTn6Vh1UE1/yBKdXz94EOWFj015CF1clIwkBFMcxdD7jPUUIExLPt+ndl6lHCdZcA1z6rkg6MLso46Ww/Rh4DvEJZPIZYPw4BBljloUuiS2Qxmeg7p8uxgjmkwWZ2vw48SUxapbidAaW4dhoc/qwemzmrc9Ai7LzLbA+LFzWxRjAPYeHidzHjyJi+wnFfk8fMyNdf4mG2USJFr8BhhwLq85DvXK9jlbjpckmcL+BEju5HtXiRLvFkGpzZjXBeMvgMP9Sgqq1K+W7uvutF3MEeUVQmK0YdKrbRRx+Ge11rSG2DQEDVgy5VBVI++mpHeE11QeguwX4UQsvF4iOmYltfS3Bvk22QAq0hfVZzb36FKLsrR4wO7MMpUAnad6jgEUp2PFbh9/4TNZhvgLXeUZIpWnr+UhcPhajtxNP2BIUEzUQmplvb3wQnbcNLFwzPbGqWci3+FF/Cw2sM4bKCNhkyDVAtx/oO+a+WVw+ZB/S74AxydwAMA0V4Ds4ldwVMBE/06O6mG6uAMln9S1ssJUun6jOiKrvEmrItJxyRz6i01en2S9ZaO6jO4UhVldfGImBfudf7+Pm3G8GdJVpVYB941f3unReEawfmYbsVYG/aNHmde3kj2iKTI4347Maiu/ol1HzEGP+LMt8+8QfO5tfCDO+hFxfa3mwoKu0dOqvYHqyR7yypiUOlIPiC4f/6L5ysxoj9DClnTMAi+UYPs2ynjew92WSHOz+zQr58s6eDbn0WWiRdShD57+IYTlHB5l3MDXJ2YL7FyJyeriBQj1RFa8kwJtYZSqo2UcQ7MphPhzFHrGvcDMy4U8/lHxvBOItloHyGgJ7T4y6FYPFxqlIvX9oJzQJhIs16u7fHiaVSvbJx98n8x/+8B/wD/a6IwUSuwDbAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "find-a-domain",
+      "name": "Find-A-Domain",
+      "description": "Tools for finding domain names.",
+      "category": "tools",
+      "url": "https://api.findadomain.dev/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACHElEQVQ4jaWTu2sUURTGf+fO7EyyeWl2XQSNYozmhSCKiBbBRjSGKKkEGxv/CdPZCBaJ/gHWiZVd0LQaQZDACoJJmg2KCbJ5uIadHffOnWuxk81OOvErLtwD33e+85Luri6ANsDh32CA0E3IT4HLSTCBxQICzbcFDrAMTLvJ5yIw1iTamIyTxVXtRHGINgGIIGkhAzhua8RiaXO7uHD8PiOFe3R6BQK9zUp5geLGHLVoB0GlrKjD5Nvnn3Fz4Al1U2Vt6y2B3uZG/2Mmh1+QzeSSwg5w4MDGSeZJFtemKW7OEcUhjvIYLUwxMTTDpRMPWSrNgshhB5aMk2WkcJfS7geKm3MYq1HiYq3hy8/XrG0tMnxsEt/thhYXiuTrqnY6vQJb1VWiOGxpmBBbTbm6QoeXw3M7UkWo/SFFcUigt+nN9uMoL51FXHLZs9T0L7QJUrNQ+1m0CVgpL9DfO8ZoYQpQxDYCYDA/zmD+DqvlN4S6QuteHDRRhOLGPH09V5kYes65/C3K1a/ksgMM5sfJer1knHYc5RPbelPE8X3fAx4IckbHAaXdd+i4xqkj1zh99Dq+283nzVf8+L3MlZOPEBG+VT4Cdh2YTy2SoAj0DkulWT59f4nndqBNQKgrOMqnbqr0tPXhiEdka4CQEmiICIhQN3v8MXsIIKKIbZ336zMNchw2S3Bp7HSRxk2YQ1IpaWvj/cxOwjHyv+f8F49zy9uGY07dAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "firefly",
+      "name": "Firefly",
+      "description": "Transcribe, summarize, and analyze meetings with AI-powered note-taking across video conferencing platforms",
+      "category": "productivity",
+      "url": "https://api.fireflies.ai/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAXVBMVEVHcEy6PZfbN3+/OZLILnrWMYHcQI6xQaCrQJyqQJzAOZHyP4vCNozKOY3KMYPEMoTPNIemO5O5PZnIN43VMYLEMH6jRafBMoLAOpPGLXjuQI3ZO4W8NYjjQpLfOH98fvspAAAAEHRSTlMAcJbidyfe/icL16QRuxY1O4cYGwAAAbFJREFUWIXt1e1ugjAUBuAKYoENLUOlSu39X+ZOe6A98qGl/liW8CbbErP36WkLG2NbtmyZJn/K9/gD+9GrFNen7BjjNj99pJRpcgoGOACpbXPXbxrZVHkYwM0EqWtDvxmyCwD4lXMEJvVGNPtloHb9qwekHd7VhRALM1gACXN2CEhJ+8IEvh8XAOjXNccdWED6vsA2ploCrFDj7XmALI05i2wWwPog9AC26fLQP8+eY1HXA2Hu3wBu36RtUy4BQ+D+e+B5ZZfXgKrVAIxWdpl7LQrfhy8ESFuEA3YEBUAzs3Sf2ScB39kszzLzE34lW85c/+9TlDQpnEF1oEneAvjnp3/6LvCwHR4u98f96z1AXt7WAh3prwBsH4HO9UMnwAGg3wOdG2DNBC0BuqEfPgH0KQDC/b4KaEeADgawr7DvgU53awDVTgGtwwE1ADe/Bd0FA9CfANpMoAMBhcDFAxr7hggATH00geuHAJIOYIB9QrP0L9FHjYG1Sf0RxgEVuYMoYEd3EAMwB9wigT3ZQRTA0k+Boz+COIDlboBIgB3LDwG4zPb2GcDYKSnjnsQt/zS/gv1aKdYB2QUAAAAASUVORK5CYII="
+    },
+    {
+      "id": "gitmcp",
+      "name": "GitMCP",
+      "description": "Tools for interacting with Git repositories.",
+      "category": "development",
+      "url": "https://gitmcp.io/docs",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAb1BMVEVHcEzLy8utra0dHR0fHx8dHR3l5eX////////9/f0iIyL///+5ubmMjIz////U1dUZGRnW19eYmJirq6vAwcCjpKQVFRUYGBgUFRUREhIXFxcNDg4AAAAHCAlPT08wMTGEhIRxcXF9fn5dXV0bHBweQfSjAAAAG3RSTlMAvN5/QWl1GS1ZJ0fW/BCqko3issnpwKLa67HBmVYpAAACn0lEQVRYha2W6aKyIBBAuVak17TM7C4Mmsv7P+M3IJtmJN6PHy3mOYwwM0SId+x3h0//Hf7xzXB8bed/mBz3P/KbDYbfaHD4TYYJz9hvKP/N2J8MT3ygweU5Vx8C8sHyADA0+MqDDA5flzSO0+I6QIDB4atYXUu69Ya75W/2an6Vhks4n5TXMhGGbp1hxueVWEceCVPDVxjm/AOn5YxDhV/Gh/Abfi1/EnwGCDcIAiWEjgKfYcYfkYfhHN/wrSQkHfgbw9fz/MijqAa4EhLXKgS2W8fj8wNDnlDOpKDB9fQYZryIn4v5SYIzizWIy/LaKsWC4TLjcX7ODP/QtxX9C4Of71Nzo4hswbCCz2lBZWksGXaWj17wGDtAI37Vu7Hz83zK3+TqgUzJcr4XSzx8aL4W/Ae2FLmJUIj9VBl1COM7Gqn9eOiMkoaDl+8N/zgKEvqjKavR8Gn56h1PMI/63BUw5wFGvvPxFcicJp0VHEwGQKd4tsR3iudD4pSl3Am9BKJgR75aWD/NS3lkA+B7QrSgpkkr+DrWfLLMJ40NANeA7LVhLFYRQN56+Li3ATD5/2fP3CEKt9D82fCR4ds5PzPwdNwmKng8F6E1/O0FPzNIgdzukY/f8xMDJDICOB/PTPMnUG3+Fe8axHZiE8RFgADeMciEigTMXP70hndqShQsiWQHzmLZCXSb8vLWwEUmkbQs5Znq8J2ft4YxcDUs/3jHO4a6UFfSTPP5Ct4xQFtSSstMnquizeTZGt5dyXHwQN7tb9oUxj8ZZAOa8Hs/PzNAE4fyUwNkxBxla/mJAVr8ThsI4qeGs2tYybsG3hTWsJp3DPgfzRgC+Ml5qQw8iHcMOoZA/jmG8HH5j4bQ538ybOSNYTOPvfo+/Pz66/cf7B6zX5Vv8LEAAAAASUVORK5CYII="
+    },
+    {
+      "id": "globalping",
+      "name": "Globalping",
+      "description": "Run network tests like ping, traceroute, and DNS queries from hundreds of global probes for monitoring and debugging",
+      "category": "devops",
+      "url": "https://mcp.globalping.dev/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAATlBMVEX///8X1KcA0qMA0aDa9+/7/v7w/Pnj+fPJ8+dk376C5MnR9OqK5MmP5s2d6tXm+fQ72bEn1qzC8eN24sRN27Za3bqx7tyn7Nm67+CW6NFkN34BAAACYklEQVRYhe1W2ZaDIAylQVBRBNyo//+jE1BwGVE7j3OaF1vkXrLcBAn52tf+vfHKTnUtmzb/C1o1GqIZUX0Iz0qA18aA6vEDOOvoDu6N6sdeVK/fcE8hn+EtPYW7QAb2AC+TeGTQ9wxclBpoSCFsc4l/qH4UBC+aHre/wEhbQiDSZd3Y8UYTTJfCVs5PVnTgk5YbSnv5VEyd1w014s3jmmp94FnbiG7Q+jINGV3D7Zu4k7d1kCW+qi8Iym3KqFpW630qmzRebQUEr0Aw7HRlLhxo1p2wHpTt8LQgU5JAr9tKTpgQfrXdKgtKTFSqIhzi8W9CRhe5kH2GpdkQMKJpqjGrID+tiOqDgDRhZvWsxThBJAgsBC/d8fFMSYpYXeEyAn2CYIJlExG7sLNQXof0PxIE0m2j4lg3hM3ZAcPnV5AgqJ3OOsL6wzyBcXGOEzEzpT1wTh7xDsBccyoyLaElCFBHhu3kHAgm8h6MikJLDYUWoJoTcSRwaWfxfFemU8vptFZsR1B4B2Mxk+2EmjmBY2X8QBdRqMn5zneqjecb61+uK+mRws0yTgHis0fl52Ik1UaOF5Y1A44SarkqHVffYOcpgVMuJ6EjUJlJUz5bqvIP2+bO18Jfk5i4JQcwXDlgoBuzGCLLxg7maxIr2c4E9MIBN1X96HRRMh0z4Rk4p/cZCMWGrmr1viBYO/+4vZrWm+hQTOs7EdQdwUkvzQTSZTGtoY0NpwwY+wSP8IkLHgeFNPf+z1aYk5YWpHjyeTEbm45fOUDtY/RMMepNP4Cp//CtqN5ywLvK9J29FN/XvvYv7AeAlhV9ScW8xQAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "incident-io",
+      "name": "Incident.io",
+      "description": "Manage incidents, analyze alerts, check on-call schedules, and run operational analysis directly from your AI assistant",
+      "category": "monitoring",
+      "url": "https://mcp.incident.io/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAJFBMVEXyVTPyVTP////xRyLwNQr7zsb/9PH5taf95N/3lYX0a1P1fWYX/DSKAAAAAXRSTlPzZFJ7wAAAAd1JREFUWIXtl9lywyAMRYMEiOX//7desI2EkKflpTOtHjPh5GpXPp9Vc4u2SliW8A94B6DHJQBSKH4B4HOEhKYGE4AYAIBMCSZgFwAQiyXBAmBJsFuwJFgAT8d7SJYEA+BrPAFAPwKgS+09BDcnzAGXAy8+TAE+w2MZ95x+C4AudoAtCFh1GRMA+gAM4EtKWUvnBNAF4Izi7lHUCDrgLEEG2BXFOhJUgC8JOKCFJI351ABdBdyEpmhsLAVw9qBuY2NpAJq+VxprBDwtoJqUMAAQhwAwk1EYAN5yYDdR0hKA7uU9iGqSgFcBMowCMAqIQ0j5nBcA1sSHkZdVkU2A9CAWL+uKDMBQhHsDouiMgBYgiffoht7kq0oAeBud77dPmS7ekiYgtN9CJsECOObCPYGw9h9bLjiWs3ua8zBaQeRpnACsNG69rLnA01AtACIP1/Fdz7IQneUC9yFu981mhe8IuxtFNyXKmXhxOXseDN0gu/F1Ir2MtCh3rDJUy/3tUJs9QRiOPmWsPzMh+GYXQNmO2ma6094uk7vJte2q78aceoBrAHW/T7ZzodgpOAopknr0zg4MrBuiUxCp6jfO9EZCLJSvoslUZhezcSd2l75x9P/+fyx/A7D2/pCwZl/I9hkiEqB6ewAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "instant",
+      "name": "Instant",
+      "description": "Build real-time, offline-first applications with a modern Firebase-like database and instant synchronization",
+      "category": "database",
+      "url": "https://mcp.instantdb.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAMFBMVEUAAAD///8rKyvFxcWenp4VFRWmpqYICAjKysqioqIbGxt6enpiYmINDQ0eHh6CgoLzFGlqAAAATUlEQVRYhe3WMRKAIAxE0QABjaDc/7bWpstQMOP83++rV4Tod11dv9m4Q0A+k8tqDCgeUAAAAAAAAAAAgP3A6s17ZnMFj6YcvticaGMv+u0GRW4oZ9wAAAAASUVORK5CYII="
+    },
+    {
+      "id": "invideo",
+      "name": "InVideo",
+      "description": "Create professional marketing videos with AI-powered generation, templates, and automated voiceovers",
+      "category": "media",
+      "url": "https://mcp.invideo.io/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAP1BMVEVHcEwAARL/6C4LDRT+4y3/4y0TExT+4y3+4y3+4y3/6y7KtSc1MRZVTRny2Cviyim3pCShkCFxZRwaGRSQgSCZToQ/AAAACnRSTlMA////yP//l9ghmpz0bQAAAiRJREFUWIXVl916wiAMhk0YVfmn9f6vdWChViAtysmWI57NvE3CRwKXS7D79cY/ttv1fkl2/dx7tevq//OtP+c/Q99PMdxH/Dm/jwUQQ/ii/nu7Xcb8Of8PAIz2LQAFWumck5YLAnIEQC7nBVabZsebiAMAOgXApmQAi28hSAAa/fJODGVrAgVAy2AqjYETnQCU5edTEL4ktAFo2/6B4LALoOr4M6GoQxOAHnLSjOVY0hp0B8BALrs0Rq7RbGuQeAbIATAVNx65Yvs10+cAtUadvhV25G0N9gxgcwb5DxFgtjX4fQgVALlwJwC918I7AMPhszJlQKXAFAkI1YuWNdQu4jQtZA10IZ/mNgYjAOJRya8hpImOwJDyLahEDZ616jFqF9D1Aggd9EdAKREnogeUGVBn4ZUD1U3Wf9KnUfgoIgbLQ9OEw34gbJgDyhshDgIwnAaESRQMjyRRJEC1tFLTL/+qr7cAwhP+0DsXlmYNWe9kaisqzEbXGvMtQH0qg//cdG8D5hoAdr0foIh3hhOAqAGhH6Xs9LRoSfdECpDkF1pObI/wEIeAxrmGWfBddfdqagFsDXh6iKyv/XBqCqnMganV4QU8BoSj8K6kPBSWXkBxP8nXki0FOEnhSdiygO1a01vE52/NHEdUnFPabpvWuY3px9bPWs/e7oUnpA7EMyHlIIJmsbzgYnVz/gPX/eEnz/Cja/jZN/zwHH/6jj++x57/v0V5VkietLQDAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "javadocs",
+      "name": "Javadocs",
+      "description": "Access to Java, Kotlin, and Scala library documentation.",
+      "category": "documentation",
+      "url": "https://www.javadocs.dev/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAGFBMVEVHcEzmWUTmWETmV0XeX1DgY1DkWkbmWETUGWt/AAAAB3RSTlMAx+UTly5iq/bTpwAAAT5JREFUWIXtVtluxDAIDIfJ//9xs92YY+uLpC+tMlKkKGIGAhi8bQ8e/E+QCPchNGYXBtyHQODSp8OYXAFyi/4t0YiC1+kv8Cc/4f4MIqZzkroWkHr+EbrAjoLjI5fjewyPzmcjKuw0oBqIfeNJo7wazazPchYVbVWnIWEBv+21gDBhKiKD0nyXtOLl1vlWdnbv7QbvQMxrqfXL8O0nRLVSAVgIrFLTBviAZr4KJPlVAGsOkynQJKCFck1gvyzAv/YLt5NYO/lyGa0jUjDazVYu8WClA9j9eyYLu/OqAwXXFSA4tQG1qqD8d/uRDlVcGqq2RKu9H+tTCXJLVGeIX6zHHWIA8abu/MTVjF0Es3D+0sv5R+clrweNvpM5Z8gPK2+KzhIlXrpn4KDWR5lwKIIIs6viRmWA7Nh58ODP4AtDtB3+Qzv+hwAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "manifold",
+      "name": "Manifold",
+      "description": "Tools for accessing the Manifold Markets online prediction market platform.",
+      "category": "analytics",
+      "url": "https://api.manifold.markets/v0/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "mercado-libre",
+      "name": "Mercado Libre",
+      "description": "Provides access to Mercado Libre E-Commerce API.",
+      "category": "commerce",
+      "url": "https://mcp.mercadolibre.com",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "mercado-pago",
+      "name": "Mercado Pago",
+      "description": "Provides access to Mercado Pago Marketplace API.",
+      "category": "payments",
+      "url": "https://mcp.mercadopago.com",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAA+VBMVEX///8AvP8KAIAFXr/09PoQCYQAs/kAqvPT0ukDdtADfNTw8PgBqPIEcMwBoO0JB4QCluYFV7sHNKMEaccGR7CtqtWFgcBeWKw2MJhOR6MBmOdTTKYYGI3Ny+UIHpRFb78HKZwCjd+Vkcjg3+8oKZahns/n5/O5t9vDweAsQKQIGJAChdpAOZwFWLwnLpkuTq0pa8IsN55kXq9tcrp8hMQJP6o1WLMiIJFFT6pGZbi5yuiLqtsrTq6bpNSFmNBEQKBOW7GftN5qfMKMisZecb1+er1phMd+j8tKdMLW5fW91vCmwOWOteLP6PhUgcmrsNltaLRjkNB/uefZezRNAAAD0klEQVRYhe1WW3uaQBDdDGxEjSKgogkqKl7AWzBVTKyXmJvWNqb9/z+my4KCQGz60q8POQ+IO3POzs4Os4vQJz7xP4PL5eUCBgpckPM57i/I7fwC9wfXncszF+nO9dhUFvn2B8jJWhHrqQPVj7Sk4asGe5JeksFMnEexHcQSA2X4/mK4onJ98T7bwfm1Itcj6ewNL5yY3CfB4C8R/JamRqz8MiExTCIWzIZYKAWnl2EUnkoq43GlcitCWUgfm1L47Tj3XWsCqnScAAnf3rn26VdDTXlxxFIigOyfv6A1ETsb8KpQdWKMj8o8vvO7zE0SR6dajTNZFcCqccrEsy4In3rllhYWRZUH3IdyMNf1h6VukcLU3hr2TtaV4d4yVHy+7fb9867OahbVZFcYlIfIXUN17BoaOJhShHRHc25oj6sx9KNrpwW0tpM4HzLdYkpZ8nMalIXvIxVuCvbzSUkGDTMqzfVVd2ZWh+coARbnyEMJBzCDSeNlidfeyAoqUQpfTIRyEFHZMx2U8cY/suPHEQJJ4NCwECUdRgmboaWSZNeQZd6Fx6NQ16xNYKi50ycIj0a8/vrtAwqsjre+v3ePtKoQZM5i8ayhVr7/WWLJT9237ZrUsyp0OhiBU/2xhGisf/xJYQWP5Ll5NYDPduzmUQWEE/tv7EIySOan62kkd+eUJozvdR7ElNt6EhgpPe8DjjG8Mdm9mnpZVYOp5awd1cEgxr0Pm7FQQfT3AKFPnAakgOflyutxVjhjZv8keX9vEbtoCP4BQSc+9DscrKfjSpSClfDcY/CGaiD4BDp8HTUPBSPut805UUr4xc5C1XNnoIGaAP5OJoBqHD7e8c99BnV6nrSJEbKe8wUGMlnRP0Q6aVU9bIMJ6ovzVuvTKsQi41vA2QiuqCz4B8nWGFt2TqPYstvRM6L7cWPH1YKO3zEFQFvRAnDmSCHFA6zcIFgVTXQ7KUtjbR7HmuFpACS7EFQgqeAf0LRlW79+Y80+a3tls0deaQzY7QR5CK6C5NcAoH27vEFJbbRp6+KxQ4Y41PbJkokCcxaEBE9NTodfdofijYA9TiiHto7YBfkrhg7mLFmblGZUUDsBS5qcTFD0FRnbJQM8EzycL6qhsGycC/bFp3h01WDtVYDRC57DUXSJXp2ugleVhnOjGgWjDQZlZ5fgCYVQ7zp3MqOXfo99KYmOTzd8ltnIaeBqiEI8E0hImvQ911zIRdLpOizwwBuqmO0xDNPLimVv+ASdRiErcALKsHWSTlF6uMKRZLn28esqV5ML1kFG0brDxt/cdT/xiX+O3/RyW/Cup9twAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "morningstar-mcp-server",
+      "name": "Morningstar",
+      "description": "The Morningstar MCP Server makes it simple to power your AI apps and tools with Morningstars trusted content. It provides access to a growing library of AI-ready capabilities, including global analyst research, market analysis, and key investment data.",
+      "category": "Fintech",
+      "url": "https://mcp.morningstar.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjIiIHZpZXdCb3g9IjAgMCAyMSAyMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMTAuNSIgY3k9IjExIiByPSI5LjEiIHN0cm9rZT0idXJsKCNwYWludDBfbGluZWFyXzE2NF8xMDUpIiBzdHJva2Utd2lkdGg9IjIuOCIvPgo8ZGVmcz4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDBfbGluZWFyXzE2NF8xMDUiIHgxPSIxMC41IiB5MT0iMC41IiB4Mj0iMTAuNSIgeTI9IjIxLjUiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agb2Zmc2V0PSIwLjA1IiBzdG9wLWNvbG9yPSIjRkMwNDEyIi8+CjxzdG9wIG9mZnNldD0iMC43NiIgc3RvcC1jb2xvcj0iI0ZDMDQxMiIgc3RvcC1vcGFjaXR5PSIwLjEiLz4KPC9saW5lYXJHcmFkaWVudD4KPC9kZWZzPgo8L3N2Zz4K"
+    },
+    {
+      "id": "octagon",
+      "name": "Octagon",
+      "description": "Access comprehensive market intelligence, analyze SEC filings, earnings transcripts, and financial data to uncover investment opportunities",
+      "category": "analytics",
+      "url": "https://mcp.octagonagents.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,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"
+    },
+    {
+      "id": "openzeppelin-cairo",
+      "name": "OpenZeppelin Cairo Contracts",
+      "description": "Access to OpenZeppelin Cairo Contracts",
+      "category": "blockchain",
+      "url": "https://mcp.openzeppelin.com/contracts/cairo/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAVFBMVEVHcEz///////////////////////////////////8tmf9OVvoIwv9BSfoZlP/D7f/Oz/4Av//u9/+/wf3F4f96uf+izv9grv9YXvuKjvx22f9Fo/9N51GnAAAACXRSTlMA8HpNmAdCz85I0DDMAAABY0lEQVRYhc2XyZKDMAxEzR47IAeHJTP5//8cCGZJyhayVTWVPrsfkpqDJMSqLK8SSVJS5Zn4UJESzRskLY7+MtD+QpS7Pw23z0qZ/o1QxvqlfHVRRPS/Kik4Dcyam2AUMJUw/T8cv5SZyHmAXFQ8QMUbwTwEnl/K7wTcvKIBzLXx6IcIeFw9IrbgAzR3JuDh8gcAGtcIQwCuCXoA7hQMGSDvLrkb+I9fWQ/9pLGLBYwAoACekRUYBWoWeAs4AYzW3/ufoIBu8SvlifAUYO0wIG8wwLAWgH0EAZi1AP8EcUBvCxgxPwLQ1g86EjCq0whRACVCFECJEAMcIzR6FR1wiFDX7SZHOx7AHqFu611kwDZBLes6BrBH+NvGAPYJmjqqAtgifC+ACuhh0XOa4LuIgM7KSP0hx+Pv3FDCAOw1j7loXvirLnvZZq/7/IODffKwjy7+2cc/PPmnL//4Xs7/S8z5/wdtcZPY1Sm2NQAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "openzeppelin-solidity",
+      "name": "OpenZeppelin Solidity Contracts",
+      "description": "Access to OpenZeppelin Solidity Contracts",
+      "category": "blockchain",
+      "url": "https://mcp.openzeppelin.com/contracts/solidity/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAVFBMVEVHcEz///////////////////////////////////8tmf9OVvoIwv9BSfoZlP/D7f/Oz/4Av//u9/+/wf3F4f96uf+izv9grv9YXvuKjvx22f9Fo/9N51GnAAAACXRSTlMA8HpNmAdCz85I0DDMAAABY0lEQVRYhc2XyZKDMAxEzR47IAeHJTP5//8cCGZJyhayVTWVPrsfkpqDJMSqLK8SSVJS5Zn4UJESzRskLY7+MtD+QpS7Pw23z0qZ/o1QxvqlfHVRRPS/Kik4Dcyam2AUMJUw/T8cv5SZyHmAXFQ8QMUbwTwEnl/K7wTcvKIBzLXx6IcIeFw9IrbgAzR3JuDh8gcAGtcIQwCuCXoA7hQMGSDvLrkb+I9fWQ/9pLGLBYwAoACekRUYBWoWeAs4AYzW3/ufoIBu8SvlifAUYO0wIG8wwLAWgH0EAZi1AP8EcUBvCxgxPwLQ1g86EjCq0whRACVCFECJEAMcIzR6FR1wiFDX7SZHOx7AHqFu611kwDZBLes6BrBH+NvGAPYJmjqqAtgifC+ACuhh0XOa4LuIgM7KSP0hx+Pv3FDCAOw1j7loXvirLnvZZq/7/IODffKwjy7+2cc/PPmnL//4Xs7/S8z5/wdtcZPY1Sm2NQAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "openzeppelin-stellar",
+      "name": "OpenZeppelin Stellar Contracts",
+      "description": "Access to OpenZeppelin Stellar Contracts",
+      "category": "blockchain",
+      "url": "https://mcp.openzeppelin.com/contracts/stellar/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAVFBMVEVHcEz///////////////////////////////////8tmf9OVvoIwv9BSfoZlP/D7f/Oz/4Av//u9/+/wf3F4f96uf+izv9grv9YXvuKjvx22f9Fo/9N51GnAAAACXRSTlMA8HpNmAdCz85I0DDMAAABY0lEQVRYhc2XyZKDMAxEzR47IAeHJTP5//8cCGZJyhayVTWVPrsfkpqDJMSqLK8SSVJS5Zn4UJESzRskLY7+MtD+QpS7Pw23z0qZ/o1QxvqlfHVRRPS/Kik4Dcyam2AUMJUw/T8cv5SZyHmAXFQ8QMUbwTwEnl/K7wTcvKIBzLXx6IcIeFw9IrbgAzR3JuDh8gcAGtcIQwCuCXoA7hQMGSDvLrkb+I9fWQ/9pLGLBYwAoACekRUYBWoWeAs4AYzW3/ufoIBu8SvlifAUYO0wIG8wwLAWgH0EAZi1AP8EcUBvCxgxPwLQ1g86EjCq0whRACVCFECJEAMcIzR6FR1wiFDX7SZHOx7AHqFu611kwDZBLes6BrBH+NvGAPYJmjqqAtgifC+ACuhh0XOa4LuIgM7KSP0hx+Pv3FDCAOw1j7loXvirLnvZZq/7/IODffKwjy7+2cc/PPmnL//4Xs7/S8z5/wdtcZPY1Sm2NQAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "openzeppelin-stylus",
+      "name": "OpenZeppelin Stylus Contracts",
+      "description": "Access to OpenZeppelin Stylus Contracts",
+      "category": "blockchain",
+      "url": "https://mcp.openzeppelin.com/contracts/stylus/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAVFBMVEVHcEz///////////////////////////////////8tmf9OVvoIwv9BSfoZlP/D7f/Oz/4Av//u9/+/wf3F4f96uf+izv9grv9YXvuKjvx22f9Fo/9N51GnAAAACXRSTlMA8HpNmAdCz85I0DDMAAABY0lEQVRYhc2XyZKDMAxEzR47IAeHJTP5//8cCGZJyhayVTWVPrsfkpqDJMSqLK8SSVJS5Zn4UJESzRskLY7+MtD+QpS7Pw23z0qZ/o1QxvqlfHVRRPS/Kik4Dcyam2AUMJUw/T8cv5SZyHmAXFQ8QMUbwTwEnl/K7wTcvKIBzLXx6IcIeFw9IrbgAzR3JuDh8gcAGtcIQwCuCXoA7hQMGSDvLrkb+I9fWQ/9pLGLBYwAoACekRUYBWoWeAs4AYzW3/ufoIBu8SvlifAUYO0wIG8wwLAWgH0EAZi1AP8EcUBvCxgxPwLQ1g86EjCq0whRACVCFECJEAMcIzR6FR1wiFDX7SZHOx7AHqFu611kwDZBLes6BrBH+NvGAPYJmjqqAtgifC+ACuhh0XOa4LuIgM7KSP0hx+Pv3FDCAOw1j7loXvirLnvZZq/7/IODffKwjy7+2cc/PPmnL//4Xs7/S8z5/wdtcZPY1Sm2NQAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "polar-signals",
+      "name": "Polar Signals",
+      "description": "MCP server for Polar Signals Cloud continuous profiling platform, enabling AI assistants to analyze CPU performance, memory usage, and identify optimization opportunities in production systems.",
+      "category": "devops",
+      "url": "https://api.polarsignals.com/api/mcp/",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAaVBMVEX///8AAAAMDA6Tk5OOjo+jo6P09PSgoKEjIyOtra3g4OCnp6eWlpf6+vrv7+8uLi/T09PZ2dkYGBqEhITm5uYcHB14eHhkZGVDQ0Q4ODmzs7PGxsZNTU4oKCkSEhMzMzRYWFlvb2+8vL0QHFW9AAABkklEQVRYhe2V13KDQAxFJZopppgOBrf//0hfrZdMPJM4yzJ547xLKx1JQLSzs2NEujG+c7bFFxxtS9DkFGyJ9/lE7NnHB9xSxZl9go6p5qP9IMRgz5TywTJBc6UHn6m1beLAMfGNTuzbxS8G8xA5YosE2mCCSSLHegoeXwbvFHFhsU7a4J3TlDvyeG28NiiTbDmgDEJWsRjELcRYg0IlXIM2KGFDSWdIcPo18dqg1DEimIYLkjxWJGgGZRB1EAzGqo3bCo/a4Bl1VBwEL5EZV6bxmTboDHj6SMsoXa6NC0DlLgqokQfHLCpkmXgyb+IbSCUtYZ1NPfquJ1RCG6lmuMdBJTSZeZzZccqmCcM5z3OI45t6GyZqVGPBiIFOr7PyDL4tvqrfVRyBW8gaydty2KjmL3o0APgLT62RmAhztV4WyD1iEfRH9iOnaCFR+OBQS7TchD6xT3T8A6Nao2u45Uczz2oR1JF0HxrQ9oH3RirRd5i4XNVUfyPSNTtvXEo5ioSCMqYCn5Vp4x9/Z2dn5794AnY5FPNNfMcoAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "prisma-postgres",
+      "name": "Prisma Postgres",
+      "description": "Access PostgreSQL databases through Prisma's type-safe ORM with automated migrations and intuitive query building",
+      "category": "database",
+      "url": "https://mcp.prisma.io/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAYFBMVEX+Q1L///8E1ef+vin+P0/+cXz+M0VQ3uz+zGD+vST+vB7+ugD5/v8A0uX+lp3+kJf+iJD//ff+w0A62+r+xUf+5LD+bXj+wjf+5bX+x0+j7PSu7/X+oqj+0W/+y1rx/P0gl7pwAAABXElEQVRYhaXWaW/CMAyA4YSWbsu4VhjsYOz//8uRo8Jd7fhIvqL3cWKpEs6D87VCz3ETf9z3bnn6tYP9ttIfBqSfA4Z+Blh6CFC9r/UAsPUPwHR/AFj7Cfi29gWw9xlo6BPQ0kegqY/AU0tPAtKeAsr3y/cEIJ5PAPL5OKDpMUDVI4CuXwLK3vXnOaDt3XCdAcdfbb/zELD0ENDf/94DwNY/AGP/NgGm99/7nwJY+/GWAev9T+E5A8Z+DC8J0M/fp/4Sughs8/t36n4MXQJWDX0CjP0p9hHYNMxPgK2/5L4A9j4D5vsXwLq/Cbg2zE/AGfsDKu0jsJYC//enBbD5GmC5Px1A9GJgOGD3lwPo/hQAvj85QL0/ATceKO9H++71gwXq/bvnAHL/eb7nALZnAOb9ngNK/0m9nwO4/XFA7n29rwClJ/Y39TQgun8FkOyvBoh7Augr308XYO//ABa7JMTHYSttAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "pulumi-remote",
+      "name": "Pulumi",
+      "description": "Create, deploy, and manage cloud infrastructure using your favorite language.",
+      "category": "devops",
+      "url": "https://mcp.ai.pulumi.com/mcp",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAsVBMVEX////ybn6KM5H3vyrya3vxZnf3viSILY/3vR///vj3vBKGKY2IL4+FJYz+9+X5zmf2oav8+fz4yU/4xT3++ev5wMb85OeCF4r1laD3p7D0h5T+8fODH4v4x0b4yVX86sT73Zf+9Nr74J/503750XH85bD857j979CiY6f4tb3zf42dVqOTQpn83N/p2urXvdq2hrrw5fH6zNG8ksD72Yrfy+HKrc3Io8qnbayteLKVS5sLCK6uAAAEZklEQVRYhaVVaZuyOgxlKTuoDK6IOorLKAou4/r/f9gtpYS26B193nwSm5wmJyepJL00azWbj9RgNJ+trNder8NnY9PUdVXVdVMfLz+GsJo2Di5Nt+efIsxtlTP790MAIV7V1X8EUO0PAX7/tQQr5kmMP+/kYmTbuI+4i7b9tXwnojH5no/HWDYN+sd0FjexxbMp7/E9aTwJn84DO1eOadpBDA4WNrggrjzmUzE+xulCxab9Xb/hl/eI+dNvkfSFGL8QPbg72oHOH5tNgXVrLHjoozbLnyoef7V5gHYNQGWZtObmX7oRlWXy49UOWATd/KrpxvpilaWagZCi9UtkQ8bf1mdPdGfN9MrD/q17tBfzcaCqwThelIftxmq5XDXKu6xFXHjMF+1aOA2YThsAPYlHuo1NH8UTSCP3EKL947qzq4OtAhAOTnlUU54knS+nzJekYahpGuoPhdOJzrVNV1eCwzAxPC/6GUprTcambbr8eU1ZY+H6h6Ngi67SBuUAMtJ4hD820rln5PGKm0gyNbThqhAz0Efsabp1FWoAIGt91mVp8hyYE/b0xynjt1KIAOHI+uAulDzqutCFi1fGGz+URFJE6LNe1qIZFDoImvzD5CdGCeBdpa5cFSF0QmqsJrPZZCUusLRXxrtKKkmtqoZ14TDcdX2pZuk5S4tfJ6jAuePPblVDQeMA/9wchfDhaWtEyp78vkEFEYEcaEBC/nnUUC6LFhd/SCLcOLeXkR6UANGpOO1rbAb9oiQtZHSRKk6VMmQQ3cv0KALhYFj2ldHF8OGUXfMrDrwbMOUPNISQhvI7fRBGyakk7UvWCoBD5LiG1zuxTHdbYTgocu5XXaFTfoa2FSVI6S1J9geBZr/EW4tdkW4gXKwb6vykz5AMAMgyUdZZgcnpiddSjng4Zjo6+fe10s2NT7qA24WbsMWK+AgAqMVV4Cpnxu18Tx4/+I8dyo2bxD6vLBgdb884XXqO4TpOCrphlDekW0oAcBKm1HtUtmVT6zrOSqaog/yLqsB7MAyeIlrVg9lITBW7DRkIRIRw9gzFNXo3Jv4SlbwqkAG+lF2K642mbTrUfRsZt4w5PEBjcQbVOkBMEZiIbhcAD+mB6/QJlIU5ODK6EV+XF+YboKwoqygXt+prqxhwkwOn/UGR/Lq1fgKVnfbXgsc9VBCR2YAUiuEZyhrStFBYsOkj8pzIIAiw0owtoWYHGRDdFBsOydyLnRkkyCM7rFxpIO1OudKIGqk0OYSM0maQaboXJbjRpTw/IgQkwkpDCKpIPUq7keSNysiCcRxGGt0+Lltr5RVVKw1equolKlaaf488z7mnHEm7TudY+LeEdYAXArSNrjT/fL2epVdWKYu++P6j0s3lZVhlPmQgIyKHDNruOv+zCiuDl4qOePUUeqd34hlxF8qCl8zdPt+pNeu8WGlvMUCspT3LAJ7C9xHoWo8K3e3/iuKqwBOF6AOdP+2up1ze6gBYdx2Ga7pgDqckub7i7z/KLWGIfuDJDQAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "remote-mcp",
+      "name": "Remote MCP",
+      "description": "Tools for finding remote MCP servers.",
+      "category": "tools",
+      "url": "https://mcp.remote-mcp.com",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIAEAAQAMBEQACEQEDEQH/xAAbAAACAwADAAAAAAAAAAAAAAAABgQFBwECA//EADgQAAIBBAEBBAUICwAAAAAAAAECAwAEBREGQRITITEVMlFUYRY0cYGRscHwFCJCU3JzgpKh0eH/xAAaAQEAAwEBAQAAAAAAAAAAAAAAAwQFAgYB/8QALREAAgIBAgIJAwUAAAAAAAAAAAECAxEEEiExBRMUFUFRUnGRM0JhIiNTgfH/2gAMAwEAAhEDEQA/ANqrk6CgCgCgCgCgCgCgCgKvkWV9D4/9JEQlcuEVSdDfx+yrOmo6+e3OCvqbuphuxkVhzq838xtiP42rR7rrf3Mz+8Zr7UOmOulvbGC6RSiyoGCnzFZNkHCbi/A1ap74KXmGQuhZ2E10ysyxIW0Ouqgsnsi5eRPTU7rFWuGRM+XV57hbD+tqze8J+lHou4KfW/hDRx3KnMWBuGiETq5RlB2NjXl9tXtPd1sN2MGLrtItJbsTynxLSpymFALvO7eWfCr3MbP2JlZgo2QNEfjV/o+cY3fqfMpa+DlVwMrykl7aGOaGDvI0BM0HYPbZfav0a9lat1soYnHilzMyqtTzFrD8DWOM5OzbiFrfpOr2sVsXd08dBRsj6fhWDqJb7XJcmbVCcakmKCxZjkeFm5PmcpLj7DuzNaY2JgqBOhlY+tv2f5qvqI5rlGK4lvRTUNRCc3wTKZEkdFZI3ZSNhghIIrz22Xk/g94rIPimvk0TgtvNBhn7+NkMkxZQw0SNAfhWvoYuNXE8n0zZGeoW15wsDFVwygoAoBM5nDfYvkGM5VY2st7FaQyW13bwjcndMd9tR10en5HUfI4kmuKFbjWGxHM+QZyaza5t8AskRNlBI0S3EpU7Zl6Aezr9VdNuKOIpSzjkdeWYbHcVy+Hgvp76541cSPI+PaRpAkqAaIHmyePq+XhX2L3e4klHnyNPwmWsMzYR3mJuEntW/VVo/JddCOh+FRtNPiSrDJ9fD7hBQBQEXI39vjbU3F0xEYOvAbJPwric4wWZEdtsKo7pFKeZ4zx0tx/Z/wBqBausqdvq/InOnJbRcpzuGWxxqSpuTHyqXEsSeCszA+v9XWrsZRmltLEZblvj4nNz8pLS5xfOc1Hb31tDCSbS3Uq1pFIAS67829v519ysYOuPNltxt7K25Pkszi2X0Pk7eNuzH1mUnbdnp4E7rIu6Yoqk65ppr8FyvRzmlKLWGPFrcR3MXeRHa714jWqu6fUV3w3w5Edlcq5bZHtUxwFALXPtehot+8L9xqrrPplDpL6P9iCNb8frrMMYY8bw+4zsFpNncu9ziF1JDjI4giHX7xt7cfCtrTyxVE3dLHNMR2yYPo6cDXqeWvKq3SGey2exo6dfuxEbF4m0xbXBsY2jSd+8MfaJUHX7I8hXj9RqbdRGPWfasf6a9dMKsqPiN/HvmT/zD9wr0fQeezPPmzO1/wBVexaVslMKA8rm3hu4WhuY1kibzVutfJRUlhnM4RmsSK/5OYf3CP7T/uo+z1eRB2OjntLNEWNAiKFVRoAeQqVJLgiwopLCOSAwIYAg+YNfGlJYZ1nHIiei7L3dapd2aP8AjRN2m71EmKKOFAkSBVHQVaqqhVHbBYRFKTk8yZ3qQ5CgCgCgCgCgCgCgCgP/2Q=="
+    },
+    {
+      "id": "scorecard",
+      "name": "Scorecard",
+      "description": "Test and evaluate LLM applications with structured testing, continuous monitoring, and performance benchmarking",
+      "category": "ai",
+      "url": "https://scorecard-mcp.dare-d5b.workers.dev/sse",
+      "transport": "http",
+      "signIn": "browser",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAM1BMVEVHcEz8Tgn///r90sP/Twn/UAr/+/X3TQj/UAr/UAr2PgD/RgD/6t36ajr+v6j+j2v+qY1HGW3FAAAACnRSTlMA////I////lC5rJfmtgAAAf1JREFUWIXtl+uSgyAMhQ0poiCX93/aDSDKRaXVnZ390eNUW/R8JATpMAykaRbAPxOIeXoNUa/5Q3OSmCJA3PSTAmG67+fCJ/AggBDC64mfz88y+AK+gL8CgAo6XS06AKW4NYjG8TPGJQC4RbZqIcanAKXNyMYkhvqIcAFQdtntnsDsQRbngNrvZdsYTgHAW/846iaGU4AyB36G70RA9aLi29buCU0SLUBaRHSHAfgQegCll1D2w/4J0IxCBVAaz7wrwVUTuwa4az9V0hrjNMAJgPcCWJRPccFtXteATgDM6HBhzHFoAVS9fgYriZkWQK/ucfWzAOQ2SMyoEgDK4ngZAGMoZNZFqOgGACogyx9uNTohBGCaJ3FebwBZjP+CdCwYZaKclgQQ2hlD99gaQgIUU5fWjlKxi+AXEji1uDFMqg1AM7hKdxnDkclob9cm/AhPYQaw9fCxdGE7UwpwMf3QSA07oDMDI0LLsswZQB4tPy1Al4skFoA3JE35G2lAIwCUw74cmLLBqg0ASval6qcUJAARRF8gAMoHc0CfAND69xTeIEBN8P4McG7K3CCqa5aCbyyyjZ8UeWbdb2dvY+qB/lSAb996qlYk8MtcOIVzOni2iK93vRUO1sQ7+gL+CeDxpuvxtm+4u/FdA/iFre/9zffqv7f9p/DnsP3/AdV4VQ/eLldgAAAAAElFTkSuQmCC"
+    },
+    {
+      "id": "semgrep",
+      "name": "Semgrep",
+      "description": "MCP server for using Semgrep to scan code for security vulnerabilities.",
+      "category": "security",
+      "url": "https://mcp.semgrep.ai/mcp",
+      "transport": "http",
+      "signIn": "none",
+      "icon": ""
+    },
+    {
+      "id": "short-io",
+      "name": "Short.io",
+      "description": "Access to Short.io's link shortener and analytics tools.",
+      "category": "tools",
+      "url": "https://ai-assistant.short.io/mcp",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACoAAAAqCAMAAADyHTlpAAAAYFBMVEX///84NzhPrYFmuJFRUVFqamq94NB8wqGy28jn5+eSzLGcnJzOzs5bs4np9e+n1sDe8OfZ2dmpqanT6+CDg4NEQ0T09PS1tbXI5dj1+vdeXF6Qj5B2dnad0rlxvZrAwMAi0zYCAAABTklEQVQ4jX2VWWLDIAxEqfGG13p3m6a9/y1rOzEagWA+yTOI0YgojfotP9WtYcw+mFRCKibFZWYZ1S54wamAVl8Ceaj20F4GkX2jVZBU6sFQHTj9pW9E8xipGkA1+2HOsuxhcCkjtKRVc/teAzoSSi1SZPoI3xPqX+HQstLqIqHQnT9n1UVHQpfUSixAbU6enAx0zEaz/aRB1O/A2tQeryIJGHgxF9oGI2C2lKPJM4QqP4RlhB1ShsbZhaFJ1YXZkaOJjsALR8/phmfAvxpDT9+KfvetayT0XUvOi1mD6FUM6/aNTnt+qD9UIVwKKNXWsbIFFK5dyKitFU6aAIW8WQcKOGnX1gYwYbYOoPFdXrSnvSW6S2OI20raIAN7lDQwsUkbiZXzErI7uLrfprux4j/BqdWOImXgKW7cuGP42jj34AanmyerwqwONX+T/gEF3A2DXavQ0AAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "synter-remote",
+      "name": "Synter",
+      "description": "Multi-channel ad platform operations and marketing intelligence across 30+ ad networks with free diagnostic reads",
+      "category": "marketing",
+      "url": "https://mcp.synterai.com",
+      "transport": "http",
+      "signIn": "none",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAclBMVEUHCAYAAACf/1yi/14AAAOc/1oEAAUFBAWZ9llAZSaR6FRhmThnozwRGgsqQxlCaCeF1U18x0hxtEKK3VB5wkY2ViBajjQUIA08XiNMeSwjOBVIcSpurkAzUR5flTcLEAgbKhEtSRtSgzAfMhN1u0QPFQqr/7hmAAADaklEQVRYhe1W2ZKjMAxEEoc5JpyBBHJBMv//i9sykN0XIMm8bY2rUkXAbktyd8uO8zv+/xH4/k+Wu0T29+mgpjDG5PtPEahn9phZThR8tL7V5WUkniSfxBBQxFw1RDV78kkWVAvn5AKoE47eT8In43HjWqgTy/HtEBCAXGjG4vLlEAKaRsRmXkQJy2567W5tTP0xjuNuHzLHc9jut3BCu/QS12GzDkGHUkSPXlD6jmwIvobjGcP2A1dfK+Wgo9hpGJ7nSXkEjckfMoO/42t8Ne0igtuAOnWLHe8pewZgUaf5Y53H+XHXtm1XgluLAJQIKOMGqGTK3PaZQhxqjk6t4QIFdKGsTAu6BJCBMeNTzAaTzwqRa0jV80vIcngBILdPRGmEBGqii8jEqlBWAE7MV3eCqnQWWJGgAhmd52Vak/vSSVIq2M0+GWjYvvOph6jMuZNhRDQrRQws/fwR4ClhogKKrlv7QnNZ0QUSROhgD5CiM01U9ukIWuVqbXTndWXSg0WToAHlzw4z9W0aEVgM4HVv8HVGqgi15VGMI7QpObmw6XGaW+5EDUhnEa6xniBnQ6CpuCAZ2Ij/W7pGlqgYZkFDx0ysfDSVADqBHnLa6hNUQDg4Q9eSoKlLxTDJjXyYLPOmQasTlqhD9m1TBZ13hRG70qUGHx7rCHSAgTpXhI5TtG8Qhn/MLBtdcrKNIqr7cYuZBTYdZu9BNW7j8dJ8SIsBQM/KWNc6S/G3K+pKFQc1SqTFOvqOGeXo34YWe0XtM2FSQ3Asw1aSwL4wwnF+fn0gjcsUhP9lJpMns8JlEHnUEvwARRtQurK3lVA5T9ADy/kFQ0kARXclUqFGrtoYjUyhFuX4D0CoC4g6oxT4IhtbMAOEiwCJNkHwlugqEg+ZFNeTsqjaR/xQU8VH6OG25EjuDTqoYN99d4HB4yRR8bbSB48f3blt97X2/DVDGXsHfmgsXF4aJc8tibSxaMvCT8rrSnOjPjdWgRx5oOLIRQReTq0NphBvNEdy9mGY9jdQL3u6Yqutfpfiw4429eyPXVwLOjdBNbr71N1fvqmgoHO1EMBa4RaTKSbh+doOF8m3EoK2ansvSfS29fZ6Kzxt9udc5tvW2wgVOpK9q6x5yMoIyPJYzGI33ka4J4/H8IPrupJwmzm/43c4zh/8eCfpQi9x6gAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "telnyx",
+      "name": "Telnyx",
+      "description": "Enables interaction with powerful telephony, messaging, and AI assistant APIs.",
+      "category": "communication",
+      "url": "https://api.telnyx.com/v2/mcp",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAMFBMVEVHcEwA46oA46oA46oA46oA46oA46oA46oA46oA46oA46oA46oA46oA46oA46oA46qi6a77AAAAD3RSTlMAQHpJNSQZpV+Nz7oP9eVq9PEuAAAB+klEQVRYheVWy4KDIAyUl6Ii/P/fbuuaQCCh0OPunMpjppFMAsvy1+Gsdd+z/ZFuHP4rurkS4jLz/C0RbLP8M1U45/h7zU9pn+G7lp/STDoOTuAY51skaWs1DuywQITsBTKMo3wDf6l+xyuMR90ADsKPBk9cY3zfHHuAmTFPw+7CfGiLET6eemBE9UQAxHkTIQhbWVkOQQiW/TAOq1E3mpTD/CpzraF428gZFrypqxZyNDMZfHOg249FSfQxgR5/RMAvEnlQgGtqMwJbNwBBoGzEOojkN/juFlaEK7pa2pSrwbtJP7j7EAq82pp5z94cC3tYPlBWIrA+H3PLSpVyI59fKbBBg/vtj52yrpZAwMMdo+jfNGUdqhUQUIoKiGWNJlj6Atiyq+saW7/+JIA9m6YSTISdXxTAe4q4EZPmPwvgvVV2FbiNYyPZCuDmws8oakYEMNw8FVvNjkAbLx6sHRPAlMGJQWrLc+0J1DlDc7lRgaqmYES81RWgvsUqCuMCpKbYAFBg9axAUbuYVc0JnJgzKlAkDn9yEZzNg6uOwGeBaot79dZFWs0v2VIgnbrCHvOitTvOFzeI55/FDISrymUf9hH59/NVHmgXwmV7VwMrXeHgHxtP+UZujeAqr7oMrGfxKfPgzBVconBO2OUo4ua4c4r7pwff/8EP12djs/e6OR8AAAAASUVORK5CYII="
+    },
+    {
+      "id": "wayfound",
+      "name": "Wayfound",
+      "description": "Wayfound’s MCP server allows business users to govern, supervise, and improve AI Agents",
+      "category": "ai",
+      "url": "https://app.wayfound.ai/mcp",
+      "transport": "http",
+      "signIn": "key",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAMgSURBVHgB7VfPTxpBFB6bXuEPEHrooSlw8WAKXkzatPZiYhS8NKklXmqKSC9tTHusaElPLVpvRbBXCp5FexXomR93Fu8sf8B0vwezWXYHdiEkXPwSs+7OzJvvvfnee8Mc18BmiHtsxrgjcJ+NCaXdZqXSNVNub5mqdumb2+1iAZ+PhYJPmNfrGcccm3MqwnK1ytLHp6xcqfY3ddPGAIioqkr/L4WCLLKxziLhdeYI3AadTofvvIvzh4/8fGExxL+nT3hLUSzzavUG/3WW48vPXtDcj/ufeaul2JnnIwnAwPLTnkFsDDJOgLlYg7V2JEYSgAF4fVOp8HGBiGAtbIwiPpIAPIGhSXFTrlAkdmJxPhGBaUAcB8iMRQCCWl3boMVCVMZQXpauKMS1RoN/SX6lUBuB9w/7n7Q1Ks179Toq3UdaiA4OUyx5lKJUi4Q3KLfzhSI7y/3W54jUK5X+at/P2crKc33sx/FPqhehYJBSdTu6RekrUnVkGkJwQvUCwouFxaD+rVZr6NFB6onUhOrxDd6b5+b/FO0jUKn8o6exkMALFBd4Dc8AY8VLxHeZ19N7T5+c0vP93q4+Hgj4KJr1ZtMSAAsBbABjwqCAxzM/QBDhFNVws0/28uqajgqbm9e7XS7pEThuRg+83t7G3Z4R6AEGjWU4qWkHkTF6bwcLAbfLrYfZCL//MT3rjSZTlDYJTwCNKZM9p3U4DhkwhojZEgj4ffQUTUcAIYUBtdtlB0eDniITslpEoJtNSROq13tn7/f5LGOWLIDizVkgsLoW1pWfyeZI+eIdf7ImBaCmDBu3HoEmKrRUhNgsGnEM8H47+mZAaDLhCSA6sCkbl4owEY+RuIyFhzbuG/iWOhz41iO0JTOlF6XEXkw6PrQUv+3fAYw1HCE0Nyd8G9btMNdclMwYSgBaQIVD9ZukI+rt2FAlxyIAYKG44chEOQz6hcRmc1sCggRCKG44GU3R6ICyedgYXmMujtDJDcrxpTRfuGCF4oWjSykEt6R1QidwTEAAii5r/aChNRbjtdwzP89eai15WCpOjcC0cffTbOYE/gPdSyl/vnMtaQAAAABJRU5ErkJggg=="
+    }
+  ]
+}
