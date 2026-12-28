@@ -6,7 +6,7 @@ For anything bigger than a small fix, open an issue first, so we agree on the id
 
 ## Set up
 
-Follow [Run it](README.md#run-it) in the README.
+Follow [Run it from source](README.md#run-it-from-source) in the README.
 
 If you can't push to this repository, [fork it](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/fork-a-repo) on GitHub and clone your fork. The steps below are the same, except that you first bring your fork up to date with **Sync fork** on GitHub.
 

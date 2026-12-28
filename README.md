@@ -2,7 +2,9 @@
 
 A small desktop AI agent for work on your own files. You bring the model: Gareel has no default provider, no account and no telemetry.
 
-Gareel is early. There is no download yet: run it from source, or build the Windows installer yourself. It is developed and tested on Windows.
+**[Download Gareel for Windows](https://github.com/gareel/Gareel/releases/latest)**: under **Assets**, choose `Gareel-Setup-<version>.exe`. The installer is not signed yet, so Windows may warn about an unknown publisher: choose **More info > Run anyway**.
+
+Gareel is early. It is developed and tested on Windows.
 
 ## What it does
 
@@ -22,7 +24,7 @@ Gareel is early. There is no download yet: run it from source, or build the Wind
 4. **Human in control.** Changes to files and commands wait for your approval unless you allow them for a folder.
 5. **Plain files.** Chats, settings and memory are readable files in the app's data folder.
 
-## Run it
+## Run it from source
 
 You need [Node.js](https://nodejs.org/) 22 or newer.
 
@@ -52,7 +54,7 @@ Where things are:
 - `src/main`: the Electron main process. It runs the agent and a local server on `127.0.0.1` that the window talks to.
 - `src/renderer`: the window, in React with Tailwind.
 - `src/renderer/src/components/ui` and `components/ai-elements`: components copied in from [shadcn/ui](https://ui.shadcn.com) and [AI Elements](https://elements.ai-sdk.dev).
-- `docs`: the user guide, a [Starlight](https://starlight.astro.build) site. Run it with `npm install` and `npm run dev` inside `docs`. The agent reads the same pages to answer questions about Gareel.
+- `docs`: the user guide, a [Starlight](https://starlight.astro.build) site. Run it with `npm install` and `npm run dev` inside `docs`; this needs Node.js 22.23.4 or newer. The agent reads the same pages to answer questions about Gareel.
 
 Built with [Electron](https://www.electronjs.org), [electron-vite](https://electron-vite.org) and the [AI SDK](https://ai-sdk.dev).
 
@@ -61,7 +63,6 @@ Built with [Electron](https://www.electronjs.org), [electron-vite](https://elect
 `npm run dist` makes `dist/Gareel-Setup-<version>.exe`. It installs for the current user, without administrator rights. The settings are in `electron-builder.yml`.
 
 - It puts the licences of the packages inside it in `THIRD-PARTY-LICENSES.txt`, next to the installed app.
-- The installer is not signed yet, so Windows may warn when someone else opens it.
 - The installed app and `npm run dev` share one data folder, `%APPDATA%\gareel`, and only one of them runs at a time.
 - Uninstalling keeps that folder, with your chats and settings.
 - The installed app updates itself from this project's GitHub releases. [CONTRIBUTING.md](CONTRIBUTING.md#release-a-version) explains how to make one.
