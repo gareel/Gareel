@@ -17,7 +17,7 @@ import { compactIfFull, visible } from './compaction'
 import { checkForUpdate, restartToUpdate, updateState } from './update'
 import { ASSUMED_WINDOW, withRoom, type Limit } from './room'
 import { withSight, type Sight } from './vision'
-import { ollamaChat, ollamaModels } from './ollama'
+import { cancelDownload, downloadModel, ollamaChat, ollamaDownloads, ollamaModels } from './ollama'
 import { gitCommit, gitFile, gitPush, gitState } from './git'
 import { lookOnly, lookOnlyApproval, PLAN_TOOL, planGuidance, planTool } from './plan'
 import { callsBefore, callsOf, reminder, sentMeanwhile, tasksReminder, taskWatch, unchecked, wasReminded } from './check'
@@ -311,7 +311,8 @@ async function nameChat(id: string, model: LanguageModel, firstText: string): Pr
   const { text } = await generateText({
     model,
     prompt: `Name this chat in at most 4 words, in the language of the message, like a short file name. Reply with the name only.\n\nThe message:\n${firstText.slice(0, 2000)}`,
-    abortSignal: AbortSignal.timeout(20000)
+    // A local model may have to load first.
+    abortSignal: AbortSignal.timeout(120_000)
   })
   const name = text
     .trim()
@@ -963,6 +964,19 @@ export async function startServer(): Promise<{ port: number; token: string }> {
       if (route === 'POST /providers/delete') {
         deleteProvider(String((await readJson(req)).id ?? ''))
         return json(200, publicSettings())
+      }
+      if (route === 'GET /ollama/downloads') return json(200, ollamaDownloads())
+      if (route === 'POST /ollama/download') {
+        await downloadModel(String((await readJson(req)).model ?? ''), (model) => {
+          // A shortlist the user made gets the new model too. The automatic one has it by itself.
+          const provider = loadSettings().providers.find((item) => item.type === 'ollama')
+          if (provider?.shortlist && !provider.shortlist.includes(model)) saveProvider({ id: provider.id, shortlist: [...provider.shortlist, model] })
+        })
+        return json(200, ollamaDownloads())
+      }
+      if (route === 'POST /ollama/cancel') {
+        cancelDownload(String((await readJson(req)).model ?? ''))
+        return json(200, ollamaDownloads())
       }
       if (route === 'POST /models') return json(200, await listModels(await readJson(req)))
       if (route === 'POST /pick-folder') {

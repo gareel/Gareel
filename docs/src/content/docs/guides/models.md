@@ -18,9 +18,12 @@ Open **Models > API keys** and choose **Add API key**:
 
 [Ollama](https://ollama.com) runs models on your own computer. What you type then stays there, except for the web searches, pages and connectors a chat uses. Models with `cloud` in their name are the exception: those run at Ollama.
 
-1. Install and start Ollama, and download a model in it that can use tools, from [this list](https://ollama.com/search?c=tools).
-2. In Gareel, open **Models > Local models** and choose **Connect**. No key or address needed.
-3. Pick the model in the menu below the message box.
+1. Install and start Ollama.
+2. In Gareel, open **Models > Local models**. If Ollama has no models yet, choose **Add model** first.
+3. Choose **Connect**. No key or address needed.
+4. Pick the model in the menu below the message box.
+
+**Add model** downloads a model through Ollama. Enter its name, such as `qwen3:4b`, from [Ollama's list of models that can use tools](https://ollama.com/search?c=tools). The download goes on while you chat, as long as Gareel is open. To delete a model, use Ollama, for example with `ollama rm qwen3:4b`.
 
 Good to know:
 

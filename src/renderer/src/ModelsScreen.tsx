@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { activeProvider, call, isReachable, type Provider, type ProviderType, type Settings } from './api'
@@ -59,6 +60,7 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   const keys = settings?.providers.filter((provider) => provider.type !== 'ollama') ?? []
   // null: no form. 'new': adding. Otherwise the id of the provider being edited.
   const [editing, setEditing] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   // Counts saved forms: a new key can list other models, so the lists are asked again.
   const [saves, setSaves] = useState(0)
@@ -67,6 +69,7 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   useEffect(() => {
     if (open) setSection(activeProvider(settings)?.type === 'ollama' ? 'local' : 'keys')
     setEditing(null)
+    setAdding(false)
     setError('')
   }, [open])
 
@@ -89,6 +92,12 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
             Add API key
           </Button>
         )}
+        {section === 'local' && (
+          <Button onClick={() => (setAdding(true), setError(''))}>
+            <PlusIcon />
+            Add model
+          </Button>
+        )}
       </div>
       <ScreenSections sections={sections} value={section} onChange={(next) => (setSection(next), setError(''))}>
         {section === 'keys' && keys.length === 0 && <p className="text-sm text-muted-foreground">No API keys yet.</p>}
@@ -109,7 +118,7 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
             ))}
           </div>
         )}
-        {section === 'local' && settings && <LocalModels settings={settings} onSaved={onSaved} onRemove={remove} />}
+        {section === 'local' && settings && <LocalModels settings={settings} onSaved={onSaved} onRemove={remove} adding={adding} onAdding={setAdding} />}
         {error && <p className="text-sm text-destructive">{error}</p>}
       </ScreenSections>
       <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
@@ -134,28 +143,44 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
 }
 
 // Ollama, as found on this computer. Connect puts its models in the chat's model menu.
-function LocalModels({ settings, onSaved, onRemove }: { settings: Settings; onSaved: (settings: Settings) => void; onRemove: (id: string) => void }) {
+type LocalProps = {
+  settings: Settings
+  onSaved: (settings: Settings) => void
+  onRemove: (id: string) => void
+  adding: boolean
+  onAdding: (adding: boolean) => void
+}
+function LocalModels({ settings, onSaved, onRemove, adding, onAdding }: LocalProps) {
   const provider = settings.providers.find((item) => item.type === 'ollama')
   const [models, setModels] = useState<Model[] | null>(null)
   const [problem, setProblem] = useState('')
   const [tries, setTries] = useState(0)
   useEffect(() => {
     let current = true
-    setModels(null)
-    setProblem('')
     call<Model[]>('/models', { type: 'ollama' }).then(
-      (list) => current && setModels(list),
+      (list) => current && (setModels(list), setProblem('')),
       (caught) => current && setProblem(errorOf(caught))
     )
     return () => {
       current = false
     }
   }, [tries])
+  // Downloads are followed while there are any. When one is ready, the lists are asked again.
+  const [downloads, setDownloads] = useState<Download[]>([])
+  const running = downloads.filter((item) => !item.error).length
+  const refresh = () => void call<Settings>('/settings').then((saved) => (onSaved(saved), setTries((count) => count + 1)))
+  const show = (next: Download[]) => {
+    if (downloads.some((item) => !next.some((other) => other.model === item.model))) refresh()
+    setDownloads(next)
+  }
+  useEffect(() => void call<Download[]>('/ollama/downloads').then(setDownloads), [])
+  useEffect(() => {
+    if (!running) return
+    const timer = setTimeout(() => void call<Download[]>('/ollama/downloads').then(show), 1000)
+    return () => clearTimeout(timer)
+  }, [downloads])
   const usable = models?.filter((model) => !model.noTools) ?? []
   const text = problem || (!models ? LOADING : usable.length ? `${usable.length} model${usable.length === 1 ? '' : 's'}` : 'No models that can use tools yet.')
-  const page = problem.includes('not installed')
-    ? { label: 'Get Ollama', url: 'https://ollama.com/download' }
-    : { label: 'Find a model', url: 'https://ollama.com/search?c=tools' }
 
   async function connect() {
     try {
@@ -171,9 +196,9 @@ function LocalModels({ settings, onSaved, onRemove }: { settings: Settings; onSa
   )
 
   return (
-    <div className="overflow-hidden rounded-md border">
+    <div className="divide-y overflow-hidden rounded-md border">
       {provider && usable.length > 0 ? (
-        <ProviderModels provider={provider} active={provider.id === settings.active} onSaved={onSaved} action={remove} />
+        <ProviderModels provider={provider} active={provider.id === settings.active} onSaved={onSaved} action={remove} again={tries} />
       ) : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2 pr-2 pl-4 text-sm [&_svg]:size-4">
           <OllamaLogo />
@@ -182,15 +207,15 @@ function LocalModels({ settings, onSaved, onRemove }: { settings: Settings; onSa
             {text}
           </span>
           <span className="ml-auto flex gap-1">
-            {(problem.includes('not installed') || (models && !usable.length)) && (
+            {problem.includes('not installed') && (
               <Button size="sm" variant="ghost" asChild>
-                <a href={page.url} target="_blank" rel="noreferrer">
-                  {page.label}
+                <a href="https://ollama.com/download" target="_blank" rel="noreferrer">
+                  Get Ollama
                 </a>
               </Button>
             )}
             {(problem || (models && !usable.length)) && (
-              <Button size="sm" variant="ghost" onClick={() => setTries(tries + 1)}>
+              <Button size="sm" variant="ghost" onClick={() => (setModels(null), setProblem(''), setTries(tries + 1))}>
                 Try again
               </Button>
             )}
@@ -203,18 +228,103 @@ function LocalModels({ settings, onSaved, onRemove }: { settings: Settings; onSa
           </span>
         </div>
       )}
+      {downloads.map((item) => (
+        <div key={item.model} className="flex items-center gap-4 py-2 pr-2 pl-4 text-sm">
+          <div className="grid min-w-0 flex-1 gap-2">
+            <div className="flex flex-wrap justify-between gap-x-4">
+              <span className="truncate">{item.model}</span>
+              <span className={cn('tabular-nums', item.error ? 'text-destructive' : 'text-muted-foreground')}>
+                {item.error ?? (item.done < item.total || !item.total ? `${gigabytes(item.done)} of ${gigabytes(item.total)} GB` : 'Almost ready...')}
+              </span>
+            </div>
+            {!item.error && <Progress value={item.total ? (100 * item.done) / item.total : 0} aria-label={`Downloading ${item.model}`} />}
+          </div>
+          {item.error && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void call<Download[]>('/ollama/download', { model: item.model }).then(setDownloads, () => undefined)}
+            >
+              Try again
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => void call<Download[]>('/ollama/cancel', { model: item.model }).then(setDownloads)}>
+            {item.error ? 'Dismiss' : 'Cancel'}
+          </Button>
+        </div>
+      ))}
+      <Dialog open={adding} onOpenChange={onAdding}>
+        <DialogContent>
+          <AddModel onAdded={(next) => (setDownloads(next), next.length || refresh(), onAdding(false))} onCancel={() => onAdding(false)} />
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
-type ProviderModelsProps = { provider: Provider; active: boolean; onSaved: (settings: Settings) => void; action: React.ReactNode }
+type Download = { model: string; total: number; done: number; error?: string }
+const gigabytes = (bytes: number): string => (bytes / 1e9).toFixed(1)
+
+// Downloads a model by its name. Closes once the download has begun; the list then shows how far it is.
+function AddModel({ onAdded, onCancel }: { onAdded: (downloads: Download[]) => void; onCancel: () => void }) {
+  const [name, setName] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState('')
+  async function add(event: React.FormEvent) {
+    event.preventDefault()
+    setAsking(true)
+    setError('')
+    try {
+      onAdded(await call<Download[]>('/ollama/download', { model: name }))
+    } catch (caught) {
+      setError(errorOf(caught))
+      setAsking(false)
+    }
+  }
+  return (
+    <form onSubmit={add} className="grid gap-4">
+      <DialogHeader>
+        <DialogTitle>Add model</DialogTitle>
+      </DialogHeader>
+      <div className="grid gap-2">
+        <Label htmlFor="modelName">Model name</Label>
+        <Input id="modelName" value={name} onChange={(e) => setName(e.target.value)} placeholder="qwen3:4b" autoFocus />
+        <a
+          href="https://ollama.com/search?c=tools"
+          target="_blank"
+          rel="noreferrer"
+          className="w-fit text-xs text-muted-foreground underline underline-offset-2"
+        >
+          Find a name on ollama.com
+        </a>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!name.trim() || asking}>
+          Download
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+// again: changes when the models or the shortlist changed elsewhere.
+type ProviderModelsProps = { provider: Provider; active: boolean; onSaved: (settings: Settings) => void; action: React.ReactNode; again?: number }
 
 // One provider, as a row that opens to a switch per model, for the shortlist in the chat's model menu.
-function ProviderModels({ provider, active, onSaved, action }: ProviderModelsProps) {
+function ProviderModels({ provider, active, onSaved, action, again }: ProviderModelsProps) {
   const { Icon } = types[provider.type]
-  const { models, note } = useModels(provider.id)
+  const { models, note } = useModels(provider.id, again)
   // Kept here too, so quick clicks do not wait for each other. Undefined: the automatic shortlist.
   const [listed, setListed] = useState(provider.shortlist)
+  useEffect(() => setListed(provider.shortlist), [again])
   const [resets, setResets] = useState(0)
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')

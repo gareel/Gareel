@@ -10,8 +10,8 @@ export async function askModels(id: string): Promise<Model[]> {
   return models
 }
 
-// A provider's models, asked from it each time they come into view, and what to say when there are none.
-export function useModels(id: string): { models: Model[]; note: string } {
+// A provider's models, asked from it each time they come into view or "again" changes, and what to say when there are none.
+export function useModels(id: string, again = 0): { models: Model[]; note: string } {
   const [models, setModels] = useState(knownModels.get(id) ?? [])
   const [note, setNote] = useState(models.length ? '' : 'Loading models...')
   useEffect(() => {
@@ -21,6 +21,6 @@ export function useModels(id: string): { models: Model[]; note: string } {
         setNote(list.length ? '' : 'The provider returned no models.')
       })
       .catch((caught) => setNote(caught instanceof Error ? caught.message : String(caught)))
-  }, [id])
+  }, [id, again])
   return { models, note }
 }
