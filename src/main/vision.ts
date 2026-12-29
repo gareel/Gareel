@@ -1,8 +1,8 @@
 import { readFile, stat } from 'node:fs/promises'
 import { APICallError, wrapLanguageModel } from 'ai'
-import { nativeImage } from 'electron'
+import { nativeImage, type NativeImage } from 'electron'
 
-// Images the agent opens with read: made smaller, and shown to the model in a way it accepts.
+// Images the agent opens with read, and pictures of the browser pane: made smaller, and shown to the model in a way it accepts.
 
 export const IMAGES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' }
 
@@ -35,14 +35,29 @@ export async function openImage(file: string): Promise<OpenedImage> {
   const image = mediaType && nativeImage.createFromBuffer(data)
   if (!image || image.isEmpty()) throw new Error('This image is damaged, or is not a PNG, JPEG, GIF or WebP file.')
   const { width, height } = image.getSize()
+  if (Math.max(width, height) <= MAX_EDGE && data.length <= MAX_SENT) return asIs()
+  return shrink(image, mediaType === 'image/png')
+}
+
+// Small enough to send: as PNG when that is wanted and not too heavy, or else as JPEG.
+export function shrink(image: NativeImage, asPng: boolean): OpenedImage {
+  const { width, height } = image.getSize()
   const scale = Math.min(1, MAX_EDGE / Math.max(width, height))
-  if (scale === 1 && data.length <= MAX_SENT) return asIs()
   const size = { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
   const small = scale < 1 ? image.resize({ ...size, quality: 'best' }) : image
-  const png = mediaType === 'image/png' ? small.toPNG() : undefined
+  const png = asPng ? small.toPNG() : undefined
   if (png && png.length <= MAX_SENT) return { mediaType: 'image/png', data: png.toString('base64') }
   return { mediaType: 'image/jpeg', data: small.toJPEG(85).toString('base64') }
 }
+
+// What the model gets of an image a tool opened: the words, and the image itself.
+export const asContent = (message: string, { mediaType, data }: OpenedImage) => ({
+  type: 'content' as const,
+  value: [
+    { type: 'text' as const, text: message },
+    { type: 'file' as const, mediaType, data: { type: 'data' as const, data } }
+  ]
+})
 
 type Model = ReturnType<typeof wrapLanguageModel>
 type Request = Parameters<Model['doStream']>[0]

@@ -166,7 +166,8 @@ function start(command: string, folder: string, port?: number, docker?: { args: 
     })
     child.on('close', (code) => {
       run.exitCode = code ?? -1
-      if (port) allowLocalPort(port, false)
+      // A second server on a port in use fails at once; the first one then still runs there.
+      if (port && ![...processes.values()].some((other) => other.port === port && other.exitCode === null)) allowLocalPort(port, false)
       resolve()
     })
   })

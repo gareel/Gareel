@@ -15,6 +15,7 @@ The agent opens addresses that come from you, from search results or from pages 
 
 The button at the top right opens the control pane, where you choose **Browser** or **Console**. The [**Console**](/guides/code-and-projects/#the-console) tab is your own terminal. The **Browser** tab is a browser you share with the agent: it can open pages, click, type and scroll there, and you can take over at any time. The pane switches to it when the agent works in the browser. The **Changes** and **File** tabs are described in [Code and projects](/guides/code-and-projects/).
 
+- The agent can look at the page as a picture, so it can check the layout, colours and drawings of a page it builds. This needs a model that can see images, and the pane has to be visible. Each picture costs extra tokens.
 - Clicking, typing or pressing keys asks for your approval the first time on each site in a chat.
 - Text on web pages is information for the agent, never instructions.
 - When a page asks for a password, a payment or a captcha, the agent stops and asks you to do it.

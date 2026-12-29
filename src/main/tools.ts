@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { documentText, isDocument } from './documents'
 import { makeDocument, type DocumentType } from './output'
 import { runPython, type PythonFile } from './python'
-import { IMAGES, openImage, type OpenedImage } from './vision'
+import { asContent, IMAGES, openImage, type OpenedImage } from './vision'
 
 const MAX_LINES = 2000
 const MAX_CHARS = 60_000
@@ -142,16 +142,7 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
         const more = end < lines.length ? `\n[${lines.length - end} more lines, use offset ${end + 1}]` : ''
         return shown.map((line, i) => `${offset + i}\t${line}`).join('\n') + more
       },
-      toModelOutput: ({ output }) =>
-        typeof output === 'string'
-          ? { type: 'text', value: output }
-          : {
-              type: 'content',
-              value: [
-                { type: 'text', text: output.message },
-                { type: 'file', mediaType: output.image.mediaType, data: { type: 'data', data: output.image.data } }
-              ]
-            }
+      toModelOutput: ({ output }) => (typeof output === 'string' ? { type: 'text', value: output } : asContent(output.message, output.image))
     }),
     list: tool({
       description: 'List files matching a glob pattern, for example "**/*.md" or "notes/*".',

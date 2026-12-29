@@ -59,7 +59,7 @@ import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isReachable, typ
 import { ParticleField } from './ParticleField'
 import { ToolCall } from './ToolCall'
 import { Processes } from './Processes'
-import { isAnswer, isWork, sentMeanwhile, Steps } from './Steps'
+import { isAnswer, isWork, LiveLine, sentMeanwhile, Steps } from './Steps'
 import { useStickToBottomContext } from 'use-stick-to-bottom'
 import { MessageBox } from './MessageBox'
 import { Shimmer } from '@/components/ai-elements/shimmer'
@@ -138,6 +138,29 @@ function FollowSent({ sent }: { sent: string | undefined }) {
     if (sent && sent !== shown.current) void scrollToBottom()
     shown.current = sent
   }, [sent])
+  return null
+}
+
+// Keeps the chat at its end when the space for it changes, such as when the row of a running command comes or goes above the box.
+// The library only watches the messages: it leaves the end out of view, or takes the shift for the user scrolling up and stops following.
+function KeepEnd() {
+  const { scrollRef, state } = useStickToBottomContext()
+  useEffect(() => {
+    const area = scrollRef.current
+    if (!area) return
+    let height = area.clientHeight
+    const observer = new ResizeObserver(() => {
+      const change = area.clientHeight - height
+      height = area.clientHeight
+      if (!change || !state.isAtBottom) return
+      state.scrollTop = state.calculatedTargetScrollTop
+      // Tells the library that this scroll comes from a resize, until its scroll event has passed.
+      state.resizeDifference = change
+      requestAnimationFrame(() => setTimeout(() => state.resizeDifference === change && (state.resizeDifference = 0), 1))
+    })
+    observer.observe(area)
+    return () => observer.disconnect()
+  }, [])
   return null
 }
 
@@ -920,8 +943,8 @@ export function Chat({
 
   return (
     <>
-      {/* An opened chat starts at its latest message, without scrolling there; a reply still scrolls smoothly as it comes in. */}
-      <Conversation className="min-h-0 flex-1" initial="instant">
+      {/* Follows at once: sliding along would lag behind the text, with the live line bobbing at the edge. */}
+      <Conversation className="min-h-0 flex-1" initial="instant" resize="instant">
         <ConversationContent className="mx-auto w-full max-w-3xl gap-4">
           {messages.map((message, messageIndex) => (
             <Fragment key={message.id}>
@@ -949,7 +972,6 @@ export function Chat({
                           <Steps
                             parts={work}
                             active={live}
-                            since={(message.metadata as { started?: number } | undefined)?.started}
                             answering={isAnswer(answer.map((part) => (part.type === 'text' ? part.text : '')).join(''))}
                             tool={(part) => (
                               <ToolCall
@@ -987,21 +1009,25 @@ export function Chat({
                       </>
                     )
                   })()}
-                  {/* Hidden while a reply runs, but keeping their place, so the chat does not shift when they come back. */}
-                  {message.role === 'assistant' && turnIndex === all.length - 1 && (
-                    <MessageActions className={cn('-mt-1 -ml-1.5', busy && message.id === messages.at(-1)?.id && 'invisible')}>
-                      <CopyReply message={message} />
-                      <MessageAction
-                        tooltip="Branch into a new chat from here"
-                        className="text-muted-foreground"
-                        disabled={busy}
-                        onClick={() => branch(messageIndex)}
-                      >
-                        <GitBranchIcon />
-                      </MessageAction>
-                      {(message.metadata as { usage?: Usage } | undefined)?.usage && <UsageNote usage={(message.metadata as { usage: Usage }).usage} />}
-                    </MessageActions>
-                  )}
+                  {/* The live line stands where the buttons come, so the chat does not shift when the reply is done. */}
+                  {message.role === 'assistant' &&
+                    turnIndex === all.length - 1 &&
+                    (busy && message.id === messages.at(-1)?.id ? (
+                      <LiveLine message={message} />
+                    ) : (
+                      <MessageActions className="-mt-1 -ml-1.5">
+                        <CopyReply message={message} />
+                        <MessageAction
+                          tooltip="Branch into a new chat from here"
+                          className="text-muted-foreground"
+                          disabled={busy}
+                          onClick={() => branch(messageIndex)}
+                        >
+                          <GitBranchIcon />
+                        </MessageAction>
+                        {(message.metadata as { usage?: Usage } | undefined)?.usage && <UsageNote usage={(message.metadata as { usage: Usage }).usage} />}
+                      </MessageActions>
+                    ))}
                   {message.role === 'user' && (
                     <MessageActions
                       className={cn('-mt-1 justify-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100', busy && 'invisible')}
@@ -1015,6 +1041,7 @@ export function Chat({
               ))}
             </Fragment>
           ))}
+          {busy && messages.at(-1)?.role === 'user' && <LiveLine />}
           {/* Sent while the reply is written: they move into it when the agent reads them. */}
           {waiting.map((item) => (
             <Message key={item.id} from="user">
@@ -1039,6 +1066,7 @@ export function Chat({
             </div>
           )}
         </ConversationContent>
+        <KeepEnd />
         <FollowSent sent={messages.findLast((message) => message.role === 'user')?.id} />
         <ConversationScrollButton />
       </Conversation>
