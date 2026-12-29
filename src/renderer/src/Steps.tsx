@@ -31,7 +31,6 @@ import { MessageResponse } from '@/components/ai-elements/message'
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { cn } from '@/lib/utils'
 import { Elapsed, HelperIcon, TodoIcon } from './AgentWork'
 
 type Part = UIMessage['parts'][number]
@@ -185,47 +184,43 @@ function Step({ part, tool }: { part: Part; tool: Props['tool'] }) {
   return <ChainOfThoughtStep icon={ListChecksIcon} label={<span className="text-muted-foreground">Gareel asked it to check the result</span>} />
 }
 
-// since: when the reply began.
-type Props = { parts: Part[]; active: boolean; since?: number; answering: boolean; tool: (part: Tool) => ReactNode }
+// The last line of a reply being written: what goes on now, and for how long. Below everything done so far, so it stays in view.
+export function LiveLine({ message }: { message?: UIMessage }) {
+  const thought = message?.parts.findLast(isThinking)
+  const sentence = thought && lastSentence(thought.text)
+  const since = (message?.metadata as { started?: number } | undefined)?.started
+  return (
+    <div className="-mt-1 flex h-8 items-center gap-2 text-sm text-muted-foreground">
+      <BrainIcon className="size-4 shrink-0" />
+      <Shimmer as="span" className="shrink-0" duration={1.5}>
+        {thought ? 'Thinking…' : 'Working…'}
+      </Shimmer>
+      {since && <Elapsed since={since} />}
+      {sentence && <span className="truncate text-xs">{sentence}</span>}
+    </div>
+  )
+}
+
+type Props = { parts: Part[]; active: boolean; answering: boolean; tool: (part: Tool) => ReactNode }
 
 // Open while the agent works or waits for an approval; folded into one line once it answers or is done.
-export function Steps({ parts, active, since, answering, tool }: Props) {
-  const waiting = parts.some((part) => isToolUIPart(part) && part.state === 'approval-requested')
+export function Steps({ parts, active, answering, tool }: Props) {
   // Just approved: the reply goes on in a moment, so the steps stay as they are.
-  const approved = parts.some((part) => isToolUIPart(part) && part.state === 'approval-responded')
-  const unfolded = waiting || approved || (active && !answering)
+  const asking = parts.some((part) => isToolUIPart(part) && (part.state === 'approval-requested' || part.state === 'approval-responded'))
+  const unfolded = asking || (active && !answering)
   const [open, setOpen] = useState(unfolded)
   useEffect(() => setOpen(unfolded), [unfolded])
   const tools = parts.filter(isToolUIPart).length
-  const rows = rowsOf(parts, active)
-  const thought = active ? parts.findLast(isThinking) : undefined
-  const sentence = thought && lastSentence(thought.text)
-  // One line says what goes on now; below it is only what was done and the step that runs.
-  const title = waiting ? (
-    'Waiting for your approval'
-  ) : active || approved ? (
-    <span className="flex items-center gap-2">
-      <Shimmer as="span" duration={1.5}>
-        {thought ? 'Thinking…' : 'Working…'}
-      </Shimmer>
-      {active && since && <Elapsed since={since} />}
-      {sentence && <span className="truncate text-xs">{sentence}</span>}
-    </span>
-  ) : tools ? (
-    `Used ${tools} tool${tools === 1 ? '' : 's'}`
-  ) : (
-    'Thought it through'
-  )
 
   return (
     <ChainOfThought open={open} onOpenChange={setOpen} className="max-w-none space-y-0">
-      <ChainOfThoughtHeader
-        className={cn('w-fit max-w-full [&>span]:min-w-0 [&>svg]:shrink-0', rows.every((row) => isThinking(row.parts[0])) && '[&>svg:last-child]:hidden')}
-      >
-        {title}
-      </ChainOfThoughtHeader>
-      <ChainOfThoughtContent className="pt-3">
-        {rows.map((row) =>
+      {!unfolded && (
+        <ChainOfThoughtHeader className="w-fit max-w-full [&>span]:min-w-0 [&>svg]:shrink-0">
+          {tools ? `Used ${tools} tool${tools === 1 ? '' : 's'}` : 'Thought it through'}
+        </ChainOfThoughtHeader>
+      )}
+      <ChainOfThoughtContent className={unfolded ? 'pt-0' : 'pt-3'}>
+        {rowsOf(parts, active).map((row) =>
           row.folded ? (
             <ChainOfThoughtStep
               key={row.key}
