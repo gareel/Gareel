@@ -12,12 +12,14 @@ import { call } from './api'
 // The Changes tab of the control pane: every file this chat changed, as one diff from before its first change to now.
 // Undo puts a file back by undoing this chat's changes to it, latest first, as the Undo buttons in the chat do.
 // In a Git repository it also lists the other files that differ from the last commit, such as what a command changed,
-// and commits the files the user ticks.
+// commits the files the user ticks, and pushes them.
 
 type FileChange = { file: string; before: string | null; now: string | null; binary: boolean; steps: { toolCallId: string; files: string[] }[] }
 
 type GitFile = { file: string; path: string; status: 'new' | 'changed' | 'deleted' | 'conflict' }
-type GitState = { branch: string; files: GitFile[]; more: number }
+// unsent: commits the remote does not have yet, or null when it does not have the branch.
+type GitPush = { remote: string; unsent: number | null; pullRequest: string | null }
+type GitState = { branch: string; files: GitFile[]; more: number; push: GitPush | null }
 
 const sameFile = (a: string, b: string): boolean => a.replaceAll('\\', '/').toLowerCase() === b.replaceAll('\\', '/').toLowerCase()
 const MAX_LINES = 2000
@@ -100,14 +102,15 @@ export function ChangesTab({
   const pickOf = (item: GitFile) => ({ checked: isTicked(item), onCheck: (checked: boolean) => setTicked((known) => ({ ...known, [item.path]: checked })) })
   const picked = git?.files.filter(isTicked).map((item) => item.path) ?? []
 
-  if (changes.length === 0 && others.length === 0)
-    return <p className="p-6 text-center text-sm text-muted-foreground">No changes in this chat yet. Files the agent creates or edits show here.</p>
+  const nothing = changes.length === 0 && others.length === 0
+  const canPush = !!git?.push && (git.push.unsent !== 0 || !!git.push.pullRequest)
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
-      {git && folder && git.files.length > 0 && (
-        <CommitBar folder={folder} branch={git.branch} paths={picked} onDone={() => (setTicked({}), setTick((n) => n + 1))} />
+      {git && folder && (git.files.length > 0 || canPush) && (
+        <CommitBar key={folder} folder={folder} git={git} paths={picked} onDone={() => (setTicked({}), setTick((n) => n + 1))} />
       )}
+      {nothing && <p className="p-6 text-center text-sm text-muted-foreground">No changes in this chat yet. Files the agent creates or edits show here.</p>}
       {error && <p className="border-b px-3 py-2 text-xs text-destructive">{error}</p>}
       {others.length > 0 && changes.length > 0 && <SectionTitle>Changed by this chat</SectionTitle>}
       {changes.map((change) => (
@@ -139,45 +142,70 @@ const SectionTitle = ({ children }: { children: string }) => <h3 className="px-3
 
 type Pick = { checked: boolean; onCheck: (checked: boolean) => void }
 
-// Commits the ticked files, with the user's own Git settings.
-function CommitBar({ folder, branch, paths, onDone }: { folder: string; branch: string; paths: string[]; onDone: () => void }) {
+// Commits the ticked files and pushes the branch, with the user's own Git settings and sign-in. The pull request itself
+// is made on GitHub's page. One button at a time: Push while there is something to send, then Create pull request.
+function CommitBar({ folder, git, paths, onDone }: { folder: string; git: GitState; paths: string[]; onDone: () => void }) {
+  const { branch, files, push } = git
   const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'commit' | 'push' | null>(null)
   const [error, setError] = useState('')
-  async function commit(event: React.FormEvent) {
-    event.preventDefault()
-    if (busy || !paths.length || !message.trim()) return
-    setBusy(true)
+  async function run(what: 'commit' | 'push', body: object) {
+    setBusy(what)
     setError('')
     try {
-      await call('/git/commit', { folder, paths, message })
-      setMessage('')
+      await call(`/git/${what}`, { folder, ...body })
+      if (what === 'commit') setMessage('')
       onDone()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
+  }
+  function commit(event: React.FormEvent) {
+    event.preventDefault()
+    if (!busy && paths.length && message.trim()) void run('commit', { paths, message })
   }
   return (
     <form onSubmit={commit} className="space-y-1.5 border-b p-2">
-      <div className="flex items-center gap-1.5">
-        <Input
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-          placeholder="What changed"
-          aria-label="Commit message"
-          className="h-8 min-w-0 flex-1 text-sm"
-        />
-        <Button type="submit" size="sm" disabled={busy || !paths.length || !message.trim()}>
-          {busy ? 'Committing…' : 'Commit'}
-        </Button>
-      </div>
-      <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+      {files.length > 0 && (
+        <div className="flex items-center gap-1.5">
+          <Input
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            placeholder="What changed"
+            aria-label="Commit message"
+            className="h-8 min-w-0 flex-1 text-sm"
+          />
+          <Button type="submit" size="sm" disabled={!!busy || !paths.length || !message.trim()}>
+            {busy === 'commit' ? 'Committing…' : 'Commit'}
+          </Button>
+        </div>
+      )}
+      <div className="flex min-h-7 items-center gap-1.5 pl-1 text-xs text-muted-foreground">
         <GitBranchIcon className="size-3.5 shrink-0" />
         <span className="truncate">{branch || 'No branch'}</span>
-        <span className="shrink-0">· {paths.length === 1 ? '1 file' : `${paths.length} files`} ticked</span>
-      </p>
+        {files.length > 0 && <span className="shrink-0">· {paths.length === 1 ? '1 file' : `${paths.length} files`} ticked</span>}
+        {push && push.unsent !== 0 ? (
+          <Tip
+            label={push.unsent === null ? `Send this branch to ${push.remote}` : `Send ${push.unsent} commit${push.unsent === 1 ? '' : 's'} to ${push.remote}`}
+          >
+            <Button type="button" variant="outline" size="sm" className="ml-auto text-foreground" disabled={!!busy} onClick={() => void run('push', {})}>
+              {busy === 'push' ? 'Pushing…' : 'Push'}
+            </Button>
+          </Tip>
+        ) : (
+          push?.pullRequest && (
+            <Tip label="Opens GitHub in your browser">
+              <Button asChild variant="outline" size="sm" className="ml-auto text-foreground">
+                <a href={push.pullRequest} target="_blank" rel="noreferrer">
+                  Create pull request
+                </a>
+              </Button>
+            </Tip>
+          )
+        )}
+      </div>
       {error && <pre className="max-h-40 overflow-auto px-1 font-mono text-xs whitespace-pre-wrap text-destructive [overflow-wrap:anywhere]">{error}</pre>}
     </form>
   )

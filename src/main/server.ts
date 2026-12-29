@@ -16,7 +16,7 @@ import { compactIfFull, visible } from './compaction'
 import { checkForUpdate, restartToUpdate, updateState } from './update'
 import { ASSUMED_WINDOW, withRoom, type Limit } from './room'
 import { withSight, type Sight } from './vision'
-import { gitCommit, gitFile, gitState } from './git'
+import { gitCommit, gitFile, gitPush, gitState } from './git'
 import { lookOnly, lookOnlyApproval, PLAN_TOOL, planGuidance, planTool } from './plan'
 import { callsBefore, callsOf, reminder, sentMeanwhile, unchecked, wasReminded } from './check'
 import { notifyEnded } from './notify'
@@ -833,6 +833,10 @@ export async function startServer(): Promise<{ port: number; token: string }> {
       if (route === 'POST /git/commit') {
         const input = await readJson(req)
         return json(200, await gitCommit(String(input.folder ?? ''), (input.paths ?? []).map(String), String(input.message ?? '')))
+      }
+      if (route === 'POST /git/push') {
+        await gitPush(String((await readJson(req)).folder ?? ''))
+        return json(200, {})
       }
       if (route === 'GET /skills') return json(200, await userSkills())
       if (route === 'POST /skills') {
