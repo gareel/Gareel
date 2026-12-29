@@ -63,7 +63,7 @@ import { followConsole, sizeConsole, writeConsole } from './console'
 import { addConnector, changeConnector, checkConnector, connectorTools, listConnectors, signIn } from './connectors'
 
 type ProviderType = 'compatible' | 'anthropic' | 'ollama'
-// shortlist: the models the user wants first in the chat's menu; without it the window picks them.
+// shortlist: the models the user wants in the chat's menu; without it the window picks them.
 type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; key: string; shortlist?: string[] }
 // active: the provider chats use. search: which service web search uses, with any model, and the
 // user's own key for each. Both work without a key too, up to a free limit.

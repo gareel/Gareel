@@ -5,7 +5,7 @@ export type Model = { id: string; name: string; noTools?: boolean }
 // More models than this is a long list: it gets a search box.
 export const LONG = 10
 
-// The models the chat's menu shows first; the others sit under "More models". The user picks them on the Models page.
+// The models the chat's menu shows. The user switches them on and off on the Models page.
 // Until then: the newest of each Claude family, as Anthropic lists the newest first. Elsewhere the whole list, or
 // only the model in use when the list is long.
 export function shortlist(models: Model[], provider: Pick<Provider, 'type' | 'model' | 'shortlist'>): string[] {

@@ -1,5 +1,5 @@
 import { AnthropicLogo, types } from './ModelsScreen'
-import { shortlist, type Model } from './shortlist'
+import { shortlist } from './shortlist'
 import { askModels, knownModels, useModels } from './useModels'
 import { Tip } from '@/components/tip'
 import { useChat } from '@ai-sdk/react'
@@ -292,37 +292,26 @@ type ModelMenuProps = {
   onOpenSettings: () => void
 }
 
-// One provider's models: the shortlist, and the others under "More models".
+// One provider's models: the ones switched on in Models, and always the one in use.
 function ModelList({ provider, active, onPick }: { provider: Provider; active: boolean; onPick: (model: string) => void }) {
   const { models: reported, note } = useModels(provider.id)
-  const models = reported.filter((item) => !item.noTools)
-
-  // The provider's chosen model can always be picked, also when the provider does not report it.
   const { model } = provider
-  const all = model && !models.some((item) => item.id === model) ? [{ id: model, name: model }, ...models] : models
-  const first = shortlist(models, provider)
-  // The model in use is always in sight. Otherwise the shortlist decides, as on the Models page.
-  const isFirst = (item: Model) => (active && item.id === model) || first.includes(item.id) || !models.length
-  const more = all.filter((item) => !isFirst(item))
-  const list = (items: Model[]) => (
-    <DropdownMenuRadioGroup value={active ? model : ''} onValueChange={onPick}>
-      {items.map((item) => (
-        <DropdownMenuRadioItem key={item.id} value={item.id}>
-          <span className="truncate">{item.name}</span>
-        </DropdownMenuRadioItem>
-      ))}
-    </DropdownMenuRadioGroup>
-  )
+  const models = reported.filter((item) => !item.noTools)
+  const on = shortlist(models, provider)
+  const shown = models.filter((item) => on.includes(item.id) || (active && item.id === model))
+  // A model typed by hand, which the provider does not report, has no switch. Ollama reports all it has.
+  if (model && !models.some((item) => item.id === model) && (active || provider.type !== 'ollama')) shown.unshift({ id: model, name: model })
+  const text = note || (shown.length ? '' : 'No models switched on.')
   return (
     <>
-      {note && <p className="px-2 py-1 text-xs text-muted-foreground">{note}</p>}
-      {list(all.filter(isFirst))}
-      {more.length > 0 && (
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>More models</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="max-h-80 w-56 max-sm:w-44">{list(more)}</DropdownMenuSubContent>
-        </DropdownMenuSub>
-      )}
+      {text && <p className="px-2 py-1 text-xs text-muted-foreground">{text}</p>}
+      <DropdownMenuRadioGroup value={active ? model : ''} onValueChange={onPick}>
+        {shown.map((item) => (
+          <DropdownMenuRadioItem key={item.id} value={item.id}>
+            <span className="truncate">{item.name}</span>
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
     </>
   )
 }
