@@ -34,9 +34,9 @@ Good to know:
 
 ## Choose a model
 
-The model menu below the message box shows a shortlist, with the rest under **More models**. With several providers, each has its own submenu.
+The model menu below the message box shows the models that are switched on, and the one in use. With several providers, each has its own submenu.
 
-The shortlist starts as the newest model of each Claude family. For other providers it is the whole list, or only the model in use when there are more than ten. To choose the shortlist yourself, open **Models**, click the provider or Ollama and switch models on or off. **Reset** goes back to the automatic list.
+At first, the newest model of each Claude family is on. For other providers all models are on, or only the chosen one when there are more than ten. To change this, open **Models**, click the provider or Ollama and switch models on or off. **Reset** goes back to the automatic choice.
 
 Keys are stored encrypted with your operating system's key store and only sent to the provider they belong to.
 
