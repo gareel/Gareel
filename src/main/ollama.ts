@@ -35,7 +35,7 @@ const isInstalled = (): boolean =>
 
 export type OllamaModel = { id: string; tools: boolean; sees: boolean; window: number }
 
-export async function ollamaModel(id: string): Promise<OllamaModel> {
+async function ollamaModel(id: string): Promise<OllamaModel> {
   const { capabilities = [], model_info: info = {} } = await ask('/api/show', { model: id })
   const most = Number(info[`${info['general.architecture']}.context_length`]) || WINDOW
   return { id, tools: capabilities.includes('tools'), sees: capabilities.includes('vision'), window: Math.min(WINDOW, most) }

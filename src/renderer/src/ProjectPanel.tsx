@@ -19,10 +19,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { call } from './api'
+import { errorOf, folderName } from './text'
 
 type Entry = { name: string; path: string; dir: boolean }
-
-const folderName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 
 const SKILLS = '.agents/skills'
 const isSkill = (path: string): boolean => /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(path)
@@ -95,13 +94,13 @@ export function ProjectPanel({
       setError('')
       refresh()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(errorOf(caught))
     }
   }
 
   const [clip, setClip] = useState<Clip | null>(null)
   useEffect(() => setClip(null), [folder])
-  const fail = (caught: unknown) => setError(caught instanceof Error ? caught.message : String(caught))
+  const fail = (caught: unknown) => setError(errorOf(caught))
   const actions: Actions = {
     version,
     folder,
@@ -161,7 +160,7 @@ export function ProjectPanel({
       setError('')
       refresh()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(errorOf(caught))
     }
   }
 

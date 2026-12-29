@@ -8,12 +8,11 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { call } from './api'
 import { Screen, ScreenFooter, ScreenHeader, ScreenSections, ScreenTitle } from './Screen'
+import { errorOf } from './text'
 
 type ScreenProps = { open: boolean }
 
 const editor = 'h-72 resize-none font-mono text-xs leading-relaxed'
-
-const errorOf = (caught: unknown): string => (caught instanceof Error ? caught.message : String(caught))
 
 const memorySections = [{ value: 'notes', label: 'Notes', icon: NotebookPenIcon }] as const
 

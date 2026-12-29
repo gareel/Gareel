@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { AllowedTools } from './AllowedTools'
 import { call } from './api'
 import catalog from './connector-catalog.json'
+import { errorOf } from './text'
 
 type Connector = { id: string; name: string; url: string; command?: string; enabled: boolean; signedIn: boolean; hasToken: boolean; allowed: string[] }
 type Suggestion = (typeof catalog.connectors)[number]
@@ -28,8 +29,6 @@ function Logo({ name, icon }: { name: string; icon?: string }) {
     </span>
   )
 }
-
-const errorOf = (caught: unknown): string => (caught instanceof Error ? caught.message : String(caught))
 
 // Connectors are MCP servers: remote ones by URL, local ones a program on this computer.
 // The agent can use their tools in every chat; each use asks first, unless the user always allows it.

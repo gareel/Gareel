@@ -117,7 +117,7 @@ const KINDS: { tools: RegExp; say: (n: number) => string }[] = [
   { tools: /^task$/, say: (n) => `used ${times(n, 'helper', 'helpers')}` },
   { tools: /^(?!todo$)/, say: (n) => `used ${times(n, 'other tool', 'other tools')}` }
 ]
-export function summaryOf(tools: { name: string; path?: string }[]): string {
+function summaryOf(tools: { name: string; path?: string }[]): string {
   const found = new Map<number, Set<string>>()
   tools.forEach(({ name, path }, index) => {
     const kind = KINDS.findIndex((item) => item.tools.test(name))
@@ -132,7 +132,7 @@ const pathOf = (part: Tool): string | undefined => (part.input as { path?: strin
 
 // Finished steps that follow each other become one row. What is going on now, notes and the plan keep their own.
 type Row = { key: string; parts: Part[]; folded: boolean }
-export function rowsOf(parts: Part[], active: boolean): Row[] {
+function rowsOf(parts: Part[], active: boolean): Row[] {
   const rows: Row[] = []
   let run: { part: Part; key: string }[] = []
   const flush = () => {

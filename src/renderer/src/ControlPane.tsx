@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { FileTextIcon, GitCompareIcon, GlobeIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
 import { Tip } from '@/components/tip'
 import { Button } from '@/components/ui/button'
@@ -5,8 +6,10 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { call } from './api'
 import { BrowserPane, type BrowserState } from './BrowserPane'
 import { ChangesTab } from './ChangesTab'
-import { ConsoleTab } from './ConsoleTab'
-import { FileTab } from './FileTab'
+
+// The terminal and the editor are large, so they load when they are first shown.
+const ConsoleTab = lazy(() => import('./ConsoleTab').then((module) => ({ default: module.ConsoleTab })))
+const FileTab = lazy(() => import('./FileTab').then((module) => ({ default: module.FileTab })))
 
 // The control pane beside the chat: the browser the agent uses, the user's console, the chat's changes, and a file from the project.
 // Whether it is open is the browser's state in the main process, so the agent opening a page opens it too.
@@ -105,10 +108,12 @@ export function ControlPane({
           ))}
         </div>
       )}
-      {shown === 'console' && <ConsoleTab folder={folder} onEnd={() => onTab(null)} />}
-      {shown === 'browser' && <BrowserPane state={state} onState={onState} />}
-      {shown === 'changes' && <ChangesTab chatId={chatId} folder={folder} onUndo={onUndo} onOpen={onOpenFile} />}
-      {shown === 'file' && folder && <FileTab folder={folder} path={file} />}
+      <Suspense>
+        {shown === 'console' && <ConsoleTab folder={folder} onEnd={() => onTab(null)} />}
+        {shown === 'browser' && <BrowserPane state={state} onState={onState} />}
+        {shown === 'changes' && <ChangesTab chatId={chatId} folder={folder} onUndo={onUndo} onOpen={onOpenFile} />}
+        {shown === 'file' && folder && <FileTab folder={folder} path={file} />}
+      </Suspense>
     </div>
   )
 }

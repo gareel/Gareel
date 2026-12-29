@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call } from './api'
 import type { Model } from './shortlist'
+import { errorOf } from './text'
 
 // Each provider's models as last reported, so a list opens with them while it asks again.
 export const knownModels = new Map<string, Model[]>()
@@ -20,7 +21,7 @@ export function useModels(id: string, again = 0): { models: Model[]; note: strin
         setModels(list)
         setNote(list.length ? '' : 'The provider returned no models.')
       })
-      .catch((caught) => setNote(caught instanceof Error ? caught.message : String(caught)))
+      .catch((caught) => setNote(errorOf(caught)))
   }, [id, again])
   return { models, note }
 }

@@ -8,12 +8,9 @@ import { stopAllProcesses } from './commands'
 import { stopAllLocal } from './connectors'
 import { stopAllConsoles } from './console'
 import { attachNotifications } from './notify'
-import { moveOldData } from './old-data'
 import { runningCount, stopAllRuns } from './runs'
 import { startServer } from './server'
 import { attachUpdates, isRestarting, keepRunning, quit } from './update'
-
-moveOldData()
 
 // One copy per data folder. Two copies at once can disagree on the key that protects
 // saved API keys, which leaves a saved key unreadable. A second start shows the first window.

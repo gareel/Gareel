@@ -1,5 +1,6 @@
 import { isStepCount, tool, ToolLoopAgent, type LanguageModel, type ToolSet } from 'ai'
 import { z } from 'zod'
+import { errorOf } from './error'
 
 // Two tools for longer work: a task list the agent keeps up to date, and helpers it hands side jobs to.
 
@@ -83,7 +84,7 @@ export function helperTool(
           text: text.length > MAX_ANSWER ? text.slice(0, MAX_ANSWER) + '\n[Cut off here.]' : text || 'The helper finished without an answer.'
         }
       } catch (error) {
-        const message = abortSignal?.aborted ? 'Stopped.' : error instanceof Error ? error.message : String(error)
+        const message = abortSignal?.aborted ? 'Stopped.' : errorOf(error)
         yield { ...progress, done: true, error: message }
       } finally {
         release()

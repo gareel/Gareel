@@ -7,7 +7,7 @@ copyright: Gareel contributors, Apache 2.0
 
 files:
   - out/**
-  - '!out/renderer/.vite'
+  - '!out/*/.vite'
   - resources/icon.ico
   - LICENSE
   # Only for developers of those packages.

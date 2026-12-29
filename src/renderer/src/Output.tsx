@@ -3,6 +3,7 @@ import { XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { call } from './api'
 import { makeTerminal } from './terminal'
+import { errorOf } from './text'
 
 type Output = { text: string; total: number; running: boolean; exitCode: number | null; command: string }
 
@@ -29,7 +30,7 @@ export function OutputView({ id, onClose }: { id: string; onClose: () => void })
         setState({ command: output.command, status: output.running ? 'Running' : `Exited with code ${output.exitCode}` })
         if (output.running) timer = setTimeout(poll, 500)
       } catch (error) {
-        if (live) setState({ command: '', status: error instanceof Error ? error.message : String(error) })
+        if (live) setState({ command: '', status: errorOf(error) })
       }
     }
 

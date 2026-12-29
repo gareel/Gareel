@@ -1,5 +1,6 @@
 import type { ServerResponse } from 'node:http'
 import { experimental_createSteering as createSteering, UI_MESSAGE_STREAM_HEADERS, type UIMessageChunk } from 'ai'
+import { errorOf } from './error'
 
 // Replies being written. A reply belongs to the main process, not to the window: it goes on when the user opens
 // another chat, and several chats can work at once. A window that opens the chat gets the reply from its start.
@@ -36,8 +37,6 @@ const active = (chatId: string): ActiveRun | undefined => {
 export const isRunning = (chatId: string): boolean => active(chatId) !== undefined
 export const runningCount = (): number => [...runs.values()].filter((run) => !run.finished).length
 export const runMessages = (chatId: string): any[] | undefined => active(chatId)?.messages
-
-const textOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 // One reply at a time per chat. One that was just stopped is waited for.
 export async function readyForRun(chatId: string): Promise<void> {
@@ -86,7 +85,7 @@ export function startRun(
     } catch (caught) {
       // Stopping is not a failure.
       if (!run.signal.aborted) {
-        error = textOf(caught)
+        error = errorOf(caught)
         sendChunk({ type: 'error', errorText: error })
       }
     }
@@ -94,7 +93,7 @@ export function startRun(
     try {
       ended(run, error)
     } catch (caught) {
-      sendChunk({ type: 'error', errorText: `The reply could not be saved: ${textOf(caught)}` })
+      sendChunk({ type: 'error', errorText: `The reply could not be saved: ${errorOf(caught)}` })
     }
     run.finished = true
     chatsChanged()

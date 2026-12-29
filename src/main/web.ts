@@ -128,7 +128,7 @@ const normal = (url: string): string => url.replace(/#.*$/, '').replace(/\/$/, '
 const urlsIn = (text: string): string[] => text.match(/https?:\/\/[^\s<>"'`)\]]+/g) ?? []
 
 // An address with little room to carry data: no query, name, password or port, and not long.
-export function isPlain(address: string): boolean {
+function isPlain(address: string): boolean {
   if (!URL.canParse(address)) return false
   const url = new URL(address)
   return url.protocol === 'https:' && !url.search && !url.username && !url.password && !url.port && url.href.length <= 150

@@ -4,11 +4,10 @@ import { Tip } from '@/components/tip'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { call } from './api'
+import { errorOf, folderName } from './text'
 
 // What "Always allow" covers: exactly this command, or everything that starts with it.
 export type Rule = { command: string; wide: boolean }
-
-const folderName = (folder: string): string => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
 // The commands that run without asking in a project, to look over and take back.
 type Props = { folder: string; docker: boolean; open: boolean; onOpenChange: (open: boolean) => void }
@@ -18,7 +17,7 @@ export function AllowedCommands({ folder, docker, open, onOpenChange }: Props) {
   const show = (request: Promise<Rule[]>) =>
     void request.then(
       (next) => (setRules(next), setError('')),
-      (caught) => setError(caught instanceof Error ? caught.message : String(caught))
+      (caught) => setError(errorOf(caught))
     )
   useEffect(() => {
     if (open) show(call<Rule[]>('/commands/rules', { folder }))

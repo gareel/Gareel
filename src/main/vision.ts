@@ -81,7 +81,7 @@ const withText = (part: any, text: string): any => ({
   }
 })
 
-export const withoutImages = (prompt: Prompt): Prompt =>
+const withoutImages = (prompt: Prompt): Prompt =>
   prompt.map((message) =>
     typeof message.content === 'string'
       ? message
