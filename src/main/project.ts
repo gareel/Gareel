@@ -3,7 +3,8 @@ import { cp, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/p
 import { basename, dirname, extname, join, relative, sep } from 'node:path'
 import { shell } from 'electron'
 import { documentText, isDocument } from './documents'
-import { inside } from './tools'
+import { gitFiles } from './git'
+import { find, inside } from './tools'
 import { IMAGES } from './vision'
 
 // The Work folder as the project panel shows it: one folder level at a time, opened as the user unfolds it.
@@ -21,6 +22,12 @@ export async function listFolder(folder: string, path: string): Promise<Entry[]>
     .filter((entry) => !HIDDEN.has(entry.name))
     .map((entry) => ({ name: entry.name, path: relative(folder, join(dir, entry.name)).replaceAll('\\', '/'), dir: entry.isDirectory() }))
     .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+}
+
+// The project's files for @ in the input box: what Git knows, so nothing built or downloaded; without Git, all of them.
+export async function projectFiles(folder: string): Promise<string[]> {
+  const known = await gitFiles(folder).catch(() => [])
+  return (known.length ? known : await find(folder, '**/*')).slice(0, 20_000)
 }
 
 // The open Work folder is watched, and each change counts up a number. The panel asks for the number

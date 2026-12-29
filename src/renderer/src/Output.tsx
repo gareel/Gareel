@@ -1,21 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { XIcon } from 'lucide-react'
-import { Terminal } from '@xterm/xterm'
-import { FitAddon } from '@xterm/addon-fit'
-import '@xterm/xterm/css/xterm.css'
 import { Button } from '@/components/ui/button'
 import { call } from './api'
+import { makeTerminal } from './terminal'
 
 type Output = { text: string; total: number; running: boolean; exitCode: number | null; command: string }
-
-// xterm.js reads only hex and rgb colours; the theme's colours are oklch. A canvas turns any CSS colour into rgb.
-function rgb(color: string): string {
-  const context = document.createElement('canvas').getContext('2d')!
-  context.fillStyle = color
-  context.fillRect(0, 0, 1, 1)
-  const [r, g, b] = context.getImageData(0, 0, 1, 1).data
-  return `rgb(${r}, ${g}, ${b})`
-}
 
 // The live output of a command Gareel runs, drawn the way a terminal draws it. Read-only: commands go through the assistant.
 export function OutputView({ id, onClose }: { id: string; onClose: () => void }) {
@@ -24,18 +13,7 @@ export function OutputView({ id, onClose }: { id: string; onClose: () => void })
 
   useEffect(() => {
     const element = box.current!
-    const style = getComputedStyle(element)
-    const terminal = new Terminal({
-      convertEol: true,
-      disableStdin: true,
-      cursorInactiveStyle: 'none',
-      fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono'),
-      fontSize: 12,
-      scrollback: 5000,
-      theme: { background: rgb(style.backgroundColor), foreground: rgb(style.color), selectionBackground: 'rgba(128, 128, 128, 0.4)' }
-    })
-    const fit = new FitAddon()
-    terminal.loadAddon(fit)
+    const { terminal, fit } = makeTerminal(element, { convertEol: true, disableStdin: true, cursorInactiveStyle: 'none' })
     terminal.write('\x1b[?25l') // no cursor: nothing is typed here
     const resize = new ResizeObserver(() => fit.fit())
 

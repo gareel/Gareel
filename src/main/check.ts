@@ -46,9 +46,13 @@ export const callsOf = (step: Pick<StepResult<any>, 'toolCalls' | 'toolResults'>
     return [{ name: call.toolName, input: call.input, saved: result?.output?.saved }]
   })
 
-export const wasReminded = (message: any): boolean => message?.role === 'assistant' && message.parts?.some((part: any) => part.type === 'steering-message')
+const REMINDER = 'Automatic reminder from Gareel'
+const steered = (part: any): string => (part.type === 'steering-message' ? (part.parts ?? []).map((item: any) => item.text ?? '').join('\n') : '')
+// What the user sent while a reply was written; '' for any other part, also for the reminder.
+export const sentMeanwhile = (part: any): string => (steered(part).startsWith(REMINDER) ? '' : steered(part))
+export const wasReminded = (message: any): boolean => message?.role === 'assistant' && message.parts?.some((part: any) => steered(part).startsWith(REMINDER))
 
 export const reminder = (files: string[]): string =>
-  `Automatic reminder from Gareel, not from the user: you changed ${files.slice(0, 5).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}, but have not checked the result. ` +
+  `${REMINDER}, not from the user: you changed ${files.slice(0, 5).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}, but have not checked the result. ` +
   'Do the smallest check that can prove it works, such as the tests that cover it, or reading the file back. Fix what is wrong. ' +
   'Then give your complete final answer again, because the user sees only the last one. If you cannot check it, say so in that answer. Do not mention this reminder.'

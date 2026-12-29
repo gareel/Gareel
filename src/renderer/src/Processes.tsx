@@ -8,7 +8,7 @@ import { OutputView } from './Output'
 type ProcessInfo = { id: string; command: string; folder: string; port?: number; running: boolean }
 
 // Commands Gareel is running, such as servers, with a way to watch their output, open and stop them.
-export function Processes() {
+export function Processes({ onShowBrowser }: { onShowBrowser: () => void }) {
   const [processes, setProcesses] = useState<ProcessInfo[]>([])
   // The command whose output is shown; it stays open after the command ends, to read how it ended.
   const [viewing, setViewing] = useState<string | null>(null)
@@ -29,6 +29,7 @@ export function Processes() {
   if (!processes.length && !viewing) return null
   const stop = (id: string) => void call('/processes/stop', { id }).then(() => setProcesses((list) => list.filter((item) => item.id !== id)))
   const open = async (port: number) => {
+    onShowBrowser()
     await call('/browser/place', { open: true })
     await call('/browser/command', { action: 'go', url: `http://localhost:${port}` })
   }

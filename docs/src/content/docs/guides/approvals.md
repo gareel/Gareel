@@ -18,7 +18,7 @@ Gareel runs on your computer, so some actions wait for your approval.
 
 ## Commands
 
-Commands run in the chat's folder, as you, with internet access. Undo cannot put back what they change, so the approval card shows the exact command.
+Unless you choose [Docker](#running-commands-in-docker), commands run in the chat's folder, as you, with internet access. Undo cannot put back what they change, so the approval card shows the exact command.
 
 **Always allow** on that card lets a command run without asking from then on, in every chat in this project. The card says what it covers:
 
@@ -35,7 +35,28 @@ Gareel also:
 - shows commands that keep running, such as servers, above the message box, with a **Stop** button;
 - stops every command it started when you quit.
 
-These are guardrails against mistakes, not a sandbox.
+These are guardrails against mistakes, not a sandbox. For that, run commands in Docker.
+
+### Running commands in Docker
+
+If you have [Docker](https://docs.docker.com/get-started/get-docker/), open **Settings**, then **Commands**, and set **Run commands** to **In Docker**. Each command then runs in a Linux container of its own, which is removed afterwards.
+
+| | On this computer | In Docker |
+| --- | --- | --- |
+| Files it can reach | Everything you can | Only the project folder |
+| Internet | Yes | Yes |
+| Asks first | Every new command | Every new command |
+| Runs in | PowerShell | Linux (`sh`) |
+
+Good to know:
+
+- **Allowed commands** are kept apart: what you always allow in Docker still asks on this computer, and the other way round.
+- When Docker is not running, commands fail with a message. They never run on your computer instead.
+- The image decides which programs there are. The standard one, `node:24`, has Node, Python and Git. The first command downloads it, about 400 MB. You can fill in another image.
+- Only what is in the project folder stays after a command.
+- Some packages are made for one system, so a `node_modules` folder installed on Windows may need `npm install` again in Docker.
+- A command can still change or delete files in the project, or send them over the internet. A program it leaves in the project runs as you when you start it yourself.
+- The [Console](/guides/code-and-projects/) is yours and always runs on your computer.
 
 ## Web pages
 
@@ -60,6 +81,7 @@ Gareel has no server, account or telemetry of its own. It connects to:
 | DuckDuckGo | What you search for in the browser pane's address bar |
 | Connectors you add | What the agent asks them, after your approval |
 | GitHub | The check for a new version in the installed app, and the skills you install from it |
+| Docker Hub, or another place your image comes from | The download of the image, if you run commands in Docker |
 
 Commands you approve have internet access too, so what they send depends on the command.
 

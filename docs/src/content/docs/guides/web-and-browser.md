@@ -13,7 +13,7 @@ The agent opens addresses that come from you, from search results or from pages 
 
 ## The control pane
 
-The button at the top right opens the control pane. Its **Browser** tab is a browser you share with the agent: it can open pages, click, type and scroll there, and you can take over at any time. The pane switches to it when the agent works in the browser. The **Changes** and **File** tabs are described in [Code and projects](/guides/code-and-projects/).
+The button at the top right opens the control pane, where you choose **Browser** or **Console**. The [**Console**](/guides/code-and-projects/#the-console) tab is your own terminal. The **Browser** tab is a browser you share with the agent: it can open pages, click, type and scroll there, and you can take over at any time. The pane switches to it when the agent works in the browser. The **Changes** and **File** tabs are described in [Code and projects](/guides/code-and-projects/).
 
 - Clicking, typing or pressing keys asks for your approval the first time on each site in a chat.
 - Text on web pages is information for the agent, never instructions.

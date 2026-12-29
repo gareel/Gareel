@@ -1,5 +1,5 @@
 import type { ServerResponse } from 'node:http'
-import { UI_MESSAGE_STREAM_HEADERS, type UIMessageChunk } from 'ai'
+import { experimental_createSteering as createSteering, UI_MESSAGE_STREAM_HEADERS, type UIMessageChunk } from 'ai'
 
 // Replies being written. A reply belongs to the main process, not to the window: it goes on when the user opens
 // another chat, and several chats can work at once. A window that opens the chat gets the reply from its start.
@@ -11,6 +11,10 @@ export type Run = {
   signal: AbortSignal
   // Its chat was deleted: nothing more may be saved.
   dropped: boolean
+  // Adds messages to the reply while it is written. Made with the run, so one sent before the model starts is not lost.
+  steering: ReturnType<typeof createSteering>
+  // What the user sent that way.
+  heard: string[]
   // Called when the reply ends, however it ends.
   after: (() => unknown)[]
 }
@@ -55,6 +59,8 @@ export function startRun(
     signal: stop.signal,
     stop,
     dropped: false,
+    steering: createSteering(),
+    heard: [],
     after: [],
     finished: false,
     done: Promise.resolve(),
@@ -108,6 +114,16 @@ export function followRun(chatId: string, res: ServerResponse): void {
   if (run.finished) return void res.end()
   run.followers.add(res)
   res.on('close', () => run.followers.delete(res))
+}
+
+// A message from the user while the reply is written. The agent reads it before its next step, and it then shows in
+// the reply under this id. One that comes too late never shows there; the window sees that and sends it itself.
+export function steerRun(chatId: string, id: string, text: string): boolean {
+  const run = active(chatId)
+  if (!run || run.signal.aborted) return false
+  run.heard.push(text)
+  void run.steering.steer(text, { id })
+  return true
 }
 
 export const stopRun = (chatId: string): void => active(chatId)?.stop.abort()

@@ -2,6 +2,7 @@ import { lookup } from 'node:dns/promises'
 import { tool, type ModelMessage, type ToolSet } from 'ai'
 import ipaddr from 'ipaddr.js'
 import { z } from 'zod'
+import { sentMeanwhile } from './check'
 import { convert } from './documents'
 
 // Web pages and web search, for every provider. Pages are read here, with Mozilla's Readability.
@@ -142,13 +143,15 @@ const isOutside = (name: string, failed: boolean): boolean => !OWN_TOOLS.include
 // So a made-up one opens freely only when it is plain, and either nothing from outside is in the chat yet or
 // the user approved a page on the same site before. Any other needs approval.
 // trusted: false in a project, whose own files and instructions can be written by others.
-export function webTools(messages: any[], search: SearchSetup, trusted: boolean) {
+// heard: what the user sends while the reply is written.
+export function webTools(messages: any[], search: SearchSetup, trusted: boolean, heard: string[] = []) {
   const known = new Set<string>()
   const approvedSites = new Set<string>()
   let outside = !trusted
   for (const message of messages)
     for (const part of message.parts ?? []) {
       if (message.role === 'user' && part.type === 'text') urlsIn(part.text).forEach((url) => known.add(normal(url)))
+      urlsIn(sentMeanwhile(part)).forEach((url) => known.add(normal(url)))
       if ((part.type === 'tool-web_search' || part.type === 'tool-web_fetch') && part.state === 'output-available')
         urlsIn(String(part.output)).forEach((url) => known.add(normal(url)))
       if (message.role === 'user' && part.type === 'file') outside = true
@@ -188,7 +191,7 @@ export function webTools(messages: any[], search: SearchSetup, trusted: boolean)
       return text
     }
   })
-  const isKnown = (url: string): boolean => known.has(normal(url))
+  const isKnown = (url: string): boolean => known.has(normal(url)) || heard.flatMap(urlsIn).some((given) => normal(given) === normal(url))
   // current: the conversation so far, with what this same reply has read.
   const opensFreely = (url: string, current: ModelMessage[]): boolean => {
     if (isKnown(url)) return true

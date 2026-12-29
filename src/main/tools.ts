@@ -60,7 +60,7 @@ async function cachedDocumentText(file: string): Promise<string> {
 }
 
 // Every matching file. Whether a file is inside the folder depends on its directory, so that is checked once per directory.
-async function find(root: string, pattern: string, signal?: AbortSignal): Promise<string[]> {
+export async function find(root: string, pattern: string, signal?: AbortSignal): Promise<string[]> {
   const paths: string[] = []
   const directories = new Map<string, boolean>()
   const matches = glob(pattern, {

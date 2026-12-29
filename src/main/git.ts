@@ -40,6 +40,10 @@ function git(folder: string, args: string[], input?: string): Promise<Buffer> {
 
 const rootOf = async (folder: string): Promise<string> => resolve((await git(folder, ['rev-parse', '--show-toplevel'])).toString('utf8').trim())
 
+// The files Git tracks in the folder, and new ones it does not ignore.
+export const gitFiles = async (folder: string): Promise<string[]> =>
+  (await git(folder, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--deduplicate'])).toString('utf8').split('\0').filter(Boolean)
+
 async function changed(folder: string): Promise<{ branch: string; files: Found[] }> {
   // The prefix is Git's own path of the folder, so a folder reached through a link still gives paths inside it.
   // Asked before the status and not alongside it: outside a repository this fails, and then no git is left running.

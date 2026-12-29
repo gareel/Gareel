@@ -49,7 +49,6 @@ import {
   PromptInput,
   PromptInputProvider,
   PromptInputSubmit,
-  PromptInputTextarea,
   usePromptInputAttachments,
   usePromptInputController,
   useProviderAttachments
@@ -58,7 +57,12 @@ import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isComplete, type
 import { ParticleField } from './ParticleField'
 import { ToolCall } from './ToolCall'
 import { Processes } from './Processes'
-import { isAnswer, isWork, Steps } from './Steps'
+import { isAnswer, isWork, sentMeanwhile, Steps } from './Steps'
+import { useStickToBottomContext } from 'use-stick-to-bottom'
+import { MessageBox } from './MessageBox'
+import { Shimmer } from '@/components/ai-elements/shimmer'
+import { type Command, commandIn } from './suggest'
+import { useWaiting } from './waiting'
 import { InputGroupAddon } from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -95,6 +99,8 @@ type Props = {
   onProviderChange: (id: string) => void
   onSaved: (chats: ChatSummary[]) => void
   onOpenChat: (id: string) => void
+  // A new chat in the same place.
+  onClear: () => void
   // Chat or Work, from the sidebar's switch. Work needs a folder before it can start.
   mode: 'chat' | 'work'
   // Project folders for the project menu of a new Code chat, most recent first.
@@ -105,12 +111,34 @@ type Props = {
   attachRef: MutableRefObject<((file: File) => void) | null>
   // Filled in by the chat: undoes one of its changes, for the Changes tab. Kept copies are named by a cleaned-up tool call id.
   undoRef: MutableRefObject<((toolCallId: string) => Promise<void>) | null>
+  // Whether commands run in Docker.
+  docker: boolean
+  // Shows the Browser tab of the control pane.
+  onShowBrowser: () => void
 }
 
 // Lets the chat put text in the input box, for a rewind.
-function InputBridge({ setText }: { setText: React.MutableRefObject<(text: string) => void> }) {
-  setText.current = usePromptInputController().textInput.setInput
+function InputBridge({ setText }: { setText: React.MutableRefObject<(change: (typed: string) => string) => void> }) {
+  const { value, setInput } = usePromptInputController().textInput
+  setText.current = (change) => setInput(change(value))
   return null
+}
+
+// A message just sent is shown, and the chat follows its reply again, wherever the user had scrolled to.
+function FollowSent({ sent }: { sent: string | undefined }) {
+  const { scrollToBottom } = useStickToBottomContext()
+  const shown = useRef(sent)
+  useEffect(() => {
+    if (sent && sent !== shown.current) void scrollToBottom()
+    shown.current = sent
+  }, [sent])
+  return null
+}
+
+// Beside Stop while a reply is written, once there is something to send. Enter does the same.
+function SendMeanwhile() {
+  if (!usePromptInputController().textInput.value.trim()) return null
+  return <PromptInputSubmit variant="ghost" aria-label="Send" />
 }
 
 // Attachments: images go to the model as images, documents as their text (on the server).
@@ -357,11 +385,14 @@ export function Chat({
   onProviderChange,
   onSaved,
   onOpenChat,
+  onClear,
   mode,
   projects,
   onFolderChange,
   attachRef,
-  undoRef
+  undoRef,
+  docker,
+  onShowBrowser
 }: Props) {
   const [folder, setFolder] = useState(initialFolder)
   // A chat opened in a folder (the + on a project) starts with the choice made for that folder before.
@@ -417,7 +448,12 @@ export function Chat({
   }, [busy])
   const error = chat.error ?? (earlierError && !busy ? new Error(earlierError) : undefined)
   // The reply belongs to the main process: leaving this chat only stops following it. Stop ends it there too.
+  const stopped = useRef(false)
+  useEffect(() => {
+    if (busy) stopped.current = false
+  }, [busy])
   function stop() {
+    stopped.current = true
     void call(`/chat/${id}/stop`, {})
     void chat.stop()
   }
@@ -477,7 +513,20 @@ export function Chat({
 
   // Rewind: drop a message of the user's and everything after it, and put its text back in the input.
   // The file changes made after it can be undone at the same time, latest first.
-  const setText = useRef<(text: string) => void>(() => {})
+  const setText = useRef<(change: (typed: string) => string) => void>(() => {})
+  const {
+    waiting,
+    add: addWaiting,
+    take: takeWaiting
+  } = useWaiting({
+    id,
+    messages,
+    busy,
+    broken: () => stopped.current || status === 'error',
+    send: (text) => void sendMessage({ text }),
+    // Before what is typed there now.
+    putBack: (text) => setText.current((typed) => [text, typed].filter(Boolean).join('\n\n'))
+  })
   const [rewindTo, setRewindTo] = useState<number | null>(null)
   const [attachError, setAttachError] = useState('')
   const [rewindError, setRewindError] = useState('')
@@ -498,7 +547,7 @@ export function Chat({
     const text = textOf(messages[rewindTo])
     setMessages(messages.slice(0, rewindTo))
     setRewindTo(null)
-    setTimeout(() => setText.current(text))
+    setTimeout(() => setText.current(() => text))
   }
 
   // Branch: a new chat with this chat up to and including a reply, to try another direction.
@@ -507,6 +556,22 @@ export function Chat({
     const title = `${textOf(messages[0]).slice(0, 70)} (branch)`
     onSaved(await call<ChatSummary[]>(`/chats/${branchId}`, { title, folder, allowEdits, plan, undone, branchOf: id, messages: messages.slice(0, index + 1) }))
     onOpenChat(branchId)
+  }
+
+  const [compacting, setCompacting] = useState(false)
+  async function runCommand(command: Command) {
+    setAttachError('')
+    if (command === 'clear') return onClear()
+    if (command === 'plan') {
+      if (!folder) return setAttachError('Planning first works in Code, in a project.')
+      return choose('plan')
+    }
+    if (busy) return setAttachError('Wait until the reply is done, then summarise.')
+    if (!started) return setAttachError('There is nothing to summarise yet.')
+    setCompacting(true)
+    await call<UIMessage[]>(`/chats/${id}/compact`, {})
+      .then(setMessages, (caught) => setAttachError(caught instanceof Error ? caught.message : String(caught)))
+      .finally(() => setCompacting(false))
   }
 
   // A reply that did not come to its end, and the button that goes on from there.
@@ -562,29 +627,27 @@ export function Chat({
   // Nothing below it moves, so the question and the animation stay in place when switching between Chat and Code.
   const projectPicker = mode === 'work' && (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="mb-4 h-14 w-72 max-w-full shrink-0 justify-start gap-3 px-4">
-          <FolderIcon className="size-5" />
-          <span className="min-w-0 flex-1 text-left">
-            <span className="block truncate">{folder ? folderName(folder) : 'Choose a project'}</span>
-            <span className="block truncate text-xs font-normal text-muted-foreground">{folder ?? 'The folder the agent works in'}</span>
-          </span>
-          <ChevronDownIcon className="text-muted-foreground" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-80 max-w-[calc(100vw-2rem)]">
+      <Tip label={folder} delay={500}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" className="mb-4 h-11 w-72 max-w-full shrink-0 justify-start gap-3 px-4">
+            <FolderIcon className="size-5" />
+            <span className="min-w-0 flex-1 truncate text-left">{folder ? folderName(folder) : 'Choose a project'}</span>
+            <ChevronDownIcon className="text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+      </Tip>
+      <DropdownMenuContent className="w-72 max-w-[calc(100vw-2rem)]">
         {projects.length > 0 && (
           <>
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Recent projects</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={folder ?? ''} onValueChange={chooseFolder}>
               {projects.slice(0, 8).map((project) => (
-                <DropdownMenuRadioItem key={project} value={project} className="items-start">
-                  <FolderIcon className="mt-0.5" />
-                  <div className="min-w-0">
-                    <div className="truncate">{folderName(project)}</div>
-                    <div className="truncate text-xs text-muted-foreground">{project}</div>
-                  </div>
-                </DropdownMenuRadioItem>
+                <Tip key={project} label={project} side="right" delay={500}>
+                  <DropdownMenuRadioItem value={project}>
+                    <FolderIcon />
+                    <span className="truncate">{folderName(project)}</span>
+                  </DropdownMenuRadioItem>
+                </Tip>
               ))}
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
@@ -630,7 +693,7 @@ export function Chat({
       <InputBridge setText={setText} />
       <AttachBridge attachRef={attachRef} />
       <TodoList messages={messages} />
-      <Processes />
+      <Processes onShowBrowser={onShowBrowser} />
       <PendingFiles />
       <PromptInput
         className={started ? undefined : 'rounded-lg bg-background'}
@@ -649,24 +712,46 @@ export function Chat({
         }
         // Throwing keeps the typed text in the box.
         onSubmit={async ({ text, files }) => {
-          if ((!text.trim() && !files.length) || busy) throw new Error('Nothing to send')
-          clearError()
+          if (!text.trim() && !files.length) throw new Error('Nothing to send')
+          if (busy && files.length) {
+            setAttachError('Files can be sent when the reply is done.')
+            throw new Error('Not now')
+          }
+          const command = commandIn(text)
+          if (command && !command.text) return void runCommand(command.name)
+          if (compacting) throw new Error('Not now')
           setAttachError('')
+          if (command) {
+            // Only /plan takes a task with it.
+            if (busy) {
+              setAttachError('Wait until the reply is done, then plan.')
+              throw new Error('Not now')
+            }
+            await runCommand('plan')
+            if (!folder) throw new Error('Not here')
+            text = command.text
+          }
+          if (busy) return addWaiting(text)
+          clearError()
           exitField.current?.()
           closeWaiting()
-          sendMessage({ text, files })
+          sendMessage({ text: [...takeWaiting(), text].filter(Boolean).join('\n\n'), files })
         }}
       >
         {/* One line that grows with the text, up to a limit; send stays at the bottom right. */}
-        <PromptInputTextarea
+        <MessageBox
+          folder={folder}
+          commands={[...(started ? (['clear', 'compact'] as const) : []), ...(folder ? (['plan'] as const) : [])]}
+          onCommand={(command) => void runCommand(command)}
           disabled={needsFolder}
-          placeholder={needsFolder ? 'Choose a project above to start' : folder ? 'Describe your task...' : 'Ask anything...'}
+          placeholder={needsFolder ? 'Choose a project above to start' : folder ? 'Describe your task (@ file, / command)' : 'Ask anything...'}
           rows={1}
           className="min-h-0 py-2 pl-3"
           autoFocus
         />
         <InputGroupAddon align="inline-end" className="self-end gap-0.5 py-1 pr-[0.3rem] has-[>button]:mr-0">
           <AttachButton />
+          {replying && <SendMeanwhile />}
           <PromptInputSubmit status={status} onStop={stop} disabled={needsFolder} />
         </InputGroupAddon>
       </PromptInput>
@@ -729,7 +814,7 @@ export function Chat({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {folder && <AllowedCommands folder={folder} open={showAllowed} onOpenChange={setShowAllowed} />}
+      {folder && <AllowedCommands folder={folder} docker={docker} open={showAllowed} onOpenChange={setShowAllowed} />}
       <ModelMenu providers={providers} provider={provider} onChange={onModelChange} onProviderChange={onProviderChange} onOpenSettings={onOpenSettings} />
       {latestUsage?.window && latestUsage.context ? (
         <Context
@@ -813,84 +898,101 @@ export function Chat({
                   </div>
                 </Tip>
               )}
-              <Message from={message.role}>
-                {(() => {
-                  // A reply's work (thoughts, tool calls, notes between them) sits above it, out of the bubble;
-                  // the bubble holds only the answer: what comes after the last tool call or thought.
-                  const lastWork = message.role === 'assistant' ? message.parts.findLastIndex(isWork) : -1
-                  const work = message.parts.slice(0, lastWork + 1)
-                  const answer = message.parts.slice(lastWork + 1).filter((part) => part.type !== 'text' || part.text.trim())
-                  const live = busy && message.id === messages.at(-1)?.id
-                  return (
-                    <>
-                      {lastWork >= 0 && (
-                        <Steps
-                          parts={work}
-                          active={live}
-                          answering={isAnswer(answer.map((part) => (part.type === 'text' ? part.text : '')).join(''))}
-                          tool={(part) => (
-                            <ToolCall
-                              part={part}
-                              live={live}
-                              folder={folder}
-                              allowEdits={allowEdits}
-                              onDecision={(approvalId, approved) => answerCall(part, approvalId, approved)}
-                              undone={undone.includes(part.toolCallId)}
-                              canUndo={!noCopy.includes(part.toolCallId)}
-                              onUndo={undoChange}
-                            />
-                          )}
-                        />
-                      )}
-                      {answer.some((part) => part.type === 'text' || part.type === 'file') && (
-                        <MessageContent>
-                          {answer.map((part, index) => {
-                            // What the user typed is shown as typed; only replies are markdown.
-                            if (part.type === 'text' && message.role === 'user')
-                              return (
-                                <p key={index} className="whitespace-pre-wrap break-words">
-                                  {part.text}
-                                </p>
-                              )
-                            if (part.type === 'text') return <MessageResponse key={index}>{part.text}</MessageResponse>
-                            if (part.type === 'file' && part.mediaType.startsWith('image/'))
-                              return <img key={index} src={part.url} alt={part.filename ?? ''} className="max-h-48 max-w-full rounded-md" />
-                            if (part.type === 'file') return <FileChip key={index} part={part} />
-                            return null
-                          })}
-                        </MessageContent>
-                      )}
-                    </>
-                  )
-                })()}
-                {/* Hidden while a reply runs, but keeping their place, so the chat does not shift when they come back. */}
-                {message.role === 'assistant' && (
-                  <MessageActions className={cn('-mt-1 -ml-1.5', busy && message.id === messages.at(-1)?.id && 'invisible')}>
-                    <CopyReply message={message} />
-                    <MessageAction
-                      tooltip="Branch into a new chat from here"
-                      className="text-muted-foreground"
-                      disabled={busy}
-                      onClick={() => branch(messageIndex)}
+              {turns(message).map((turn, turnIndex, all) => (
+                <Message key={turnIndex} from={turn.from}>
+                  {(() => {
+                    // A reply's work (thoughts, tool calls, notes between them) sits above it, out of the bubble;
+                    // the bubble holds only the answer: what comes after the last tool call or thought.
+                    const lastWork = turn.from === 'assistant' ? turn.parts.findLastIndex(isWork) : -1
+                    const work = turn.parts.slice(0, lastWork + 1)
+                    const answer = turn.parts.slice(lastWork + 1).filter((part) => part.type !== 'text' || part.text.trim())
+                    const live = busy && message.id === messages.at(-1)?.id && turnIndex === all.length - 1
+                    return (
+                      <>
+                        {lastWork >= 0 && (
+                          <Steps
+                            parts={work}
+                            active={live}
+                            answering={isAnswer(answer.map((part) => (part.type === 'text' ? part.text : '')).join(''))}
+                            tool={(part) => (
+                              <ToolCall
+                                part={part}
+                                live={live}
+                                folder={folder}
+                                allowEdits={allowEdits}
+                                docker={docker}
+                                onDecision={(approvalId, approved) => answerCall(part, approvalId, approved)}
+                                undone={undone.includes(part.toolCallId)}
+                                canUndo={!noCopy.includes(part.toolCallId)}
+                                onUndo={undoChange}
+                              />
+                            )}
+                          />
+                        )}
+                        {answer.some((part) => part.type === 'text' || part.type === 'file') && (
+                          <MessageContent>
+                            {answer.map((part, index) => {
+                              // What the user typed is shown as typed; only replies are markdown.
+                              if (part.type === 'text' && turn.from === 'user')
+                                return (
+                                  <p key={index} className="whitespace-pre-wrap break-words">
+                                    {part.text}
+                                  </p>
+                                )
+                              if (part.type === 'text') return <MessageResponse key={index}>{part.text}</MessageResponse>
+                              if (part.type === 'file' && part.mediaType.startsWith('image/'))
+                                return <img key={index} src={part.url} alt={part.filename ?? ''} className="max-h-48 max-w-full rounded-md" />
+                              if (part.type === 'file') return <FileChip key={index} part={part} />
+                              return null
+                            })}
+                          </MessageContent>
+                        )}
+                      </>
+                    )
+                  })()}
+                  {/* Hidden while a reply runs, but keeping their place, so the chat does not shift when they come back. */}
+                  {message.role === 'assistant' && turnIndex === all.length - 1 && (
+                    <MessageActions className={cn('-mt-1 -ml-1.5', busy && message.id === messages.at(-1)?.id && 'invisible')}>
+                      <CopyReply message={message} />
+                      <MessageAction
+                        tooltip="Branch into a new chat from here"
+                        className="text-muted-foreground"
+                        disabled={busy}
+                        onClick={() => branch(messageIndex)}
+                      >
+                        <GitBranchIcon />
+                      </MessageAction>
+                      {(message.metadata as { usage?: Usage } | undefined)?.usage && <UsageNote usage={(message.metadata as { usage: Usage }).usage} />}
+                    </MessageActions>
+                  )}
+                  {message.role === 'user' && (
+                    <MessageActions
+                      className={cn('-mt-1 justify-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100', busy && 'invisible')}
                     >
-                      <GitBranchIcon />
-                    </MessageAction>
-                    {(message.metadata as { usage?: Usage } | undefined)?.usage && <UsageNote usage={(message.metadata as { usage: Usage }).usage} />}
-                  </MessageActions>
-                )}
-                {message.role === 'user' && (
-                  <MessageActions
-                    className={cn('-mt-1 justify-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100', busy && 'invisible')}
-                  >
-                    <MessageAction tooltip="Rewind to here" className="text-muted-foreground" onClick={() => setRewindTo(messageIndex)}>
-                      <RotateCcwIcon />
-                    </MessageAction>
-                  </MessageActions>
-                )}
-              </Message>
+                      <MessageAction tooltip="Rewind to here" className="text-muted-foreground" onClick={() => setRewindTo(messageIndex)}>
+                        <RotateCcwIcon />
+                      </MessageAction>
+                    </MessageActions>
+                  )}
+                </Message>
+              ))}
             </Fragment>
           ))}
+          {/* Sent while the reply is written: they move into it when the agent reads them. */}
+          {waiting.map((item) => (
+            <Message key={item.id} from="user">
+              <MessageContent className="opacity-60">
+                <p className="whitespace-pre-wrap break-words">{item.text}</p>
+              </MessageContent>
+              <p className="text-right text-xs text-muted-foreground">{busy ? 'Read before the next step' : 'Read after your approval'}</p>
+            </Message>
+          ))}
           {error && <ErrorNote error={error} />}
+          {compacting && (
+            <Shimmer className="text-sm" duration={1.5}>
+              Summarising the chat…
+            </Shimmer>
+          )}
           {!busy && unfinished && (
             <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
               {unfinished.text}
@@ -900,6 +1002,7 @@ export function Chat({
             </div>
           )}
         </ConversationContent>
+        <FollowSent sent={messages.findLast((message) => message.role === 'user')?.id} />
         <ConversationScrollButton />
       </Conversation>
       <div className="mx-auto w-full max-w-3xl px-4 pb-3">
@@ -929,6 +1032,19 @@ export function Chat({
       </Dialog>
     </>
   )
+}
+
+// A reply as it went: what the user sent while it was written stands between the parts before and after it.
+type Turn = { from: 'user' | 'assistant'; parts: UIMessage['parts'] }
+function turns(message: UIMessage): Turn[] {
+  if (message.role === 'user') return [{ from: 'user', parts: message.parts }]
+  const list: Turn[] = [{ from: 'assistant', parts: [] }]
+  for (const part of message.parts) {
+    const text = sentMeanwhile(part)
+    if (text) list.push({ from: 'user', parts: [{ type: 'text', text }] }, { from: 'assistant', parts: [] })
+    else list.at(-1)!.parts.push(part)
+  }
+  return list.filter((turn, index) => index === list.length - 1 || turn.parts.some((part) => part.type !== 'step-start'))
 }
 
 // Why the last message has no finished reply, if so. Replies from before this was recorded have no state and count as finished.

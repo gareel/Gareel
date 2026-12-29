@@ -18,7 +18,10 @@ export function Tip({
   if (!label) return children
   return (
     <Tooltip delayDuration={delay}>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      {/* On focus only for someone using the keyboard: opening a list or closing a dialog moves the focus too. */}
+      <TooltipTrigger asChild onFocus={(event) => !event.target.matches(':focus-visible') && event.preventDefault()}>
+        {children}
+      </TooltipTrigger>
       <TooltipContent side={side} className="whitespace-pre-line [overflow-wrap:anywhere]">
         {label}
       </TooltipContent>

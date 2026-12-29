@@ -82,6 +82,7 @@
     "ipaddr.js": "^2.5.0",
     "linkedom": "^0.18.15",
     "mammoth": "^1.13.1",
+    "node-pty": "^1.1.0",
     "pyodide": "^314.0.8",
     "rehype-sanitize": "^6.0.0",
     "rehype-stringify": "^10.0.1",

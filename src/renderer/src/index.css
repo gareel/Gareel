@@ -202,3 +202,8 @@ svg {
   font-size: 0.875em;
   font-weight: 400;
 }
+
+/* xterm.js puts black behind its own background, which shows as a line at the edges. */
+.xterm .xterm-viewport.xterm-viewport {
+  background-color: transparent;
+}

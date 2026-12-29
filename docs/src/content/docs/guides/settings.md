@@ -1,6 +1,6 @@
 ---
 title: Settings
-description: Appearance, response style, notifications, web search and updates.
+description: Appearance, response style, commands, notifications, web search and updates.
 sidebar:
   order: 9
 ---
@@ -20,13 +20,22 @@ The response style sets how the agent writes, separately for **Chat** and **Code
 - **Normal**: as the model answers by default.
 - **Detailed**: reasoning, context, examples and caveats.
 
-Below the buttons you see the exact instruction the style adds. A change reaches running chats at their next message.
+Point at a style in the list to see the exact instruction it adds. **Normal** adds none. A change reaches running chats at their next message.
+
+## Commands
+
+**Run commands** sets where the agent's commands run:
+
+- **On this computer**: as you, so a command can reach everything you can.
+- **In Docker**: each command gets its own Linux container with only the project folder in it, and internet access. Files outside the project stay out of reach.
+
+Either way, a new command waits for your approval. **Docker** shows whether it is running, and **Image** sets which programs a command can use. See [Running commands in Docker](/guides/approvals/#running-commands-in-docker).
 
 ## Notifications
 
 When a chat finishes, fails, pauses or needs your approval while Gareel is not in front, Windows shows a notification. Click it to open that chat. Stopping a reply yourself shows none.
 
-A notification shows the chat's title, but not the reply. Choose **Off** to turn them off.
+A notification shows the chat's title, but not the reply. Turn the switch off to get none.
 
 If none appear, check that Windows allows notifications for Gareel and that **Do not disturb** is off.
 
@@ -34,7 +43,7 @@ If none appear, check that Windows allows notifications for Gareel and that **Do
 
 Choose which service the agent searches with: **Exa** or **Tavily**. Both work without a key, up to a free limit.
 
-When that limit is reached, switch to the other service or add a key. Both give one for free, through the link below the key box.
+When that limit is reached, switch to the other service or add a key. Both give one for free, through **Get a key**.
 
 ## Updates
 

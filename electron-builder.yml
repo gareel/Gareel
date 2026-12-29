@@ -12,6 +12,10 @@ files:
   - LICENSE
   # Only for developers of those packages.
   - '!**/*.{map,ts,mts,cts}'
+  # Of the Console's terminal package, only what 64-bit Windows 10 and later use.
+  - '!node_modules/node-pty/{build,deps,scripts,src,third_party}'
+  - '!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}'
+  - '!node_modules/node-pty/prebuilds/win32-x64/{conpty,*.pdb,pty.node,winpty*}'
 
 # Read from disk at run time, next to the app instead of inside it.
 extraResources:

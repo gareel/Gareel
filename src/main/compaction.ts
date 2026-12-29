@@ -21,6 +21,7 @@ export function visible(messages: any[]): { summary: string; messages: any[]; co
 
 // Summarises all but the latest turns when the last request used most of the window.
 // Returns nothing when there is no need, or nothing old enough to summarise.
+// asked: the user asked for it, so also when there is room, and only the latest turn stays.
 export async function compactIfFull(
   model: LanguageModel,
   messages: any[],
@@ -28,12 +29,13 @@ export async function compactIfFull(
   window: number,
   providerOptions?: Parameters<typeof generateText>[0]['providerOptions'],
   abortSignal?: AbortSignal,
-  tools?: ToolSet // How their results are shown to the model.
+  tools?: ToolSet, // How their results are shown to the model.
+  asked = false
 ): Promise<Compaction | undefined> {
   const usage = messages.findLast((message) => message.metadata?.usage)?.metadata.usage
-  if (!usage?.context || usage.context / window < FULL) return undefined
+  if (!asked && (!usage?.context || usage.context / window < FULL)) return undefined
   const userStarts = messages.flatMap((message, index) => (message.role === 'user' ? [index] : []))
-  const cut = userStarts.at(-KEEP_TURNS)
+  const cut = userStarts.at(asked ? -1 : -KEEP_TURNS)
   if (!cut) return undefined
   const { text } = await generateText({
     model,

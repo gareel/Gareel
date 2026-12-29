@@ -22,6 +22,14 @@ In Code, a panel beside the chat shows the project's files. It updates when file
 - Deleted files go to the Recycle Bin.
 - Click a file to open it in the **File** tab of the control pane. Text files open in an editor (**Save** or Ctrl+S); Markdown and HTML show a preview first, with **Edit** to change them. Images show, and PDF, Word and spreadsheet files show their text. Unsaved edits stay while you switch files. An HTML preview runs its scripts but does not load files it links to by a relative path.
 
+## The Console
+
+The **Console** tab of the control pane is your own terminal (PowerShell), opened in the project's folder. Without a project it opens in your home folder.
+
+- Only you type in it. The agent runs its own commands, [with your approval](/guides/approvals/), and does not see the Console.
+- Each project has its own. It goes on while you look at another tab or chat, and stops when you quit Gareel.
+- Ctrl+C stops a program, or copies when text is selected. Ctrl+V pastes. Type `exit` to close it.
+
 ## Instructions for a project
 
 Two faded items at the top of the file panel, with a **+**, add what the agent should know about this folder:
@@ -60,6 +68,8 @@ Tests are commands, so a new one still asks first. Choose **Always allow** for t
 ## Commands
 
 The agent can run commands in the project folder, such as installing packages, running tests or starting a development server. Commands that keep running show above the message box with a **Stop** button.
+
+They run on your computer, or [in Docker](/guides/approvals/#running-commands-in-docker) if you choose that.
 
 ## Python
 

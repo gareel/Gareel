@@ -7,7 +7,7 @@ sidebar:
 
 A skill is a set of instructions for one kind of task, such as writing meeting notes in your format or releasing your app. Gareel uses the [Agent Skills](https://agentskills.io) format, so skills work across agents that support it.
 
-Every chat sees each skill's name and description. The agent loads the full instructions only when a task matches, so many skills cost little.
+Every chat sees each skill's name and description. The agent loads the full instructions only when a task matches, so many skills cost little. To ask for one yourself, type **/** at the start of a message and pick it.
 
 ## Your skills
 

@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -6,9 +7,11 @@ import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 import { isAllowed } from './allowed'
 import { allowLocalPort } from './browser'
+import { dockerOptions, dockerProblem, dockerRun, dockerState, hasImage } from './docker'
 
 // run_command: a terminal on the user's own computer, in the chat folder.
 // These are guardrails against mistakes, not a sandbox: an approved command runs as the user.
+// The user can choose to run commands in Docker instead (see docker.ts). The same rules hold there.
 // - Every new command waits for the user's approval; the same command again in the chat does not,
 //   nor one the user chose "Always allow" for in this project (see allowed.ts).
 // - Commands that wipe disks, shut down, or run code straight from the web never run.
@@ -60,30 +63,39 @@ function cleanEnvironment(): NodeJS.ProcessEnv {
   return env
 }
 
+// By its full path: Windows otherwise looks in the project folder first, and a project could bring its own.
+export const POWERSHELL = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+
 function shell(command: string): [string, string[]] {
   if (!isWindows) return ['/bin/sh', ['-c', command]]
   // RemoteSigned for this process only, so npm, pip and other installed scripts run. Output as UTF-8.
   const utf8 = '$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); '
   // PowerShell ends with 1 when the last program failed; this passes on that program's own exit code instead.
   const exitCode = '\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }'
-  // By its full path: Windows otherwise looks in the project folder first, and a project could bring its own.
-  const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-  return [powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-Command', utf8 + command + exitCode]]
+  return [POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-Command', utf8 + command + exitCode]]
 }
 
-// Stops a command and everything it started.
+// Stops a program and everything it started.
 // With wait, it returns once they are stopped: used when Gareel quits, which would otherwise end before the stop runs.
-function stopTree(child: ChildProcess, wait = false): void {
-  if (child.exitCode !== null || child.signalCode !== null || !child.pid) return
-  const args = ['/pid', String(child.pid), '/T', '/F']
+export function killTree(pid: number, wait = false): void {
+  const args = ['/pid', String(pid), '/T', '/F']
   if (isWindows && wait) spawnSync('taskkill', args, { windowsHide: true, timeout: 5000 })
   else if (isWindows) spawn('taskkill', args, { windowsHide: true }).on('error', () => {})
   else
     try {
-      process.kill(-child.pid, 'SIGKILL')
+      process.kill(-pid, 'SIGKILL')
     } catch {
-      child.kill('SIGKILL')
+      // It has ended already.
     }
+}
+
+function stopTree({ child, container }: Running, wait = false): void {
+  if (child.exitCode !== null || child.signalCode !== null || !child.pid) return
+  killTree(child.pid, wait)
+  // Docker runs the container, so it goes on when the program that asked for it is stopped.
+  const args = ['rm', '--force', container ?? '']
+  if (container && wait) spawnSync('docker', args, { ...dockerOptions, timeout: 10_000 })
+  else if (container) spawn('docker', args, { ...dockerOptions, stdio: 'ignore' }).on('error', () => {})
 }
 
 // What the assistant reads: colours left out, and of a line that redraws itself (a progress bar) only its last state.
@@ -109,6 +121,8 @@ type Running = {
   port?: number
   started: number
   child: ChildProcess
+  // The name of its Docker container, when it runs in one.
+  container?: string
   output: string
   // All characters the command ever wrote, so the output view can ask for what is new.
   total: number
@@ -119,10 +133,24 @@ type Running = {
 const processes = new Map<string, Running>()
 let counter = 0
 
-function start(command: string, folder: string, port?: number): Running {
-  const [program, args] = shell(command)
-  const child = spawn(program, args, { cwd: folder, env: cleanEnvironment(), windowsHide: true, detached: !isWindows, stdio: ['ignore', 'pipe', 'pipe'] })
-  const run: Running = { id: `p${++counter}`, command, folder, port, started: Date.now(), child, output: '', total: 0, exitCode: null, done: Promise.resolve() }
+// docker: what to ask Docker, instead of running the command on the computer itself.
+function start(command: string, folder: string, port?: number, docker?: { args: string[]; container?: string }): Running {
+  const [program, args] = docker ? ['docker', docker.args] : shell(command)
+  const cwd = docker ? dockerOptions.cwd : folder
+  const child = spawn(program, args, { cwd, env: cleanEnvironment(), windowsHide: true, detached: !isWindows, stdio: ['ignore', 'pipe', 'pipe'] })
+  const run: Running = {
+    id: `p${++counter}`,
+    command,
+    folder,
+    port,
+    started: Date.now(),
+    child,
+    container: docker?.container,
+    output: '',
+    total: 0,
+    exitCode: null,
+    done: Promise.resolve()
+  }
   const add = (text: string) => {
     run.output = (run.output + text).slice(-KEEP_CHARS)
     run.total += text.length
@@ -148,6 +176,20 @@ function start(command: string, folder: string, port?: number): Running {
   const finished = [...processes.values()].filter((item) => item.exitCode !== null)
   for (const old of finished.slice(0, Math.max(0, finished.length - 20))) processes.delete(old.id)
   return run
+}
+
+// Never on the computer itself when Docker cannot be used: the user chose Docker to keep commands away from it.
+async function startInDocker(image: string, command: string, folder: string, port?: number): Promise<Running> {
+  const problem = dockerProblem[await dockerState()]
+  if (problem) throw new Error(`${problem} The command did not run. The user can start Docker, or choose where commands run in Settings.`)
+  if (!(await hasImage(image))) {
+    // The first time only. Shown as a running command, so the user sees how far it is and can stop it.
+    const pull = start(`docker pull ${image}`, folder, undefined, { args: ['pull', image] })
+    await pull.done
+    if (pull.exitCode !== 0) throw new Error(`Docker could not download the image ${image}. The command did not run.\n\n${trim(pull.output)}`)
+  }
+  const container = `gareel-${randomUUID()}`
+  return start(command, folder, port, { container, args: dockerRun({ name: container, image, folder, command, port }) })
 }
 
 const status = (run: Running): string => (run.exitCode === null ? 'still running' : `exited with code ${run.exitCode}`)
@@ -177,12 +219,12 @@ export function processOutput(id: string, from = 0): { text: string; total: numb
 export function stopProcess(id: string): boolean {
   const run = processes.get(id)
   if (!run) return false
-  stopTree(run.child)
+  stopTree(run)
   return true
 }
 
 export const stopAllProcesses = (): void => {
-  for (const run of processes.values()) stopTree(run.child, true)
+  for (const run of processes.values()) stopTree(run, true)
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -201,11 +243,18 @@ async function settled(run: Running): Promise<void> {
   }
 }
 
-export function commandTools(root: string, messages: any[]): { tools: ToolSet; approval: Record<string, (input: any) => 'user-approval' | 'not-applicable'> } {
-  // Commands the user already approved in this chat run again without asking.
+// image: the Docker image to run commands in, or null to run them on the computer itself.
+export function commandTools(
+  root: string,
+  messages: any[],
+  image: string | null
+): { tools: ToolSet; approval: Record<string, (input: any) => 'user-approval' | 'not-applicable'> } {
+  const docker = image !== null
+  // Commands the user already approved in this chat run again without asking, in the same place.
   const approved = new Set<string>()
   for (const message of messages)
-    for (const part of message.parts ?? []) if (part.type === 'tool-run_command' && part.state === 'output-available') approved.add(part.input?.command)
+    for (const part of message.parts ?? [])
+      if (part.type === 'tool-run_command' && part.state === 'output-available' && (part.output?.docker === true) === docker) approved.add(part.input?.command)
 
   const tools: ToolSet = {
     run_command: tool({
@@ -224,20 +273,21 @@ export function commandTools(root: string, messages: any[]): { tools: ToolSet; a
         const reason = blockedReason(command)
         if (reason) throw new Error(`Gareel never runs this command, because it ${reason}. Ask the user to run it themselves if it is really needed.`)
         const folder = await realpath(root)
-        const run = start(command, folder, background ? port : undefined)
+        const open = background ? port : undefined
+        const run = image ? await startInDocker(image, command, folder, open) : start(command, folder, open)
         if (background) {
           await settled(run)
-          return { message: `Process ${run.id}: ${status(run)}.\n\n${trim(run.output) || '(no output yet)'}`, id: run.id }
+          return { message: `Process ${run.id}: ${status(run)}.\n\n${trim(run.output) || '(no output yet)'}`, id: run.id, docker }
         }
         let timedOut = false
         const timer = setTimeout(() => {
           timedOut = true
-          stopTree(run.child)
+          stopTree(run)
         }, timeout * 1000)
         await run.done
         clearTimeout(timer)
         const end = timedOut ? `Stopped after ${timeout} seconds.` : `Exit code ${run.exitCode}.`
-        return { message: `${trim(run.output).trim() || '(no output)'}\n\n${end}`, id: run.id }
+        return { message: `${trim(run.output).trim() || '(no output)'}\n\n${end}`, id: run.id, docker }
       },
       toModelOutput: ({ output }) => ({ type: 'text', value: output.message })
     }),
@@ -257,7 +307,7 @@ export function commandTools(root: string, messages: any[]): { tools: ToolSet; a
       execute: async ({ id }: { id: string }) => {
         const run = processes.get(id)
         if (!run) throw new Error(`No process ${id}.`)
-        stopTree(run.child)
+        stopTree(run)
         await Promise.race([run.done, wait(5000)])
         return { message: `Process ${id}: ${status(run)}.` }
       },
@@ -268,7 +318,7 @@ export function commandTools(root: string, messages: any[]): { tools: ToolSet; a
     tools,
     // Blocked commands skip the approval card: they fail with the reason instead.
     approval: {
-      run_command: ({ command }) => (blockedReason(command) || approved.has(command) || isAllowed(root, command) ? 'not-applicable' : 'user-approval')
+      run_command: ({ command }) => (blockedReason(command) || approved.has(command) || isAllowed(root, command, docker) ? 'not-applicable' : 'user-approval')
     }
   }
 }

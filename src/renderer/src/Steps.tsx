@@ -62,6 +62,13 @@ const icons: Record<string, LucideIcon> = {
 
 const iconFor = (name: string): LucideIcon => icons[name] ?? (name.includes('__') ? PlugIcon : WrenchIcon)
 
+// What the user sent while the reply was written; '' for any other part, also for Gareel's own reminder (see src/main/check.ts).
+export function sentMeanwhile(part: Part): string {
+  if (part.type !== 'steering-message') return ''
+  const text = part.parts.map((item) => (item.type === 'text' ? item.text : '')).join('\n')
+  return text.startsWith('Automatic reminder from Gareel') ? '' : text
+}
+
 // The work before a reply's answer: thoughts, tool calls and notes between them.
 // Gareel's reminder to check the result counts too: what the agent said before it is not the final answer.
 export const isWork = (part: Part): boolean => isToolUIPart(part) || part.type === 'reasoning' || part.type === 'steering-message'
