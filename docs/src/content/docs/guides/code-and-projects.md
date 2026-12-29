@@ -57,7 +57,11 @@ While planning, the agent reads files, searches and reads web pages. Changing fi
 
 When the project is a Git repository, the **Changes** tab also lists the other files that differ from the last commit, such as what a command changed. Undo does not cover those.
 
-To commit, tick the files, type what changed and choose **Commit**. Files this chat changed are ticked to begin with; others are not, since they can be your own work. Only ticked files are committed, with your own Git name and settings. Gareel does not push.
+To commit, tick the files, type what changed and choose **Commit**. Files this chat changed are ticked to begin with; others are not, since they can be your own work. Only ticked files are committed, with your own Git name and settings. The agent's own Git commands ask first, as any command does.
+
+**Push** sends the branch's commits with your own Git, which also takes care of signing in. Gareel keeps no GitHub key and never pushes by force. If the remote has commits you do not have, Git refuses, and its message shows.
+
+For a project on GitHub, **Create pull request** then opens GitHub in your browser with the branch filled in.
 
 ## Checking its work
 

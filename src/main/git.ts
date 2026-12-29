@@ -3,11 +3,15 @@ import { readFile, stat } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { isDocument } from './documents'
 
-// Git for the Changes tab: what differs from the last commit in the project folder, whoever changed it, and committing
-// files the user picks. Uses the user's own Git, with their name, hooks and settings.
+// Git for the Changes tab: what differs from the last commit in the project folder, whoever changed it, committing
+// files the user picks, and pushing. Uses the user's own Git, with their name, sign-in, hooks and settings.
 
 export type GitFile = { file: string; path: string; status: 'new' | 'changed' | 'deleted' | 'conflict' }
-export type GitState = { branch: string; files: GitFile[]; more: number }
+// remote: where Push sends the branch. unsent: commits it does not have yet, or null when it does not have the branch.
+// pullRequest: GitHub's page to make one, when the branch is there and is not the main one.
+export type GitPush = { remote: string; unsent: number | null; pullRequest: string | null }
+// push: null without a branch, a commit or a remote.
+export type GitState = { branch: string; files: GitFile[]; more: number; push: GitPush | null }
 
 // inRepo: Git's own path of the file. untracked: Git does not know the file yet.
 type Found = GitFile & { inRepo: string; untracked: boolean }
@@ -15,7 +19,7 @@ type Found = GitFile & { inRepo: string; untracked: boolean }
 const MAX_FILES = 300
 const MAX_DIFF = 500_000
 
-function git(folder: string, args: string[], input?: string): Promise<Buffer> {
+function git(folder: string, args: string[], input?: string, timeout = 120_000): Promise<Buffer> {
   return new Promise((done, fail) => {
     const child = execFile(
       'git',
@@ -27,7 +31,7 @@ function git(folder: string, args: string[], input?: string): Promise<Buffer> {
         encoding: 'buffer',
         windowsHide: true,
         maxBuffer: 100_000_000,
-        timeout: 120_000,
+        timeout,
         // Looking never locks the repository, so it does not get in the way of the agent's own Git commands.
         env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' }
       },
@@ -44,16 +48,25 @@ const rootOf = async (folder: string): Promise<string> => resolve((await git(fol
 export const gitFiles = async (folder: string): Promise<string[]> =>
   (await git(folder, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--deduplicate'])).toString('utf8').split('\0').filter(Boolean)
 
-async function changed(folder: string): Promise<{ branch: string; files: Found[] }> {
+// upstream: the branch it is pushed to, such as origin/main. ahead: commits that one does not have, when it exists.
+type Changed = { branch: string; upstream: string; ahead: number | null; hasCommit: boolean; files: Found[] }
+
+async function changed(folder: string): Promise<Changed> {
   // The prefix is Git's own path of the folder, so a folder reached through a link still gives paths inside it.
   // Asked before the status and not alongside it: outside a repository this fails, and then no git is left running.
   const [top, prefix] = (await git(folder, ['rev-parse', '--show-toplevel', '--show-prefix'])).toString('utf8').split(/\r?\n/)
   const root = resolve(top)
   const output = await git(folder, ['status', '--porcelain=v2', '--branch', '-z', '-uall', '--no-renames', '--', '.'])
   let branch = ''
+  let upstream = ''
+  let ahead: number | null = null
+  let hasCommit = true
   const files: Found[] = []
   for (const line of output.toString('utf8').split('\0')) {
     if (line.startsWith('# branch.head ')) branch = line.slice(14)
+    if (line.startsWith('# branch.upstream ')) upstream = line.slice(18)
+    if (line.startsWith('# branch.ab ')) ahead = Number(line.match(/\+(\d+)/)?.[1])
+    if (line === '# branch.oid (initial)') hasCommit = false
     // "1 XY ..." has 8 fields before the path, "u XY ..." (a merge conflict) has 10, "? " only the path.
     const inRepo = line.startsWith('? ') ? line.slice(2) : line.match(/^(?:1(?: \S+){7}|u(?: \S+){9}) ([\s\S]+)$/)?.[1]
     if (!inRepo) continue
@@ -68,14 +81,55 @@ async function changed(folder: string): Promise<{ branch: string; files: Found[]
       untracked: line[0] === '?'
     })
   }
-  return { branch: branch === '(detached)' ? '' : branch, files }
+  return { branch: branch === '(detached)' ? '' : branch, upstream, ahead, hasCommit, files }
+}
+
+// The address GitHub itself gives after a push. It also finds the project a fork came from, and a pull request that exists.
+export function pullRequestPage(remote: string, branch: string): string | null {
+  const [, repository] = remote.match(/^(?:https?:\/\/(?:[^@/]+@)?|ssh:\/\/git@|git@)github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i) ?? []
+  return repository ? `https://github.com/${repository}/pull/new/${branch.split('/').map(encodeURIComponent).join('/')}` : null
+}
+
+// A new branch often follows the one it was made from, such as origin/main. That is not where it is pushed.
+const isSent = ({ branch, upstream }: Changed): boolean => upstream.endsWith(`/${branch}`)
+
+async function pushOf(folder: string, state: Changed): Promise<GitPush | null> {
+  const { branch, upstream, hasCommit } = state
+  if (!branch || !hasCommit) return null
+  const lines = async (args: string[]) => (await git(folder, args)).toString('utf8').split('\n').filter(Boolean)
+  const [remotes, heads] = await Promise.all([lines(['remote', '-v']), lines(['for-each-ref', '--format=%(refname) %(symref)', 'refs/remotes/*/HEAD'])])
+  const urls = new Map(remotes.filter((line) => line.endsWith(' (fetch)')).map((line) => line.slice(0, -8).split('\t') as [string, string]))
+  const names = [...urls.keys()]
+  const remote =
+    names.find((name) => upstream === `${name}/${branch}`) ?? names.find((name) => name === 'origin') ?? (names.length === 1 ? names[0] : undefined)
+  if (!remote) return null
+  const start = `refs/remotes/${remote}/`
+  const main = heads.find((line) => line.startsWith(`${start}HEAD `))?.slice(`${start}HEAD ${start}`.length)
+  const isMain = main ? branch === main : ['main', 'master'].includes(branch)
+  const unsent = isSent(state) ? state.ahead : null
+  return { remote, unsent, pullRequest: unsent === null || isMain ? null : pullRequestPage(urls.get(remote)!, branch) }
+}
+
+// Sends the branch as `git push` would, never by force. A branch that was not sent before goes to one of the same name.
+// It can take long: Git may wait for the user to sign in, or run the project's own checks first.
+export async function gitPush(folder: string): Promise<void> {
+  const state = await changed(folder)
+  const push = await pushOf(folder, state)
+  if (!push) throw new Error('This project has no branch and remote to push to.')
+  await git(folder, isSent(state) ? ['push', '--quiet'] : ['push', '--quiet', '--set-upstream', push.remote, `refs/heads/${state.branch}`], undefined, 600_000)
 }
 
 // Null when the folder is not in a Git repository, or Git is not installed.
 export async function gitState(folder: string): Promise<GitState | null> {
   try {
-    const { branch, files } = await changed(folder)
-    return { branch, files: files.slice(0, MAX_FILES).map(({ file, path, status }) => ({ file, path, status })), more: Math.max(0, files.length - MAX_FILES) }
+    const state = await changed(folder)
+    const { branch, files } = state
+    return {
+      branch,
+      files: files.slice(0, MAX_FILES).map(({ file, path, status }) => ({ file, path, status })),
+      more: Math.max(0, files.length - MAX_FILES),
+      push: await pushOf(folder, state).catch(() => null)
+    }
   } catch {
     return null
   }
