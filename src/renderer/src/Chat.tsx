@@ -558,17 +558,21 @@ export function Chat({
     if (remembered === null) setAsking(next)
   }
 
-  // Above the input of a new Code chat: which project it works in. Recent projects, or another folder.
+  // Above the question of a new Code chat: which project it works in. Recent projects, or another folder.
+  // Nothing below it moves, so the question and the animation stay in place when switching between Chat and Code.
   const projectPicker = mode === 'work' && (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="mb-2 max-w-full">
-          <FolderIcon />
-          <span className="truncate">{folder ? folderName(folder) : 'Choose a project'}</span>
+        <Button variant="outline" className="mb-4 h-14 w-72 max-w-full shrink-0 justify-start gap-3 px-4">
+          <FolderIcon className="size-5" />
+          <span className="min-w-0 flex-1 text-left">
+            <span className="block truncate">{folder ? folderName(folder) : 'Choose a project'}</span>
+            <span className="block truncate text-xs font-normal text-muted-foreground">{folder ?? 'The folder the agent works in'}</span>
+          </span>
           <ChevronDownIcon className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
+      <DropdownMenuContent className="w-80 max-w-[calc(100vw-2rem)]">
         {projects.length > 0 && (
           <>
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Recent projects</DropdownMenuLabel>
@@ -673,7 +677,7 @@ export function Chat({
   // Folder, approval and model sit in a row under the input box.
   const controls = (
     <div className="mt-1 flex flex-wrap items-center gap-1">
-      {/* A started Code chat shows its folder; before it starts, the project menu above the input chooses it. */}
+      {/* A started Code chat shows its folder; before it starts, the project menu above the question chooses it. */}
       {folder && started && (
         <Tip label={folder} delay={500}>
           <span className="flex items-center gap-1.5 px-2 text-sm text-muted-foreground [&_svg]:size-4">
@@ -781,10 +785,10 @@ export function Chat({
         {/* Greeting and input at the bottom, where the input stays once the chat starts; the animation fills the space above. */}
         <div className="flex min-h-0 flex-1 flex-col items-center justify-end px-4">
           <div className="h-[min(46vh,320px)] [@media(max-height:480px)]:hidden" />
+          {projectPicker}
           <h1 className="mb-6 text-center text-2xl font-medium tracking-tight">{mode === 'work' ? 'What do you need done?' : 'What do you want to know?'}</h1>
         </div>
         <div className="mx-auto w-full max-w-3xl px-4 pb-3">
-          {projectPicker}
           {input}
           {controls}
           {error && <ErrorNote error={error} />}

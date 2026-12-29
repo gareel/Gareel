@@ -9,7 +9,7 @@ In **Code**, the agent works in a project folder: it reads, writes and edits fil
 
 ## Projects
 
-**New chat** opens a chat without a project. Choose one in the menu above the message box: a recent project, or **Open folder…** to add another. Each project in the sidebar lists its chats; the **+** on a project starts a new chat in it.
+**New chat** opens a chat without a project. Choose one in the menu above the question: a recent project, or **Open folder…** to add another. Each project in the sidebar lists its chats; the **+** on a project starts a new chat in it.
 
 Right-click a project and choose **Remove from Projects** to take it off the sidebar. Its chats go to the Recycle Bin; the folder and its files stay on your computer.
 

@@ -77,7 +77,7 @@ type OpenChat = {
   messages: UIMessage[]
 }
 
-// A new chat has no folder: in Code it is chosen in the project menu above the input.
+// A new chat has no folder: in Code it is chosen in the project menu above the question.
 const emptyChat = (): OpenChat => ({
   id: crypto.randomUUID(),
   folder: null,
@@ -211,7 +211,7 @@ export default function App() {
     setPaneTab('file')
     if (!browser?.open) void call<BrowserState>('/browser/place', { open: true }).then(setBrowser)
   }
-  // Switching starts a new chat of that kind; in Code its project is chosen above the input.
+  // Switching starts a new chat of that kind; in Code its project is chosen above the question.
   function switchMode(next: 'chat' | 'work') {
     setSelected([])
     setScreen(null)
@@ -411,7 +411,7 @@ export default function App() {
           </Tabs>
           <SidebarMenu>
             <SidebarMenuItem>
-              {/* The main action: in the accent colour, like the send button. In Code the new chat picks its project above the input. */}
+              {/* The main action: in the accent colour, like the send button. In Code the new chat picks its project above the question. */}
               <SidebarMenuButton
                 tooltip="New chat"
                 className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
