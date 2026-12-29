@@ -199,7 +199,7 @@ export default function App() {
   // Set by the open chat: undoes one of its changes, for Undo in the Changes tab.
   const undoRef = useRef<((toolCallId: string) => Promise<void>) | null>(null)
   // The control pane's tab, and the project file its File tab shows.
-  const [paneTab, setPaneTab] = useState<PaneTab>('browser')
+  const [paneTab, setPaneTab] = useState<PaneTab | null>(null)
   const [openFile, setOpenFile] = useState<string | null>(null)
   useEffect(() => setOpenFile(null), [workFolder])
   // When the agent works in the browser, the pane shows it.
@@ -587,6 +587,7 @@ export default function App() {
                 running={chat.running ?? false}
                 initialError={chat.error}
                 providers={settings?.providers ?? []}
+                docker={settings?.docker.on ?? false}
                 provider={activeProvider(settings)}
                 onOpenSettings={() => setScreen('models')}
                 onModelChange={changeModel}
@@ -597,6 +598,8 @@ export default function App() {
                 onFolderChange={setWorkFolder}
                 attachRef={attachRef}
                 undoRef={undoRef}
+                onShowBrowser={() => setPaneTab('browser')}
+                onClear={() => setChat({ ...emptyChat(), folder: workFolder })}
                 onOpenChat={async (id) => {
                   setSelected([])
                   openChat(await call<OpenChat>(`/chats/${id}`))

@@ -11,7 +11,8 @@ export type Rule = { command: string; wide: boolean }
 const folderName = (folder: string): string => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
 // The commands that run without asking in a project, to look over and take back.
-export function AllowedCommands({ folder, open, onOpenChange }: { folder: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+type Props = { folder: string; docker: boolean; open: boolean; onOpenChange: (open: boolean) => void }
+export function AllowedCommands({ folder, docker, open, onOpenChange }: Props) {
   const [rules, setRules] = useState<Rule[] | null>(null)
   const [error, setError] = useState('')
   const show = (request: Promise<Rule[]>) =>
@@ -28,7 +29,7 @@ export function AllowedCommands({ folder, open, onOpenChange }: { folder: string
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Allowed commands in {folderName(folder)}</DialogTitle>
-          <DialogDescription>These run without asking, in every chat in this project.</DialogDescription>
+          <DialogDescription>These run without asking{docker && ' in Docker'}, in every chat in this project.</DialogDescription>
         </DialogHeader>
         {error && <p className="text-sm text-destructive">{error}</p>}
         {rules?.length === 0 && <p className="text-sm text-muted-foreground">None yet. Choose Always allow when the agent asks to run a command.</p>}

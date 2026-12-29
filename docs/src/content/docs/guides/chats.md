@@ -9,6 +9,16 @@ sidebar:
 
 Type and press Enter. Shift+Enter starts a new line. While the agent works, the send button becomes **Stop**.
 
+- **While the agent works**, you can send more messages, for example to correct it. It reads them before its next step. If it waits for your approval, it reads them after you answer. **Stop** puts messages it has not read back in the message box. Attachments can be sent when the reply is done.
+- **@** suggests files of the project, in Code. The agent reads the file you pick.
+- **/** at the start of a message suggests commands and your [skills](/guides/skills/). The agent follows the skill you pick.
+
+| Command | What it does |
+| --- | --- |
+| `/clear` | Starts a new chat in the same project. This one stays in the list. |
+| `/compact` | Has the model summarise everything before your latest message, to make room. You still see the whole chat. |
+| `/plan` | In Code: turns on **Plan first**, so nothing changes until you start the plan. `/plan` with a task after it also sends the task. |
+
 Above each reply, the agent's steps show what it did: searches, pages read, files changed, commands run. Click a step to see its details.
 
 Under each reply, the token count shows how much of the model's input and output the reply used. Cached tokens are input the provider reused from the previous message; they cost about a tenth.
@@ -38,7 +48,7 @@ Click **Mark up** on an attached image to draw on it before sending.
 
 ## Long chats
 
-Every model has a limit to how much text it reads at once, its context window. When a chat gets close, Gareel has the model summarise the older messages and continues from the summary. A note in the chat marks where that happened.
+Every model has a limit to how much text it reads at once, its context window. When a chat gets close, Gareel has the model summarise the older messages and continues from the summary. A note in the chat marks where that happened. Type `/compact` to do it sooner.
 
 During a long reply, Gareel also makes room by shortening the oldest results the model already used, such as the text of files it read. Only the model gets the shorter version: the chat keeps everything, and the agent can read a file again. When a provider does not say how large the window is, Gareel assumes 128,000 tokens and lowers that when the provider refuses a request as too long.
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { callsBefore, callsOf, unchecked, wasReminded } from '../src/main/check'
+import { callsBefore, callsOf, reminder, sentMeanwhile, unchecked, wasReminded } from '../src/main/check'
 
 const write = (path: string) => ({ name: 'write', input: { path } })
 const use = (name: string, input: object = {}) => ({ name, input })
@@ -35,6 +35,10 @@ test('only changes that happened count, and declined checks count as tried', () 
 })
 
 test('a reply that had its reminder is known', () => {
-  expect(wasReminded({ role: 'assistant', parts: [{ type: 'steering-message' }] })).toBe(true)
+  const sent = (text: string) => ({ type: 'steering-message', parts: [{ type: 'text', text }] })
+  expect(wasReminded({ role: 'assistant', parts: [sent(reminder(['a.ts']))] })).toBe(true)
+  // What the user sends while a reply is written is no reminder.
+  expect(wasReminded({ role: 'assistant', parts: [sent('Also do b')] })).toBe(false)
+  expect([sent(reminder(['a.ts'])), sent('Also do b')].map(sentMeanwhile)).toEqual(['', 'Also do b'])
   expect(wasReminded({ role: 'assistant', parts: [{ type: 'text' }] })).toBe(false)
 })

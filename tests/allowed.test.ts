@@ -24,6 +24,13 @@ test.each([
   ['npm test; Remove-Item x', 'npm test; Remove-Item x', false]
 ])('%s', (command, start, wide) => expect(ruleFor(command)).toEqual({ command: start, wide }))
 
+test('allowed in Docker is not allowed on the computer itself, nor the other way round', () => {
+  allowCommand('C:\\work\\app', 'npm test', true)
+  allowCommand('C:\\work\\app', 'npm run build')
+  expect([isAllowed('C:\\work\\app', 'npm test', true), isAllowed('C:\\work\\app', 'npm test')]).toEqual([true, false])
+  expect([isAllowed('C:\\work\\app', 'npm run build', true), isAllowed('C:\\work\\app', 'npm run build')]).toEqual([false, true])
+})
+
 test('variations of an allowed command run without asking, in that project only', () => {
   allowCommand('C:\\work\\app', 'npm test')
   allowCommand('C:\\work\\app', 'npm run typecheck')

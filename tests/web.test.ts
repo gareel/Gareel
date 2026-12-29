@@ -19,6 +19,15 @@ test('a plain made-up address opens while nothing from outside was read', () => 
   expect(asks([question, agent(used('todo', 'output-available', { output: 'ok' }))], bonus)).toBe(false)
 })
 
+test('an address the user sends while the reply is written opens', () => {
+  const heard: string[] = []
+  const web = webTools([question], { provider: 'exa', key: '' }, false, heard)
+  const url = 'https://shop.test/item?id=1'
+  expect(web.isKnown(url)).toBe(false)
+  heard.push(`Look at ${url} too`)
+  expect(web.isKnown(url)).toBe(true)
+})
+
 test('an address that can carry data asks', () => {
   for (const url of [
     'http://www.ah.nl/bonus',

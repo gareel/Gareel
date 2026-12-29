@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
+import { sentMeanwhile } from './check'
 import { writeSafely } from './save'
 
 // One JSON file per chat, so the user can read, copy or delete them by hand.
@@ -92,8 +93,8 @@ export function searchChats(query: string, except: string): string {
     if (chat.id === except) continue
     for (const message of chat.messages) {
       const text: string = (message.parts ?? [])
-        .filter((part: any) => part.type === 'text')
-        .map((part: any) => part.text)
+        .map((part: any) => (part.type === 'text' ? part.text : sentMeanwhile(part)))
+        .filter(Boolean)
         .join('\n')
       const lower = text.toLowerCase()
       if (!words.every((word) => lower.includes(word))) continue

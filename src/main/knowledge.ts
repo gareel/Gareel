@@ -87,6 +87,10 @@ async function listSkills(folder: string | null): Promise<Skill[]> {
 // Details of earlier work stay in the chats, found with search_chats when needed.
 export const MEMORY_LIMIT = 3000
 
+// The input box suggests skills after a /, so the user can ask for one by name.
+export const skillGuidance =
+  '\n\nWhen a message starts with / and the name of a skill, the user asks for that skill: load it first, then do what the rest says.'
+
 export const rememberGuidance = `\n\nUse the remember tool when the user states a lasting preference or fact about themselves or their work, or asks you to remember something. Not for details of this task only: those stay in the chat. When a remembered line is wrong or out of date, replace or remove it. Your memory holds at most ${MEMORY_LIMIT} characters; when it is full, combine or remove lines first.
 Use search_chats when the user refers to earlier work, or when an earlier chat may hold what you need.`
 
@@ -130,6 +134,9 @@ async function changeMemory(action: 'add' | 'replace' | 'remove', note: string |
 // Only names and descriptions go in the prompt, so many skills cost little.
 // The agent loads a skill's full text when a task needs it.
 // context: the parts that can change during a chat, by heading.
+export const allSkills = async (folder: string | null): Promise<{ name: string; description: string }[]> =>
+  (await listSkills(folder)).map(({ name, description }) => ({ name, description }))
+
 export async function knowledge(folder: string | null) {
   const skills = await listSkills(folder)
   const context = {

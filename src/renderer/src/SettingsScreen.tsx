@@ -1,4 +1,15 @@
-import { BellIcon, CheckIcon, MessageSquareTextIcon, MonitorIcon, MoonIcon, PaletteIcon, RefreshCwIcon, SearchIcon, SunIcon } from 'lucide-react'
+import {
+  BellIcon,
+  CheckIcon,
+  MessageSquareTextIcon,
+  MonitorIcon,
+  MoonIcon,
+  PaletteIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  SquareTerminalIcon,
+  SunIcon
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Screen, ScreenHeader, ScreenSections, ScreenTitle } from './Screen'
@@ -25,6 +36,7 @@ const chosen = 'border-primary bg-primary/10 hover:bg-primary/15 dark:border-pri
 const sections = [
   { value: 'appearance', label: 'Appearance', icon: PaletteIcon },
   { value: 'responses', label: 'Responses', icon: MessageSquareTextIcon },
+  { value: 'commands', label: 'Commands', icon: SquareTerminalIcon },
   { value: 'notifications', label: 'Notifications', icon: BellIcon },
   { value: 'search', label: 'Web search', icon: SearchIcon },
   { value: 'updates', label: 'Updates', icon: RefreshCwIcon }
@@ -66,6 +78,96 @@ const searchServices = [
   { value: 'tavily', label: 'Tavily', keyPage: 'https://app.tavily.com' }
 ] as const
 
+type DockerState = 'linux' | 'windows' | 'stopped' | 'missing'
+
+// Where the agent's commands run: on the computer itself, or in Docker for users who have it.
+function Commands({ docker, onSave, error }: { docker: Settings['docker']; onSave: (docker: Partial<Settings['docker']>) => void; error: string }) {
+  const [image, setImage] = useState(docker.image)
+  const [state, setState] = useState<DockerState | null>(null)
+  const check = () => {
+    setState(null)
+    call<{ state: DockerState }>('/docker').then(
+      (found) => setState(found.state),
+      () => setState('stopped')
+    )
+  }
+  useEffect(() => {
+    if (docker.on) check()
+  }, [docker.on])
+  useEffect(() => setImage(docker.image), [docker.image])
+
+  return (
+    <section className="grid gap-4">
+      <div className="grid gap-2">
+        <p className="text-sm font-medium">Where the agent runs commands</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[false, true].map((on) => (
+            <Button
+              key={String(on)}
+              variant="outline"
+              aria-pressed={docker.on === on}
+              onClick={() => onSave({ on })}
+              className={cn('h-auto flex-col items-start gap-0.5 py-2 whitespace-normal', docker.on === on && chosen)}
+            >
+              <span>{on ? 'In Docker' : 'On this computer'}</span>
+              <span className="text-left text-xs font-normal text-muted-foreground">{on ? 'Sees only the project. Needs Docker.' : 'Runs as you'}</span>
+            </Button>
+          ))}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {docker.on
+            ? 'Each command gets its own Linux container with only the project folder in it, and internet access. Files outside the project stay out of reach.'
+            : 'Commands can reach everything you can.'}{' '}
+          Either way, a new command waits for your approval.
+        </p>
+      </div>
+      {docker.on && (
+        <>
+          <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
+            {state === null && <span className="text-muted-foreground">Looking for Docker...</span>}
+            {state === 'linux' && <span>Docker is ready.</span>}
+            {state === 'windows' && (
+              <span className="text-destructive">Docker is set to Windows containers. Switch to Linux containers in the Docker menu.</span>
+            )}
+            {state === 'stopped' && <span className="text-destructive">Docker is not running. Until you start it, commands do not run.</span>}
+            {state === 'missing' && (
+              <span className="text-destructive">
+                Docker was not found, so commands do not run.{' '}
+                <a href="https://docs.docker.com/get-started/get-docker/" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                  Install Docker
+                </a>
+                , then restart Gareel.
+              </span>
+            )}
+            {state && state !== 'linux' && (
+              <Button variant="outline" size="sm" onClick={check}>
+                Check again
+              </Button>
+            )}
+          </div>
+          <form
+            className="grid gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              onSave({ image })
+            }}
+          >
+            <Label htmlFor="dockerImage">Image</Label>
+            <div className="flex gap-2">
+              <Input id="dockerImage" value={image} onChange={(event) => setImage(event.target.value)} spellCheck={false} />
+              {image.trim() !== docker.image && <Button type="submit">Save</Button>}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              The programs a command can use. node:24 has Node, Python and Git. The first command downloads the image, about 400 MB for node:24.
+            </p>
+          </form>
+        </>
+      )}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </section>
+  )
+}
+
 // Everything that is not models, connectors, skills or memory, one section at a time, picked in a nav on the left
 // (on top on a narrow window). Appearance and the search service apply at once; a search key saves with its own button.
 export function SettingsScreen({ open, appearance, onChange, settings, onSaved, update }: Props) {
@@ -87,6 +189,7 @@ export function SettingsScreen({ open, appearance, onChange, settings, onSaved, 
     removeSearchKey?: boolean
     style?: { mode: 'chat' | 'work'; style: ResponseStyle }
     notifications?: boolean
+    docker?: Partial<Settings['docker']>
   }) {
     try {
       onSaved(await call<Settings>('/settings', change))
@@ -171,6 +274,7 @@ export function SettingsScreen({ open, appearance, onChange, settings, onSaved, 
             {error && <p className="text-sm text-destructive">{error}</p>}
           </section>
         )}
+        {section === 'commands' && settings && <Commands docker={settings.docker} onSave={(docker) => void saveSetting({ docker })} error={error} />}
         {section === 'notifications' && (
           <section className="grid gap-2">
             <p className="text-sm font-medium">When a chat is done or needs you</p>

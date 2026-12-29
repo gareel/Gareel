@@ -6,17 +6,7 @@ import { basename, join } from 'node:path'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import Anthropic from '@anthropic-ai/sdk'
-import {
-  createAgentUIStream,
-  experimental_createSteering as createSteering,
-  generateText,
-  isStepCount,
-  tool,
-  ToolLoopAgent,
-  type LanguageModel,
-  type Tool,
-  type UIMessageChunk
-} from 'ai'
+import { createAgentUIStream, generateText, isStepCount, tool, ToolLoopAgent, type LanguageModel, type Tool, type UIMessageChunk } from 'ai'
 import { z } from 'zod'
 import { app, clipboard, dialog, safeStorage, shell } from 'electron'
 import { loadAppearance, saveAppearance } from './appearance'
@@ -28,14 +18,26 @@ import { ASSUMED_WINDOW, withRoom, type Limit } from './room'
 import { withSight, type Sight } from './vision'
 import { gitCommit, gitFile, gitState } from './git'
 import { lookOnly, lookOnlyApproval, PLAN_TOOL, planGuidance, planTool } from './plan'
-import { callsBefore, callsOf, reminder, unchecked, wasReminded } from './check'
+import { callsBefore, callsOf, reminder, sentMeanwhile, unchecked, wasReminded } from './check'
 import { notifyEnded } from './notify'
-import { chatsChanged, chatsVersion, dropRun, followRun, isRunning, readyForRun, runMessages, startRun, stopRun, type Run } from './runs'
+import { chatsChanged, chatsVersion, dropRun, followRun, isRunning, readyForRun, runMessages, startRun, steerRun, stopRun, type Run } from './runs'
 import { writeSafely } from './save'
 import { copyPinned, pin, removePinned, sections } from './pinned'
 import { installSkill, previewSkill } from './github-skills'
 import { isDocument, withAttachedText } from './documents'
-import { deleteSkill, knowledge, MEMORY_LIMIT, readMemory, readSkill, rememberGuidance, saveMemory, saveSkill, userSkills } from './knowledge'
+import {
+  allSkills,
+  deleteSkill,
+  knowledge,
+  MEMORY_LIMIT,
+  readMemory,
+  readSkill,
+  rememberGuidance,
+  saveMemory,
+  saveSkill,
+  skillGuidance,
+  userSkills
+} from './knowledge'
 import { fileTools, type BeforeChange } from './tools'
 import { browserCommand, browserState, browserTools, describeRef, placeBrowser } from './browser'
 import { webTools } from './web'
@@ -49,10 +51,13 @@ import {
   readForPane,
   saveFromPane,
   trashEntry,
+  projectFiles,
   projectState,
   writeProjectFile
 } from './project'
 import { commandTools, listProcesses, processOutput, stopProcess } from './commands'
+import { DEFAULT_IMAGE, dockerGuidance, dockerState, isImage } from './docker'
+import { followConsole, sizeConsole, writeConsole } from './console'
 import { addConnector, changeConnector, checkConnector, connectorTools, listConnectors, signIn } from './connectors'
 
 type ProviderType = 'compatible' | 'anthropic'
@@ -65,7 +70,10 @@ type Search = { provider: SearchProvider; exaKey: string; tavilyKey: string }
 type ResponseStyle = 'normal' | 'concise' | 'detailed'
 // One style for Chat, one for Work. A style saved before the split applies to both.
 type Styles = { chat: ResponseStyle; work: ResponseStyle }
-type Settings = { active: string; providers: Provider[]; search: Search; style: Styles; notifications: boolean }
+// Whether commands run in Docker, and in which image.
+type DockerChoice = { on: boolean; image: string }
+type Settings = { active: string; providers: Provider[]; search: Search; style: Styles; notifications: boolean; docker: DockerChoice }
+const dockerOf = (saved: any): DockerChoice => ({ on: saved?.on === true, image: isImage(String(saved?.image ?? '')) ? saved.image : DEFAULT_IMAGE })
 const styleOf = (saved: any): ResponseStyle => (saved === 'concise' || saved === 'detailed' ? saved : 'normal')
 const stylesOf = (saved: any): Styles =>
   typeof saved === 'object' && saved ? { chat: styleOf(saved.chat), work: styleOf(saved.work) } : { chat: styleOf(saved), work: styleOf(saved) }
@@ -82,6 +90,7 @@ type SettingsInput = {
   removeSearchKey?: boolean
   style?: { mode: 'chat' | 'work'; style: ResponseStyle }
   notifications?: boolean
+  docker?: { on?: boolean; image?: string }
 }
 
 const settingsFile = (): string => join(app.getPath('userData'), 'settings.json')
@@ -104,7 +113,7 @@ function migrate(saved: any): Settings {
     providers.push({ id: randomUUID(), type, name: defaultName(type, baseURL), baseURL, model: old.model ?? '', key: old.key ?? '' })
   }
   const active = providers.find((provider) => provider.type === saved.provider) ?? providers[0]
-  return { active: active?.id ?? '', providers, search: searchOf(saved.search), style: stylesOf(saved.style), notifications: true }
+  return { active: active?.id ?? '', providers, search: searchOf(saved.search), style: stylesOf(saved.style), notifications: true, docker: dockerOf(null) }
 }
 
 // Before Exa, search had only a Tavily key, saved as "key".
@@ -129,7 +138,8 @@ function loadSettings(): Settings {
     providers: saved.providers,
     search: searchOf(saved.search),
     style: stylesOf(saved.style),
-    notifications: saved.notifications !== false
+    notifications: saved.notifications !== false,
+    docker: dockerOf(saved.docker)
   }
 }
 
@@ -147,6 +157,12 @@ function saveSettings(input: SettingsInput): void {
   if (input.removeSearchKey) settings.search[slot] = ''
   if (input.style) settings.style = { ...settings.style, [input.style.mode === 'work' ? 'work' : 'chat']: styleOf(input.style.style) }
   if (typeof input.notifications === 'boolean') settings.notifications = input.notifications
+  if (typeof input.docker?.on === 'boolean') settings.docker.on = input.docker.on
+  if (typeof input.docker?.image === 'string') {
+    const image = input.docker.image.trim() || DEFAULT_IMAGE
+    if (!isImage(image)) throw new Error('That is not the name of a Docker image.')
+    settings.docker.image = image
+  }
   writeSettings(settings)
 }
 
@@ -185,7 +201,8 @@ function publicSettings() {
     search: { provider: settings.search.provider, hasExaKey: settings.search.exaKey !== '', hasTavilyKey: settings.search.tavilyKey !== '' },
     style: settings.style,
     styleText,
-    notifications: settings.notifications
+    notifications: settings.notifications,
+    docker: settings.docker
   }
 }
 
@@ -310,6 +327,7 @@ const instructions = (folder: string): string => `You are an assistant in Code m
 All file paths are relative to this folder: ${folder}
 You cannot reach anything outside it.
 Use list and grep to find files, and read a file before you change it.
+A path after @ in the user's message, such as @src/app.ts, is a file in this folder they point at: read it before you answer.
 Prefer exact edits over rewriting whole files. Make all changes to one file in a single edit call.
 write, edit, write_document and run_python when it saves files need the user's approval. If the user declines, do not retry; ask what they want instead.
 run_command runs programs on the user's computer, so each new command needs approval. Prefer the file tools and run_python where they suffice. Undo does not cover what commands change: say what a command will change before running it. Stop background processes you no longer need.
@@ -324,6 +342,7 @@ function chatAsText(chat: Chat): string {
     lines.push('', message.role === 'user' ? '## You' : '## Assistant')
     for (const part of message.parts ?? []) {
       if (part.type === 'text') lines.push(part.text)
+      if (sentMeanwhile(part)) lines.push('', '## You', sentMeanwhile(part), '', '## Assistant')
       if (part.type.startsWith('tool-')) {
         const states: Record<string, string> = { 'output-available': 'ok', 'output-denied': 'declined', 'approval-requested': 'waiting for approval' }
         const result = part.errorText ? `error: ${part.errorText}` : (states[part.state] ?? part.state)
@@ -498,13 +517,12 @@ async function startReply(input: ChatRequest): Promise<void> {
   )
 }
 
-async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<ReadableStream<UIMessageChunk>> {
-  const settings = loadSettings()
+// The model in use, with what is known about it, for one chat.
+async function modelFor(settings: ReturnType<typeof loadSettings>, chatId: string) {
   const provider = activeProvider(settings)
   const complete = provider && provider.model && provider.key && (provider.type === 'anthropic' || provider.baseURL)
   if (!complete) throw new Error('Set up a provider, key and model in Models first.')
   const { baseURL, model, key } = provider
-  if (body.folder && !existsSync(body.folder)) throw new Error(`The folder ${body.folder} no longer exists.`)
 
   const window = await contextWindow(provider)
   const modelKey = `${provider.type}:${baseURL}:${model}`
@@ -519,8 +537,34 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       anthropic
     ),
     limit,
-    kept(shortened, `${body.id}:${modelKey}`, new Map())
+    kept(shortened, `${chatId}:${modelKey}`, new Map())
   )
+  return { provider, window, limit, languageModel }
+}
+
+// /compact: summarises all but the latest turn now. The summary goes where a reply's own would: in the last reply.
+async function compactChat(id: string): Promise<any[]> {
+  if (isRunning(id)) throw new Error('Wait until the reply is done.')
+  const { folder, messages } = loadChat(id)
+  const { provider, limit, languageModel } = await modelFor(loadSettings(), id)
+  const before = visible(await withAttachedText(closeOpenCalls(messages)))
+  const files = folder ? fileTools(folder, keepCopy(id)) : undefined
+  const stop = AbortSignal.timeout(180_000)
+  const compaction = await compactIfFull(languageModel, before.messages, before.summary, limit.tokens, thinkingOptions(provider), stop, files, true)
+  // The user may have gone on in the meantime.
+  const now = loadChat(id).messages
+  const last = now.findLast((message) => message.role === 'assistant')
+  if (!compaction || !last) throw new Error('There is nothing to summarise yet.')
+  if (isRunning(id) || now.at(-1)?.id !== messages.at(-1)?.id) throw new Error('The chat went on, so it was not summarised.')
+  const changed = now.map((message) => (message === last ? { ...last, metadata: { ...last.metadata, compaction } } : message))
+  saveChat(id, { messages: changed })
+  return changed
+}
+
+async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<ReadableStream<UIMessageChunk>> {
+  const settings = loadSettings()
+  if (body.folder && !existsSync(body.folder)) throw new Error(`The folder ${body.folder} no longer exists.`)
+  const { provider, window, limit, languageModel } = await modelFor(settings, body.id)
   // The first message of a new chat: name it while the reply is written.
   const firstText = body.messages[0]?.parts?.find((part: any) => part.type === 'text')?.text
   if (isNew && body.messages.length === 1 && firstText) void nameChat(body.id, languageModel, firstText).catch(() => {})
@@ -537,9 +581,9 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
   const shown = compacted ? before.messages.slice(before.messages.findIndex((message) => message.id === compacted.from)) : before.messages
   const { provider: searchProvider, exaKey, tavilyKey } = settings.search
   const searchKey = searchProvider === 'tavily' ? tavilyKey : exaKey
-  const web = webTools(body.messages, { provider: searchProvider, key: searchKey ? decrypt(searchKey) : '' }, !body.folder)
+  const web = webTools(body.messages, { provider: searchProvider, key: searchKey ? decrypt(searchKey) : '' }, !body.folder, run.heard)
   const browser = browserTools(body.id, isRunning, body.messages, web.opensFreely)
-  const commands = body.folder ? commandTools(body.folder, body.messages) : { tools: {}, approval: {} }
+  const commands = body.folder ? commandTools(body.folder, body.messages, settings.docker.on ? settings.docker.image : null) : { tools: {}, approval: {} }
   const connectors = await connectorTools()
   run.after.push(() => connectors.close())
   // Every connector action waits for the user: it can read or change things in another service.
@@ -596,6 +640,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     system: (context) =>
       (body.folder ? instructions(body.folder) : plainInstructions) +
       rememberGuidance +
+      skillGuidance +
       browserGuidance +
       sections(context) +
       (summary ? `\n\nSummary of the earlier part of this conversation, which you no longer see:\n${summary}` : ''),
@@ -604,6 +649,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       // In the context, so a change reaches a running chat at its next message.
       'How to write your answers:': styleText[settings.style[body.folder ? 'work' : 'chat']],
       'Connectors that could not be reached:': connectors.problems,
+      'Commands in Docker:': body.folder && settings.docker.on ? dockerGuidance(settings.docker.image) : '',
       'Plan mode:': planning ? planGuidance : '',
       'Your earlier changes that the user undid:': undoneNote(body.messages, body.undone ?? [])
     },
@@ -627,7 +673,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
           }),
       ...web.approval,
       ...browser.approval,
-      // Commands always ask, also when changes are allowed: they run as the user, outside Undo.
+      // Commands always ask, also when changes are allowed: they run outside Undo, and as the user or in Docker.
       ...commands.approval,
       ...connectorApproval,
       ...(planning ? lookOnlyApproval(allTools) : {}),
@@ -642,18 +688,17 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     saveChat(body.id, { messages: [...(isContinuation ? body.messages.slice(0, -1) : body.messages), responseMessage] })
   }
   // One reminder per reply, also when it goes on after an approval.
-  const steering = createSteering()
   const calls = callsBefore(body.messages.at(-1))
   let reminded = wasReminded(body.messages.at(-1))
   return createAgentUIStream({
     agent,
-    experimental_steering: steering,
+    experimental_steering: run.steering,
     onStepEnd: (step) => {
       calls.push(...callsOf(step))
       const files = unchecked(calls)
       if (reminded || step.toolCalls.length || step.finishReason !== 'stop' || !files.length) return
       reminded = true
-      void steering.steer(reminder(files))
+      void run.steering.steer(reminder(files))
     },
     // Stop: the agent, and any helpers it started, stop with it.
     abortSignal: run.signal,
@@ -732,6 +777,7 @@ export async function startServer(): Promise<{ port: number; token: string }> {
         const input = await readJson(req)
         return json(200, await listFolder(String(input.folder ?? ''), String(input.path ?? '')))
       }
+      if (route === 'POST /project/files') return json(200, await projectFiles(String((await readJson(req)).folder ?? '')))
       if (route === 'POST /project/version') return json(200, { version: folderVersion(String((await readJson(req)).folder ?? '')) })
       if (route === 'POST /project/delete') {
         const input = await readJson(req)
@@ -767,16 +813,17 @@ export async function startServer(): Promise<{ port: number; token: string }> {
         await saveFromPane(String(input.folder ?? ''), String(input.path ?? ''), String(input.text ?? ''))
         return json(200, {})
       }
-      // Commands the user always allows in a project.
+      if (route === 'GET /docker') return json(200, { state: await dockerState() })
+      // Commands the user always allows in a project, in the place where commands run now.
       if (route === 'POST /commands/rule') return json(200, ruleFor(String((await readJson(req)).command ?? '')))
-      if (route === 'POST /commands/rules') return json(200, rulesFor(String((await readJson(req)).folder ?? '')))
+      if (route === 'POST /commands/rules') return json(200, rulesFor(String((await readJson(req)).folder ?? ''), loadSettings().docker.on))
       if (route === 'POST /commands/allow') {
         const input = await readJson(req)
-        return json(200, allowCommand(String(input.folder ?? ''), String(input.command ?? '')))
+        return json(200, allowCommand(String(input.folder ?? ''), String(input.command ?? ''), loadSettings().docker.on))
       }
       if (route === 'POST /commands/remove') {
         const input = await readJson(req)
-        return json(200, removeRule(String(input.folder ?? ''), { command: String(input.command ?? ''), wide: input.wide === true }))
+        return json(200, removeRule(String(input.folder ?? ''), { command: String(input.command ?? ''), wide: input.wide === true }, loadSettings().docker.on))
       }
       if (route === 'POST /git/state') return json(200, await gitState(String((await readJson(req)).folder ?? '')))
       if (route === 'POST /git/file') {
@@ -793,6 +840,7 @@ export async function startServer(): Promise<{ port: number; token: string }> {
         await saveSkill(input.folder, String(input.text ?? ''))
         return json(200, await userSkills())
       }
+      if (route === 'POST /skills/all') return json(200, await allSkills((await readJson(req)).folder || null))
       if (route === 'POST /skills/preview') return json(200, await previewSkill(String((await readJson(req)).source ?? '')))
       if (route === 'POST /skills/install') {
         await installSkill(String((await readJson(req)).id ?? ''))
@@ -818,6 +866,16 @@ export async function startServer(): Promise<{ port: number; token: string }> {
         return output ? json(200, output) : json(404, { error: 'This command is no longer kept.' })
       }
       if (route === 'POST /processes/stop') return json(200, { stopped: stopProcess(String((await readJson(req)).id ?? '')) })
+      if (route === 'POST /console') return await followConsole(await readJson(req), res)
+      if (route === 'POST /console/write') {
+        const { folder, text } = await readJson(req)
+        writeConsole(folder, String(text ?? ''))
+        return json(200, {})
+      }
+      if (route === 'POST /console/size') {
+        sizeConsole(await readJson(req))
+        return json(200, {})
+      }
       if (route === 'GET /browser') return json(200, browserState())
       if (route === 'POST /browser/place') return json(200, placeBrowser(await readJson(req)))
       if (route === 'POST /browser/command') return json(200, await browserCommand(await readJson(req)))
@@ -867,6 +925,8 @@ export async function startServer(): Promise<{ port: number; token: string }> {
         clipboard.writeText(ids.map((id) => chatAsText(loadChat(id))).join('\n\n---\n\n'))
         return json(200, chatList())
       }
+      const [, compactId] = (req.method === 'POST' && req.url?.match(/^\/chats\/([^/]+)\/compact$/)) || []
+      if (compactId) return json(200, await compactChat(compactId))
       const [, changesId] = (req.method === 'POST' && req.url?.match(/^\/chats\/([^/]+)\/changes$/)) || []
       if (changesId) return json(200, chatChanges(changesId))
       const [, actionId, action] = (req.method === 'POST' && req.url?.match(/^\/chats\/([^/]+)\/(show|undo)$/)) || []
@@ -901,11 +961,15 @@ export async function startServer(): Promise<{ port: number; token: string }> {
         return followRun(input.id, res)
       }
       // The reply a chat is working on, for a window that opens it.
-      const [, streamId, streamAction] = req.url?.match(/^\/chat\/([^/]+)\/(stream|stop)$/) ?? []
+      const [, streamId, streamAction] = req.url?.match(/^\/chat\/([^/]+)\/(stream|stop|steer)$/) ?? []
       if (streamAction === 'stream' && req.method === 'GET') return followRun(streamId, res)
       if (streamAction === 'stop' && req.method === 'POST') {
         stopRun(streamId)
         return json(200, {})
+      }
+      if (streamAction === 'steer' && req.method === 'POST') {
+        const { id, text } = await readJson(req)
+        return json(200, { sent: steerRun(streamId, String(id), String(text)) })
       }
       json(404, { error: 'Not found' })
     } catch (error) {

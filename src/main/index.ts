@@ -6,6 +6,7 @@ import { loadAppearance } from './appearance'
 import { attachBrowser } from './browser'
 import { stopAllProcesses } from './commands'
 import { stopAllLocal } from './connectors'
+import { stopAllConsoles } from './console'
 import { attachNotifications } from './notify'
 import { moveOldData } from './old-data'
 import { runningCount, stopAllRuns } from './runs'
@@ -102,4 +103,5 @@ app.whenReady().then(async () => {
 app.on('will-quit', () => {
   void stopAllLocal()
   stopAllProcesses()
+  stopAllConsoles()
 })

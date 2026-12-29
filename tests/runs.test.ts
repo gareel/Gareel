@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import type { ServerResponse } from 'node:http'
 import type { UIMessageChunk } from 'ai'
 import { expect, test } from 'vitest'
-import { dropRun, followRun, isRunning, readyForRun, runMessages, startRun, stopAllRuns, stopRun, type Run } from '../src/main/runs'
+import { dropRun, followRun, isRunning, readyForRun, runMessages, startRun, steerRun, stopAllRuns, stopRun, type Run } from '../src/main/runs'
 
 // A window following a reply: what it was sent, and whether it was told the reply ended.
 class Window extends EventEmitter {
@@ -88,6 +88,16 @@ test('stop ends the reply without an error, and a message sent right after waits
   stopRun('c')
   await readyForRun('c')
   expect(reply.result).toEqual({ cleaned: true, ended: true, error: undefined })
+})
+
+test('a message can be sent to a reply being written, and to no other', async () => {
+  const reply = begin('g')
+  await tick()
+  expect(steerRun('g', 'm1', 'Use blue')).toBe(true)
+  expect(reply.run().heard).toEqual(['Use blue'])
+  stopRun('g')
+  expect(steerRun('g', 'm2', 'Too late')).toBe(false)
+  expect(steerRun('none', 'm3', 'No reply')).toBe(false)
 })
 
 test('a failure before the reply starts reaches the window and the chat', async () => {

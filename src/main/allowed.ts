@@ -5,12 +5,14 @@ import { writeSafely } from './save'
 
 // Commands the user chose "Always allow" for, per project folder. Kept with Gareel's own data, not in the project,
 // so files that come with a project cannot allow anything.
+// What is allowed in Docker has a list of its own: it is not allowed on the computer itself, nor the other way round.
 
 // wide: also with anything after it, such as `npm test` with a file name. Otherwise only this exact command.
 export type Rule = { command: string; wide: boolean }
 
 const file = (): string => join(app.getPath('userData'), 'allowed-commands.json')
-const keyOf = (folder: string): string => (process.platform === 'win32' ? resolve(folder).toLowerCase() : resolve(folder))
+const keyOf = (folder: string, docker: boolean): string =>
+  (docker ? 'docker:' : '') + (process.platform === 'win32' ? resolve(folder).toLowerCase() : resolve(folder))
 
 function load(): Record<string, Rule[]> {
   try {
@@ -57,7 +59,7 @@ export function ruleFor(command: string): Rule {
 // Whole words only: `npm run build` does not cover `npm run build:release`.
 const isStart = (command: string, start: string): boolean => command === start || command.startsWith(`${start} `)
 
-export const rulesFor = (folder: string): Rule[] => load()[keyOf(folder)] ?? []
+export const rulesFor = (folder: string, docker = false): Rule[] => load()[keyOf(folder, docker)] ?? []
 
 const matches = (rule: Rule, command: string): boolean => {
   if (!rule.wide) return command.trim() === rule.command
@@ -65,8 +67,8 @@ const matches = (rule: Rule, command: string): boolean => {
   return !SPECIAL.test(simple) && isStart(simple, rule.command)
 }
 
-export function isAllowed(folder: string, command: string): boolean {
-  const rules = rulesFor(folder)
+export function isAllowed(folder: string, command: string, docker = false): boolean {
+  const rules = rulesFor(folder, docker)
   if (!rules.length) return false
   if (rules.some((rule) => matches(rule, command))) return true
   // Several commands in a row, when each of them is allowed.
@@ -74,20 +76,21 @@ export function isAllowed(folder: string, command: string): boolean {
   return parts.length > 1 && parts.every((part) => rules.some((rule) => matches(rule, part)))
 }
 
-function change(folder: string, edit: (rules: Rule[]) => Rule[]): Rule[] {
+function change(folder: string, docker: boolean, edit: (rules: Rule[]) => Rule[]): Rule[] {
   const all = load()
-  const rules = edit(all[keyOf(folder)] ?? [])
-  if (rules.length) all[keyOf(folder)] = rules
-  else delete all[keyOf(folder)]
+  const key = keyOf(folder, docker)
+  const rules = edit(all[key] ?? [])
+  if (rules.length) all[key] = rules
+  else delete all[key]
   writeSafely(file(), JSON.stringify(all, null, 2))
   return rules
 }
 
 const same = (a: Rule, b: Rule): boolean => a.command === b.command && a.wide === b.wide
 
-export function allowCommand(folder: string, command: string): Rule[] {
+export function allowCommand(folder: string, command: string, docker = false): Rule[] {
   const rule = ruleFor(command)
-  return change(folder, (rules) => (rules.some((item) => same(item, rule)) ? rules : [...rules, rule]))
+  return change(folder, docker, (rules) => (rules.some((item) => same(item, rule)) ? rules : [...rules, rule]))
 }
 
-export const removeRule = (folder: string, rule: Rule): Rule[] => change(folder, (rules) => rules.filter((item) => !same(item, rule)))
+export const removeRule = (folder: string, rule: Rule, docker = false): Rule[] => change(folder, docker, (rules) => rules.filter((item) => !same(item, rule)))

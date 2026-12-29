@@ -115,6 +115,8 @@ type Props = {
   // The project folder, for "Always allow", and whether file changes there wait for approval.
   folder: string | null
   allowEdits: boolean
+  // Whether commands run in Docker.
+  docker: boolean
   onDecision: (approvalId: string, approved: boolean) => void
   undone: boolean
   canUndo: boolean
@@ -141,7 +143,7 @@ function useRule(command: string | undefined): Rule | null {
   return rule
 }
 
-function ToolCallCard({ part, folder, allowEdits, onDecision, undone, canUndo, onUndo }: Props) {
+function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, canUndo, onUndo }: Props) {
   const name = getToolName(part)
   const input = (part.input ?? {}) as Input
   const waiting = part.state === 'approval-requested'
@@ -244,7 +246,10 @@ function ToolCallCard({ part, folder, allowEdits, onDecision, undone, canUndo, o
             <Block label="Command" text={input.command ?? ''} />
             {waiting && (
               <p className="text-sm text-foreground">
-                This runs on your computer as you, in this chat's folder, with internet access. Undo can't put back what it changes.
+                {docker
+                  ? 'This runs in Docker: it can read and change this project, but not the rest of your computer. It has internet access.'
+                  : "This runs on your computer as you, in this chat's folder, with internet access."}{' '}
+                Undo can't put back what it changes.
                 {input.background &&
                   ` It keeps running in the background${input.port ? ` and serves localhost:${input.port}` : ''}; you can stop it above the message box.`}
               </p>
@@ -259,7 +264,7 @@ function ToolCallCard({ part, folder, allowEdits, onDecision, undone, canUndo, o
                 ) : (
                   'exactly this command'
                 )}{' '}
-                in this project without asking.
+                in this project without asking{docker && ', in Docker'}.
               </p>
             )}
           </>

@@ -21,6 +21,8 @@ export type Settings = {
   // What each style adds to the agent's instructions; empty for Normal.
   styleText: Record<ResponseStyle, string>
   notifications: boolean
+  // Whether commands run in Docker, and in which image.
+  docker: { on: boolean; image: string }
 }
 
 export const activeProvider = (settings: Settings | null): Provider | undefined => settings?.providers.find((provider) => provider.id === settings.active)
