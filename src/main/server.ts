@@ -230,7 +230,7 @@ function decrypt(key: string): string {
   try {
     return safeStorage.decryptString(Buffer.from(key, 'base64'))
   } catch {
-    throw new Error('The saved key can no longer be read. Enter it again in Settings.')
+    throw new Error('The saved key can no longer be read. Enter it again under Models.')
   }
 }
 

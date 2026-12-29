@@ -9,8 +9,8 @@ Gareel is early. It is developed and tested on Windows.
 ## What it does
 
 - **Chat**: talk to a model, attach images, PDFs, Word files and spreadsheets.
-- **Code**: give a chat a project folder. The agent reads, edits and creates files there, runs commands, and you approve changes or allow them per folder.
-- **Undo**: every file change keeps a copy, so a step can be undone. The Changes tab shows what a chat changed.
+- **Code**: give a chat a project folder. The agent reads, edits and creates files there, also Word and PDF, runs commands, and you approve changes or allow them per folder.
+- **Undo**: every change the agent makes to a file keeps a copy, so a step can be undone. What commands change cannot. The Changes tab shows what a chat changed.
 - **Browser**: a built-in browser that you and the agent share.
 - **Python**: the agent runs Python in a sandbox without network or disk access.
 - **Skills and memory**: instructions for recurring tasks ([Agent Skills](https://agentskills.io)) and a plain `MEMORY.md`.

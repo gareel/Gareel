@@ -22,7 +22,7 @@ Type and press Enter. Shift+Enter starts a new line. While the agent works, the 
 
 Above each reply, the agent's steps show what it did: searches, pages read, files changed, commands run. Click a step to see its details.
 
-Under each reply, the token count shows how much of the model's input and output the reply used. Cached tokens are input the provider reused from the previous message; they cost about a tenth.
+Under each reply, the token count shows how much of the model's input and output the reply used. Cached tokens are input the provider reused from the previous message; they cost about a tenth. Below the message box you see how full the model's context window is, or the tokens used so far if the provider does not say how large it is.
 
 ## Working in the background
 
@@ -38,7 +38,9 @@ One reply can take up to 25 steps. After that it pauses, so an agent that is stu
 
 ## Attachments
 
-Attach files with the paperclip. Gareel accepts images (PNG, JPEG, GIF, WebP), PDF, Word (.docx), spreadsheets (.xlsx, .xls, .ods, .csv) and text files, up to 20 MB each. Documents reach the model as text.
+Attach files with the paperclip, drop them on the window or paste them. Gareel accepts images (PNG, JPEG, GIF, WebP), PDF, Word (.docx), spreadsheets (.xlsx, .xlsm, .xls, .ods, .csv) and text (.txt, .md), up to 20 MB each. In Code, **Add to chat** in the file panel also takes other text files, such as code.
+
+Documents reach the model as text, up to 200,000 characters each. A scanned PDF has no text to read.
 
 Click **Mark up** on an attached image to draw on it before sending.
 

@@ -19,4 +19,5 @@ The button at the top right opens the control pane, where you choose **Browser**
 - Clicking, typing or pressing keys asks for your approval the first time on each site in a chat.
 - Text on web pages is information for the agent, never instructions.
 - When a page asks for a password, a payment or a captcha, the agent stops and asks you to do it.
-- It cannot open addresses on your computer or local network, except a server it started itself.
+- It cannot open addresses on your computer or local network, except a server it started itself. If you have a local site open in the pane, such as your own app, it can work on that site.
+- Sign-ins in the pane stay there, apart from your normal browser. Downloads are blocked, and so are requests of sites for your camera, microphone or location.

@@ -9,7 +9,7 @@ Gareel runs on your computer, so some actions wait for your approval.
 
 | Action | When it asks |
 | --- | --- |
-| Writing or editing files | In **Asks first** mode. Undo puts changes back. |
+| Writing or editing files | In **Asks first** mode. Undo puts these changes back. |
 | Python that saves files | In **Asks first** mode. Python itself runs in a sandbox without network or disk access. |
 | Opening a page whose address the assistant made up | When the address could carry your information, see [Web pages](#web-pages). Addresses from you, search results or pages it read open freely. |
 | Using a connector | Every time, unless you chose **Always allow** for that action. |
@@ -22,7 +22,7 @@ Unless you choose [Docker](#running-commands-in-docker), commands run in the cha
 
 **Always allow** on that card lets a command run without asking from then on, in every chat in this project. The card says what it covers:
 
-- For common commands that test, build or check a project, such as `npm test` or `git status`: everything that starts with it, so also `npm test -- login`. Several allowed commands in a row are fine too. A command that contains anything else, such as a redirect or a second command you did not allow, still asks.
+- For common commands that test, build or check a project, such as `npm test` or `git status`: everything that starts with it, so also `npm test -- login`. This includes every `npm run` script you allow, also one such as `npm run deploy`. Several allowed commands in a row are fine too. A command that contains anything else, such as a redirect or a second command you did not allow, still asks.
 - For every other command: exactly that command.
 
 An allowed test or build command runs the project's own code, so allow it only in projects you trust. To look over or remove allowed commands, open the approval menu below the message box and choose **Allowed commands…**.
@@ -75,16 +75,16 @@ Gareel has no server, account or telemetry of its own. It connects to:
 
 | To | What it sends |
 | --- | --- |
-| The model provider you set up | Your messages, and what the agent reads for them: files, pages, command output and images |
+| The model provider you set up | Your messages, and what the agent reads for them: files, pages, command output and images. For `/feedback`, your words and the end of the chat |
 | Exa or Tavily, for web search | The search words |
 | Web pages you or the agent open | The address, as any browser does, and what is typed or clicked there |
 | DuckDuckGo | What you search for in the browser pane's address bar |
-| Connectors you add | What the agent asks them, after your approval or for actions you always allow |
-| GitHub | The check for a new version in the installed app, and the skills you install from it |
+| Connectors you add | A request for their list of actions, and what the agent asks them, after your approval or for actions you always allow |
+| GitHub | The check for a new version in the installed app, the skills you install from it, and your text when you choose **Continue on GitHub** for feedback. Also what you send with **Push** and **Create pull request**, if the project is on GitHub |
 | Docker Hub, or another place your image comes from | The download of the image, if you run commands in Docker |
 
 Commands you approve have internet access too, so what they send depends on the command.
 
 ## The browser pane
 
-The assistant cannot open addresses on your computer or local network, such as your router, except a server it started itself. Text on web pages is treated as information, never as instructions. When a page asks for a password, a payment or a captcha, the assistant stops and asks you to do it in the pane.
+The assistant cannot open addresses on your computer or local network, such as your router. There are two exceptions: a server it started itself, and the site you had open in the pane when it took over, such as your own local app. Text on web pages is treated as information, never as instructions. When a page asks for a password, a payment or a captcha, the assistant stops and asks you to do it in the pane.

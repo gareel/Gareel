@@ -13,38 +13,44 @@ Gareel runs on Windows.
 
 Gareel updates itself after that. Uninstalling keeps your chats and settings.
 
-## Run it from the source code
+## Connect a model
 
-You need [Node.js](https://nodejs.org/) 22 or newer.
+Gareel needs an AI model to work with, and has none built in. The first time you start it, it asks which one. Later you find the same under **Models** in the sidebar.
 
-```sh
-npm install
-npm run dev
-```
+### Use an API key
 
-`npm install` also downloads the Python runtime that Gareel uses to run code.
+A key lets Gareel use a provider's models. You pay the provider for what you use, so you may need to buy credit there first.
 
-To build the installer yourself, run `npm run dist`. It ends up in the `dist` folder. Chats and settings are the same as in the installed app.
+1. Choose **Anthropic**, **OpenAI** or **OpenRouter**. **Other** is for any other service with an OpenAI-compatible API, and also asks for its **Endpoint URL**.
+2. No key yet? **Get a key** opens the provider's page where you create one.
+3. Paste it under **API key**. Gareel then loads the models the key can use.
+4. Choose one under **Model**, then **Save**. You can switch models in every chat.
 
-## Add a model
+### Run a model on my computer
 
-Gareel has no built-in model. Connect your own:
+Free, and without a key. Your computer does the work, so it needs a good graphics card to be quick.
 
-1. Open **Models** in the sidebar.
-2. Choose **Add API key**.
-3. Pick a provider:
-   - **Anthropic**: paste your Anthropic API key.
-   - **OpenAI-compatible endpoint**: enter the base URL, the model name and the key. This works for OpenAI, OpenRouter and other services that speak the same API.
+1. Choose **Ollama**. If you do not have it, **Get Ollama** opens its download page. Install it, start it and choose **Try again**.
+2. No models yet? Choose **Add model** and enter a name, such as `qwen3:4b`.
+3. Choose **Connect**.
 
-Or run a model on your own computer: under **Models > Local models**, connect [Ollama](/guides/models/#local-models). No key needed.
+See [Models](/guides/models/) for more.
 
-Gareel stores keys encrypted with your operating system's key store. See [Models](/guides/models/) for more.
+## Try an example
+
+Above the message box are three tasks to start with. Choosing one fills in the message; you send it with Enter. They are gone once you have a chat.
+
+- **Compare three apps**: the agent searches the web and compares what it finds.
+- **Summarize a document**: choose a file to go with it, such as a PDF or Word document.
+- **Explain a folder**: choose a folder. The agent reads what is in it.
+
+The first time you use a folder, Gareel asks how to handle changes in it: **Ask before each change** or **Allow changes**. You can switch this below the message box at any time.
 
 ## Chat or Code
 
 The switch at the top of the sidebar picks what a new chat can do:
 
-- **Chat**: answers, research and documents. It does not touch the files on your computer.
+- **Chat**: answers, research and questions about files you attach. It does not touch the files on your computer.
 - **Code**: the agent works in a project folder. It reads and changes files and runs commands there.
 
 Type a message and press Enter. In Code, first choose a project folder in the menu above the question. See [Chats](/guides/chats/) and [Code and projects](/guides/code-and-projects/).
@@ -58,8 +64,23 @@ Type a message and press Enter. In Code, first choose a project folder in the me
 | Ctrl+2 | Connectors |
 | Ctrl+3 | Skills |
 | Ctrl+4 | Memory |
+| Ctrl+B | Show or hide the sidebar |
+| Ctrl+S | Save the file you edit in the File tab |
 
-They do not work while you type in the Console.
+The first five do not work while you type in the Console, or while a window or menu is open.
+
+## Run it from the source code
+
+You need [Node.js](https://nodejs.org/) 22 or newer.
+
+```sh
+npm install
+npm run dev
+```
+
+`npm install` also downloads the Python runtime that Gareel uses to run code.
+
+To build the installer yourself, run `npm run dist`. It ends up in the `dist` folder. Chats and settings are the same as in the installed app.
 
 ## Next
 

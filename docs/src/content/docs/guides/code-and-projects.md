@@ -18,7 +18,7 @@ Right-click a project and choose **Remove from Projects** to take it off the sid
 In Code, a panel beside the chat shows the project's files. It updates when files change.
 
 - **New file** and **New folder** at the top. A name such as `src/notes.md` creates folders on the way.
-- Right-click a file for **Add to chat**, **Cut**, **Copy** and **Delete**. Right-click a folder or the empty area to **Paste**, or to create a file or folder.
+- Right-click a file for **Add to chat**, **Cut**, **Copy** and **Delete**. Right-click a folder for **Cut**, **Copy**, **Paste** and **Delete**, or the empty area for **New file**, **New folder** and **Paste**.
 - Deleted files go to the Recycle Bin.
 - Click a file to open it in the **File** tab of the control pane. Text files open in an editor (**Save** or Ctrl+S); Markdown and HTML show a preview first, with **Edit** to change them. Images show, and PDF, Word and spreadsheet files show their text. Unsaved edits stay while you switch files. An HTML preview runs its scripts but does not load files it links to by a relative path.
 
@@ -32,7 +32,7 @@ The **Console** tab of the control pane is your own terminal (PowerShell), opene
 
 ## Instructions for a project
 
-Two faded items at the top of the file panel, with a **+**, add what the agent should know about this folder:
+Two faded items at the top of the file panel, with a **+**, add what the agent should know about this folder. Each shows as long as the folder does not have it yet:
 
 - **AGENTS.md**: instructions the agent reads in every chat in this project, such as how to build and test, or conventions to follow. Gareel also reads `CLAUDE.md` when there is no `AGENTS.md`. Other coding agents read the same files.
 - **.agents/skills**: skills that only this project uses. See [Skills](/guides/skills/).
@@ -44,7 +44,7 @@ Below the message box, the approval mode decides whether file changes wait for y
 - **Asks first**: every change shows what it will do, with **Approve** and **Decline**.
 - **Changes allowed**: the agent edits files without asking.
 
-Each change has an **Undo** button that puts the file back. Each new command asks, unless you chose **Always allow** for it; see [Approvals and safety](/guides/approvals/).
+Each change has an **Undo** button that puts the file back. If the file changed again since, undo the later change first. Each new command asks, unless you chose **Always allow** for it; see [Approvals and safety](/guides/approvals/).
 
 The **Changes** tab of the control pane lists every file this chat changed, as one diff from before its first change to now. **Undo** there puts the file back as it was before the chat; when one step also changed other files, those go back too. **Open** shows the file in the File tab.
 
@@ -72,13 +72,17 @@ Tests are commands, so a new one still asks first. Choose **Always allow** for t
 
 ## Commands
 
-The agent can run commands in the project folder, such as installing packages, running tests or starting a development server. Commands that keep running show above the message box with a **Stop** button.
+The agent can run commands in the project folder, such as installing packages, running tests or starting a development server. Commands that keep running show above the message box with a **Stop** button. Click one to see its output. A server also has a button with its address, which opens it in the Browser tab.
 
 They run on your computer, or [in Docker](/guides/approvals/#running-commands-in-docker) if you choose that.
 
+## Word and PDF files
+
+The agent can read Word, PDF and spreadsheet files in the project folder, and write new Word (.docx) and PDF files with headings, lists, tables and links, but without images.
+
 ## Python
 
-The agent can run Python to calculate, analyse data or make charts. Python runs in a sandbox without network or disk access. It saves files in the project folder only with your approval in **Asks first**; Undo puts them back.
+In Code, the agent can run Python to calculate, analyse data or make charts. It has numpy, pandas (also for Excel files) and matplotlib; nothing else can be installed. Python runs in a sandbox without network or disk access. It saves files in the project folder only with your approval in **Asks first**; Undo puts them back.
 
 ## Images
 

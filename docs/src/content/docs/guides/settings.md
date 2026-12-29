@@ -57,6 +57,6 @@ A copy that runs from the source code does not update itself.
 
 **Feedback**, above Settings, is for problems and ideas about Gareel itself. Type what happened or what would be better, and choose **Continue on GitHub**. Your browser opens a new issue with your text and the versions of Gareel and Windows. Add a screenshot if you like, and submit it with your GitHub account.
 
-In a chat, `/feedback` with a few words after it does the same, but the AI writes it out for you, in English. It uses the end of the chat to see what you mean, and is told to leave out private details. Check the text in the window before you continue.
+In a chat, `/feedback` with a few words after it does the same, but the AI writes it out for you, in English. For that, your model provider gets your words and the end of the chat, to see what you mean. The AI is told to leave out private details. Check the text in the window before you continue.
 
-Issues are public, so leave out keys and private text. Nothing is sent until you submit it.
+Issues are public, so leave out keys and private text. **Continue on GitHub** already sends the text to GitHub, to fill in the page; the issue is only made when you submit it.

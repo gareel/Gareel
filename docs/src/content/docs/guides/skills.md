@@ -14,12 +14,12 @@ Every chat sees each skill's name and description. The agent loads the full inst
 Open **Skills** in the sidebar:
 
 - **New skill** opens an editor for its `SKILL.md`. It needs a `name` and a `description`; the description tells the agent when to use it.
-- **Add from GitHub** installs a skill from `owner/repo` or a link to a skill folder. You see it before adding it.
+- **Add from GitHub** installs a skill from a public repository: enter `owner/repo` or a link to a skill folder. You see it before adding it.
 - Deleting a skill moves it to the Recycle Bin.
 
 ## Skills for one project
 
-Skills in a project's `.agents/skills` folder apply only to chats in that project. Add one with the **+** on `.agents/skills` in the file panel. A project skill wins over one of yours with the same name.
+Skills in a project's `.agents/skills` folder apply only to chats in that project. Add the first one with the **+** on `.agents/skills` in the file panel. For the next one, choose **New file** and enter `.agents/skills/<name>/SKILL.md`. A project skill wins over one of yours with the same name.
 
 ## Writing a good skill
 

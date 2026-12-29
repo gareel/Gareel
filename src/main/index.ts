@@ -42,7 +42,9 @@ app.whenReady().then(async () => {
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
     titleBarOverlay: overlay(),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f0e0c' : '#fbfaf7'
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f0e0c' : '#fbfaf7',
+    // Electron's spellchecker gets its dictionaries from Google.
+    webPreferences: { spellcheck: false }
   })
   app.on('second-instance', () => {
     if (window.isMinimized()) window.restore()

@@ -1,7 +1,7 @@
 import { ChevronRightIcon, KeyRoundIcon, LaptopIcon, PlugIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { Tip } from '@/components/tip'
 import { useEffect, useMemo, useState } from 'react'
-import { siAnthropic, siOllama } from 'simple-icons'
+import { siAnthropic, siOllama, siOpenrouter } from 'simple-icons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -14,6 +14,7 @@ import { activeProvider, call, isReachable, type Provider, type ProviderType, ty
 import { cn } from '@/lib/utils'
 import { LONG, shortlist, type Model } from './shortlist'
 import { Screen, ScreenSections, ScreenTitle } from './Screen'
+import { services } from './start'
 import { useModels } from './useModels'
 
 type Props = {
@@ -32,6 +33,12 @@ const OllamaLogo = () => (
     <path d={siOllama.path} />
   </svg>
 )
+const OpenRouterLogo = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d={siOpenrouter.path} />
+  </svg>
+)
+const serviceIcon = (name: string) => (name === 'Anthropic' ? AnthropicLogo : name === 'OpenRouter' ? OpenRouterLogo : PlugIcon)
 export const types: Record<ProviderType, { name: string; Icon: React.ComponentType }> = {
   compatible: { name: 'OpenAI-compatible endpoint', Icon: PlugIcon },
   anthropic: { name: 'Anthropic', Icon: AnthropicLogo },
@@ -56,7 +63,9 @@ const hostOf = (url: string): string => {
 // The providers the user set up, each with its models and which of them the chat's model menu shows first.
 // Models on this computer have their own section, without a key. Add API key and Edit open the provider form in a pop-up.
 export function ModelsScreen({ open, settings, onSaved }: Props) {
-  const [section, setSection] = useState<(typeof sections)[number]['value']>('keys')
+  // 'start': nothing is connected yet, so the page asks which way the user wants to go.
+  const [section, setSection] = useState<(typeof sections)[number]['value'] | 'start'>('keys')
+  const [service, setService] = useState(services[0].name)
   const keys = settings?.providers.filter((provider) => provider.type !== 'ollama') ?? []
   // null: no form. 'new': adding. Otherwise the id of the provider being edited.
   const [editing, setEditing] = useState<string | null>(null)
@@ -67,16 +76,19 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
 
   // Opens at the section of the model in use.
   useEffect(() => {
-    if (open) setSection(activeProvider(settings)?.type === 'ollama' ? 'local' : 'keys')
+    if (open) setSection(!settings?.providers.length ? 'start' : activeProvider(settings)?.type === 'ollama' ? 'local' : 'keys')
     setEditing(null)
     setAdding(false)
     setError('')
-  }, [open])
+  }, [open, settings === null])
 
+  const add = (name: string) => (setService(name), setEditing('new'), setError(''))
   async function remove(id: string) {
     try {
-      onSaved(await call<Settings>('/providers/delete', { id }))
+      const next = await call<Settings>('/providers/delete', { id })
+      onSaved(next)
       setEditing(null)
+      if (!next.providers.length) setSection('start')
     } catch (caught) {
       setError(errorOf(caught))
     }
@@ -85,9 +97,9 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   return (
     <Screen open={open}>
       <div className="flex min-h-8 items-center justify-between gap-2">
-        <ScreenTitle>Models</ScreenTitle>
+        <ScreenTitle>{section === 'start' ? 'Connect a model' : 'Models'}</ScreenTitle>
         {section === 'keys' && (
-          <Button onClick={() => (setEditing('new'), setError(''))}>
+          <Button onClick={() => add(services[0].name)}>
             <PlusIcon />
             Add API key
           </Button>
@@ -99,34 +111,39 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
           </Button>
         )}
       </div>
-      <ScreenSections sections={sections} value={section} onChange={(next) => (setSection(next), setError(''))}>
-        {section === 'keys' && keys.length === 0 && <p className="text-sm text-muted-foreground">No API keys yet.</p>}
-        {section === 'keys' && keys.length > 0 && (
-          <div className="divide-y overflow-hidden rounded-md border">
-            {keys.map((provider) => (
-              <ProviderModels
-                key={`${provider.id} ${saves}`}
-                provider={provider}
-                active={provider.id === settings?.active}
-                onSaved={onSaved}
-                action={
-                  <Button size="sm" variant="ghost" onClick={() => (setEditing(provider.id), setError(''))}>
-                    Edit
-                  </Button>
-                }
-              />
-            ))}
-          </div>
-        )}
-        {section === 'local' && settings && <LocalModels settings={settings} onSaved={onSaved} onRemove={remove} adding={adding} onAdding={setAdding} />}
-        {error && <p className="text-sm text-destructive">{error}</p>}
-      </ScreenSections>
+      {section === 'start' ? (
+        <StartGuide onService={add} onLocal={() => setSection('local')} />
+      ) : (
+        <ScreenSections sections={sections} value={section} onChange={(next) => (setSection(next), setError(''))}>
+          {section === 'keys' && keys.length === 0 && <p className="text-sm text-muted-foreground">No API keys yet.</p>}
+          {section === 'keys' && keys.length > 0 && (
+            <div className="divide-y overflow-hidden rounded-md border">
+              {keys.map((provider) => (
+                <ProviderModels
+                  key={`${provider.id} ${saves}`}
+                  provider={provider}
+                  active={provider.id === settings?.active}
+                  onSaved={onSaved}
+                  action={
+                    <Button size="sm" variant="ghost" onClick={() => (setEditing(provider.id), setError(''))}>
+                      Edit
+                    </Button>
+                  }
+                />
+              ))}
+            </div>
+          )}
+          {section === 'local' && settings && <LocalModels settings={settings} onSaved={onSaved} onRemove={remove} adding={adding} onAdding={setAdding} />}
+          {error && <p className="text-sm text-destructive">{error}</p>}
+        </ScreenSections>
+      )}
       <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
         <DialogContent>
           {editing !== null && (
             <ProviderForm
               key={editing}
               provider={keys.find((provider) => provider.id === editing)}
+              service={service}
               onSaved={(next) => {
                 onSaved(next)
                 setSaves(saves + 1)
@@ -139,6 +156,42 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
         </DialogContent>
       </Dialog>
     </Screen>
+  )
+}
+
+// The first screen of a new user: which model to work with. Once one is connected, the chat opens.
+function StartGuide({ onService, onLocal }: { onService: (name: string) => void; onLocal: () => void }) {
+  const choice = (name: string, Icon: React.ComponentType, onClick: () => void, tip?: string) => (
+    <Tip key={name} label={tip}>
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&_svg]:size-4"
+      >
+        <Icon />
+        {name}
+        <ChevronRightIcon className="ml-auto text-muted-foreground" />
+      </button>
+    </Tip>
+  )
+  return (
+    <div className="grid max-w-xl gap-6">
+      <p className="text-sm text-muted-foreground">
+        Gareel needs an AI model to work with. Use one from a provider and pay them for what you use, or run one on this computer for free.
+      </p>
+      <section className="grid gap-3">
+        <h2 className="text-base font-semibold">Use an API key</h2>
+        <div className="divide-y overflow-hidden rounded-md border">
+          {services.map(({ name, keys }) =>
+            choice(name, serviceIcon(name), () => onService(name), keys ? undefined : 'Any service with an OpenAI-compatible API')
+          )}
+        </div>
+      </section>
+      <section className="grid gap-3">
+        <h2 className="text-base font-semibold">Run a model on my computer</h2>
+        <div className="overflow-hidden rounded-md border">{choice('Ollama', OllamaLogo, onLocal)}</div>
+      </section>
+    </div>
   )
 }
 
@@ -411,16 +464,21 @@ function ProviderModels({ provider, active, onSaved, action, again }: ProviderMo
 
 type FormProps = {
   provider: Provider | undefined
+  // The service a new key is for, to start with.
+  service: string
   onSaved: (settings: Settings) => void
   onCancel: () => void
   onDelete?: () => void
 }
 
 // Adds a provider, or edits one. The model list is asked from the provider once there is a key.
-function ProviderForm({ provider, onSaved, onCancel, onDelete }: FormProps) {
-  const [type, setType] = useState<ProviderType>(provider?.type ?? 'compatible')
+function ProviderForm({ provider, service: firstService, onSaved, onCancel, onDelete }: FormProps) {
+  const [service, setService] = useState(services.find((item) => item.name === firstService)!)
+  const type = provider?.type ?? service.type
+  // Only a service Gareel does not know needs its address and a name.
+  const asksURL = provider ? type === 'compatible' : !service.keys
   const [name, setName] = useState(provider?.name ?? '')
-  const [baseURL, setBaseURL] = useState(provider?.baseURL ?? '')
+  const [baseURL, setBaseURL] = useState(provider?.baseURL ?? service.baseURL)
   const [model, setModel] = useState(provider?.model ?? '')
   const [apiKey, setApiKey] = useState('')
   const [models, setModels] = useState<Model[]>([])
@@ -454,13 +512,31 @@ function ProviderForm({ provider, onSaved, onCancel, onDelete }: FormProps) {
   // A saved model that the list does not contain stays selectable.
   const options = model && !models.some((item) => item.id === model) ? [{ id: model, name: model }, ...models] : models
 
+  // A key is never tried at another service than the one it was typed for.
+  function changeService(next: string) {
+    const chosen = services.find((item) => item.name === next)!
+    setService(chosen)
+    setBaseURL(chosen.baseURL)
+    setApiKey('')
+    setModel('')
+  }
+
   // Afterwards the chat's menu picks the model, unless the provider has no list to pick from.
   const asksModel = !provider || (models.length === 0 && modelsNote !== '' && modelsNote !== LOADING)
 
   async function save(event: React.FormEvent) {
     event.preventDefault()
     try {
-      onSaved(await call<Settings>('/providers', { id: provider?.id, type, name, baseURL, model, apiKey: apiKey || undefined }))
+      onSaved(
+        await call<Settings>('/providers', {
+          id: provider?.id,
+          type,
+          name: name || (service.keys && !provider ? service.name : ''),
+          baseURL,
+          model,
+          apiKey: apiKey || undefined
+        })
+      )
     } catch (caught) {
       setError(errorOf(caught))
     }
@@ -473,16 +549,16 @@ function ProviderForm({ provider, onSaved, onCancel, onDelete }: FormProps) {
       </DialogHeader>
       {!provider && (
         <div className="grid gap-2">
-          <Label htmlFor="type">Type</Label>
-          <Select value={type} onValueChange={(value) => setType(value as ProviderType)}>
-            <SelectTrigger id="type" className="w-full">
+          <Label htmlFor="service">Provider</Label>
+          <Select value={service.name} onValueChange={changeService}>
+            <SelectTrigger id="service" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(['compatible', 'anthropic'] as const).map((id) => {
-                const { name, Icon } = types[id]
+              {services.map(({ name }) => {
+                const Icon = serviceIcon(name)
                 return (
-                  <SelectItem key={id} value={id}>
+                  <SelectItem key={name} value={name}>
                     <Icon />
                     {name}
                   </SelectItem>
@@ -492,23 +568,37 @@ function ProviderForm({ provider, onSaved, onCancel, onDelete }: FormProps) {
           </Select>
         </div>
       )}
-      {type === 'compatible' && (
+      {asksURL && (
         <div className="grid gap-2">
           <Label htmlFor="baseURL">Endpoint URL</Label>
           <Input id="baseURL" value={baseURL} onChange={(e) => setBaseURL(e.target.value)} placeholder="https://openrouter.ai/api/v1" />
         </div>
       )}
+      {(provider || asksURL) && (
+        <div className="grid gap-2">
+          <Label htmlFor="name">Name (optional)</Label>
+          <Input
+            id="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={type === 'anthropic' ? 'Anthropic' : hostOf(baseURL) || 'My endpoint'}
+          />
+        </div>
+      )}
       <div className="grid gap-2">
-        <Label htmlFor="name">Name (optional)</Label>
-        <Input
-          id="name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={type === 'anthropic' ? 'Anthropic' : hostOf(baseURL) || 'My endpoint'}
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="apiKey">API key</Label>
+        <div className="flex justify-between gap-4">
+          <Label htmlFor="apiKey">API key</Label>
+          {!provider && service.keys && (
+            <a
+              href={service.keys}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            >
+              Get a key
+            </a>
+          )}
+        </div>
         <Input
           id="apiKey"
           type="password"
