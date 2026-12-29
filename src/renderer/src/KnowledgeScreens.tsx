@@ -340,7 +340,7 @@ function AddFromGitHub({ open, onClose, onAdded }: { open: boolean; onClose: () 
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto [scrollbar-gutter:stable] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{preview ? preview.name : 'Add a skill from GitHub'}</DialogTitle>
           <Tip label={preview?.description} delay={500}>

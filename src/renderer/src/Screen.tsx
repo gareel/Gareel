@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils'
 export function Screen({ open, children }: { open: boolean; children: React.ReactNode }) {
   if (!open) return null
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    // The scrollbar has its own space, on both sides to keep the page centred, so nothing moves when it appears.
+    <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
       <div className="mx-auto grid w-full max-w-5xl grid-cols-1 content-start gap-5 px-6 pb-10 pt-4">{children}</div>
     </div>
   )

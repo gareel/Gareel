@@ -1,4 +1,6 @@
 import { AnthropicLogo, types } from './ModelsScreen'
+import { shortlist, type Model } from './shortlist'
+import { askModels, knownModels, useModels } from './useModels'
 import { Tip } from '@/components/tip'
 import { useChat } from '@ai-sdk/react'
 import {
@@ -53,7 +55,7 @@ import {
   usePromptInputController,
   useProviderAttachments
 } from '@/components/ai-elements/prompt-input'
-import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isComplete, type Provider } from './api'
+import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isReachable, type Provider } from './api'
 import { ParticleField } from './ParticleField'
 import { ToolCall } from './ToolCall'
 import { Processes } from './Processes'
@@ -74,6 +76,9 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -95,8 +100,7 @@ type Props = {
   providers: Provider[]
   provider: Provider | undefined
   onOpenSettings: () => void
-  onModelChange: (model: string) => void
-  onProviderChange: (id: string) => void
+  onModelChange: (providerId: string, model: string) => void
   onSaved: (chats: ChatSummary[]) => void
   onOpenChat: (id: string) => void
   // A new chat in the same place.
@@ -261,72 +265,92 @@ const rememberedAllow = (folder: string): boolean => localStorage.getItem(`allow
 type ModelMenuProps = {
   providers: Provider[]
   provider: Provider | undefined
-  onChange: (model: string) => void
-  onProviderChange: (id: string) => void
+  onChange: (providerId: string, model: string) => void
   onOpenSettings: () => void
 }
 
-// The models of the provider in use, asked for each time the menu opens, and the other providers to switch to.
-function ModelMenu({ providers, provider, onChange, onProviderChange, onOpenSettings }: ModelMenuProps) {
-  const model = provider?.model ?? ''
-  const others = providers.filter((item) => item.id !== provider?.id && isComplete(item))
-  const [models, setModels] = useState<{ id: string; name: string }[]>([])
-  const [note, setNote] = useState('')
+// One provider's models: the shortlist, and the others under "More models".
+function ModelList({ provider, active, onPick }: { provider: Provider; active: boolean; onPick: (model: string) => void }) {
+  const { models, note } = useModels(provider.id)
 
-  function load(open: boolean) {
-    if (!open || !provider) return
-    setNote('Loading models...')
-    call<{ id: string; name: string }[]>('/models', { id: provider.id })
-      .then((list) => {
-        setModels(list)
-        setNote(list.length ? '' : 'The provider returned no models.')
-      })
-      .catch((caught) => {
-        setModels([])
-        setNote(caught instanceof Error ? caught.message : String(caught))
-      })
-  }
-  // The current model stays in the list even when the provider does not report it.
-  const options = model && !models.some((item) => item.id === model) ? [{ id: model, name: model }, ...models] : models
+  // The provider's current model is always in sight, also when the provider does not report it.
+  const { model } = provider
+  const all = model && !models.some((item) => item.id === model) ? [{ id: model, name: model }, ...models] : models
+  const first = shortlist(models, provider)
+  const isFirst = (item: Model) => item.id === model || first.includes(item.id)
+  const more = all.filter((item) => !isFirst(item))
+  const list = (items: Model[]) => (
+    <DropdownMenuRadioGroup value={active ? model : ''} onValueChange={onPick}>
+      {items.map((item) => (
+        <DropdownMenuRadioItem key={item.id} value={item.id}>
+          <span className="truncate">{item.name}</span>
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  )
+  return (
+    <>
+      {note && <p className="px-2 py-1 text-xs text-muted-foreground">{note}</p>}
+      {list(all.filter(isFirst))}
+      {more.length > 0 && (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>More models</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="max-h-80 w-56 max-sm:w-44">{list(more)}</DropdownMenuSubContent>
+        </DropdownMenuSub>
+      )}
+    </>
+  )
+}
+
+// The models to chat with. With several providers set up, each has its own submenu.
+function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuProps) {
+  const usable = providers.filter((item) => item.id === provider?.id || isReachable(item))
+  // The button shows the model's name, which only the provider's list has.
+  const [, setNamed] = useState(false)
+  useEffect(() => {
+    if (provider && !knownModels.has(provider.id))
+      askModels(provider.id).then(
+        () => setNamed(true),
+        () => undefined
+      )
+  }, [provider?.id])
+  const name = knownModels.get(provider?.id ?? '')?.find((item) => item.id === provider?.model)?.name ?? provider?.model
 
   return (
-    <DropdownMenu onOpenChange={load}>
+    <DropdownMenu>
       <Tip label="Choose a model">
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm">
-            {provider?.type === 'anthropic' && model ? <AnthropicLogo /> : <CpuIcon />}
-            <span className="max-w-48 truncate">{model || 'Set up a model'}</span>
+            {provider?.type === 'anthropic' && name ? <AnthropicLogo /> : <CpuIcon />}
+            <span className="max-w-48 truncate">{name || 'Set up a model'}</span>
             <ChevronDownIcon className="text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>
       </Tip>
-      <DropdownMenuContent align="start" className="max-h-80 w-64">
-        <DropdownMenuLabel>{provider?.name ?? 'No provider yet'}</DropdownMenuLabel>
-        {note && <p className="px-2 py-1 text-xs text-muted-foreground">{note}</p>}
-        <DropdownMenuRadioGroup value={model} onValueChange={onChange}>
-          {options.map((item) => (
-            <DropdownMenuRadioItem key={item.id} value={item.id}>
-              <span className="truncate">{item.name}</span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        {others.length > 0 && (
+      <DropdownMenuContent align="start" className="max-h-80 w-56 max-sm:w-44">
+        {usable.length === 1 && (
           <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Switch provider</DropdownMenuLabel>
-            {others.map((item) => {
-              const { Icon } = types[item.type]
-              return (
-                <DropdownMenuItem key={item.id} onSelect={() => onProviderChange(item.id)}>
-                  <Icon />
-                  <span className="truncate">{item.name}</span>
-                  <span className="ml-auto max-w-28 truncate text-xs text-muted-foreground">{item.model}</span>
-                </DropdownMenuItem>
-              )
-            })}
+            <DropdownMenuLabel>{usable[0].name}</DropdownMenuLabel>
+            <ModelList provider={usable[0]} active onPick={(model) => onChange(usable[0].id, model)} />
           </>
         )}
-        <DropdownMenuSeparator />
+        {usable.length > 1 &&
+          usable.map((item) => {
+            const { Icon } = types[item.type]
+            return (
+              <DropdownMenuSub key={item.id}>
+                <DropdownMenuSubTrigger>
+                  <Icon />
+                  <span className="truncate">{item.name}</span>
+                  {item.id === provider?.id && <CheckIcon aria-label="In use" />}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="max-h-80 w-56 max-sm:w-44">
+                  <ModelList provider={item} active={item.id === provider?.id} onPick={(model) => onChange(item.id, model)} />
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )
+          })}
+        {usable.length > 0 && <DropdownMenuSeparator />}
         <DropdownMenuItem onSelect={onOpenSettings}>
           <SettingsIcon />
           Models...
@@ -384,7 +408,6 @@ export function Chat({
   provider,
   onOpenSettings,
   onModelChange,
-  onProviderChange,
   onSaved,
   onOpenChat,
   onClear,
@@ -828,7 +851,7 @@ export function Chat({
         </DropdownMenu>
       )}
       {folder && <AllowedCommands folder={folder} docker={docker} open={showAllowed} onOpenChange={setShowAllowed} />}
-      <ModelMenu providers={providers} provider={provider} onChange={onModelChange} onProviderChange={onProviderChange} onOpenSettings={onOpenSettings} />
+      <ModelMenu providers={providers} provider={provider} onChange={onModelChange} onOpenSettings={onOpenSettings} />
       {latestUsage?.window && latestUsage.context ? (
         <Context
           usedTokens={latestUsage.context}

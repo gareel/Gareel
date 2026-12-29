@@ -175,11 +175,8 @@ export default function App() {
   }, [])
 
   // Switching model from the input saves it as the provider's model, like Settings does.
-  async function changeModel(model: string) {
-    if (!settings?.active) return
-    setSettings(await call<Settings>('/providers', { id: settings.active, model }))
-  }
-  async function changeProvider(id: string) {
+  async function changeModel(id: string, model: string) {
+    await call('/providers', { id, model })
     setSettings(await call<Settings>('/settings', { active: id }))
   }
 
@@ -611,7 +608,6 @@ export default function App() {
                 provider={activeProvider(settings)}
                 onOpenSettings={() => setScreen('models')}
                 onModelChange={changeModel}
-                onProviderChange={changeProvider}
                 onSaved={setChats}
                 mode={mode}
                 projects={recentProjects}

@@ -8,7 +8,7 @@ export const startAccent: 'amber' | 'blue' = params.get('accent') === 'blue' ? '
 
 export type ProviderType = 'compatible' | 'anthropic'
 // One configured provider. The key itself never reaches the window, only whether one is saved.
-export type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; hasKey: boolean }
+export type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; hasKey: boolean; shortlist?: string[] }
 // Gareel's own version, and where a newer one is: see src/main/update.ts.
 export type Update = { current: string; state: 'off' | 'latest' | 'checking' | 'downloading' | 'ready' | 'failed'; next?: string }
 export type ResponseStyle = 'normal' | 'concise' | 'detailed'
@@ -29,9 +29,9 @@ export type Settings = {
 
 export const activeProvider = (settings: Settings | null): Provider | undefined => settings?.providers.find((provider) => provider.id === settings.active)
 
-// True when a provider has everything a chat needs.
-export const isComplete = (provider: Provider | undefined): boolean =>
-  !!provider && provider.model !== '' && provider.hasKey && (provider.type === 'anthropic' || provider.baseURL !== '')
+// True when a provider can be asked for its models, and when it has everything a chat needs.
+export const isReachable = (provider: Provider): boolean => provider.hasKey && (provider.type === 'anthropic' || provider.baseURL !== '')
+export const isComplete = (provider: Provider | undefined): boolean => !!provider && provider.model !== '' && isReachable(provider)
 export const isReady = (settings: Settings): boolean => isComplete(activeProvider(settings))
 // running: a reply is being written, also when the chat is not open. waiting: it needs an approval.
 export type ChatSummary = { id: string; title: string; folder: string | null; updatedAt: number; running: boolean; waiting: boolean }

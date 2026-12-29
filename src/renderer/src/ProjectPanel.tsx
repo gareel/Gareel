@@ -182,7 +182,7 @@ export function ProjectPanel({
       {/* A right-click below the rows acts on the project folder itself. */}
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <div className="min-h-0 flex-1 overflow-y-auto pb-2 text-sm">
+          <div className="min-h-0 flex-1 overflow-y-auto pb-2 [scrollbar-gutter:stable] text-sm">
             {creating && (
               <NameField
                 key={String(creating.dir)}

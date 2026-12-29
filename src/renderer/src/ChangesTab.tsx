@@ -106,7 +106,7 @@ export function ChangesTab({
   const canPush = !!git?.push && (git.push.unsent !== 0 || !!git.push.pullRequest)
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
+    <div className="min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
       {git && folder && (git.files.length > 0 || canPush) && (
         <CommitBar key={folder} folder={folder} git={git} paths={picked} onDone={() => (setTicked({}), setTick((n) => n + 1))} />
       )}
