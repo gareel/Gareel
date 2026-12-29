@@ -79,6 +79,7 @@ test('works before the first commit, and is off without a repository', async () 
   rmSync(none, { recursive: true })
 })
 
+// Runs git many times, which can take longer than the usual 5 seconds on GitHub.
 test('pushes the branch, then offers a pull request', async () => {
   const remote = realpathSync.native(mkdtempSync(join(tmpdir(), 'gareel remote ')))
   try {
@@ -113,7 +114,7 @@ test('pushes the branch, then offers a pull request', async () => {
   } finally {
     rmSync(remote, { recursive: true, force: true })
   }
-})
+}, 30_000)
 
 test('the pull request page, for GitHub only and without a key in the address', () => {
   const page = 'https://github.com/acme/my.shop/pull/new/main'
