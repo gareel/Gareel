@@ -9,7 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { MessageResponse } from '@/components/ai-elements/message'
 import { Confirmation, ConfirmationAction, ConfirmationActions } from '@/components/ai-elements/confirmation'
 import { Shimmer } from '@/components/ai-elements/shimmer'
-import { Elapsed, HelperStep, TodoStep } from './AgentWork'
+import { HelperStep, TodoStep } from './AgentWork'
 
 type Part = ToolUIPart | DynamicToolUIPart
 type Replacement = { oldText?: string; newText?: string }
@@ -221,7 +221,6 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
           {summary && <span className="truncate font-mono text-xs">{summary}</span>}
           {input.note && <span className="truncate text-xs">{input.note}</span>}
           {writing && <span className="shrink-0 text-xs whitespace-nowrap tabular-nums">{writing === 1 ? '1 line' : `${writing} lines`}</span>}
-          {running && <Elapsed />}
           {lines && (
             <span className="font-mono text-xs tabular-nums">
               <span className="text-green-500">+{lines.added}</span> <span className="text-red-500">-{lines.removed}</span>
