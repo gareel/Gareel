@@ -23,6 +23,7 @@ test('a message that is a command, and one that only looks like it', () => {
   expect(commandIn('/clear ')).toEqual({ name: 'clear', text: '' })
   expect(commandIn('/plan')).toEqual({ name: 'plan', text: '' })
   expect(commandIn('/plan add a login\npage')).toEqual({ name: 'plan', text: 'add a login\npage' })
+  expect(commandIn('/feedback the timer jumps')).toEqual({ name: 'feedback', text: 'the timer jumps' })
   for (const text of ['/clear the table', '/planning', '/release-notes', 'then /compact']) expect(commandIn(text), text).toBeNull()
 })
 

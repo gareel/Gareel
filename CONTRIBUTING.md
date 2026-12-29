@@ -4,6 +4,14 @@ Every change reaches `main` through a branch and a pull request, including the m
 
 For anything bigger than a small fix, open an issue first, so we agree on the idea before you build it.
 
+## Report a problem or an idea
+
+Choose **Feedback** in Gareel, or [open an issue](https://github.com/gareel/Gareel/issues/new) on GitHub.
+
+- One problem or idea per issue.
+- Say what you saw and what you expected. A screenshot helps.
+- Issues are public, so leave out keys and private text. Report a security problem [privately](SECURITY.md).
+
 ## Set up
 
 Follow [Run it from source](README.md#run-it-from-source) in the README.

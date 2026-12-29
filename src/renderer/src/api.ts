@@ -23,6 +23,8 @@ export type Settings = {
   notifications: boolean
   // Whether commands run in Docker, and in which image.
   docker: { on: boolean; image: string }
+  // The versions of Gareel and Windows, for feedback.
+  about: string
 }
 
 export const activeProvider = (settings: Settings | null): Provider | undefined => settings?.providers.find((provider) => provider.id === settings.active)

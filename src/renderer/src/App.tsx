@@ -13,6 +13,7 @@ import {
   MessageSquareIcon,
   PanelRightIcon,
   PlusIcon,
+  MegaphoneIcon,
   RefreshCwIcon,
   SettingsIcon,
   SquarePenIcon,
@@ -57,6 +58,7 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { Feedback } from './Feedback'
 import { ModelsScreen } from './ModelsScreen'
 import { SettingsScreen } from './SettingsScreen'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -376,6 +378,9 @@ export default function App() {
     </SidebarMenuItem>
   )
 
+  const [feedback, setFeedback] = useState(false)
+  const [feedbackAsked, setFeedbackAsked] = useState<{ chatId: string; note: string }>()
+
   // The sidebar's footer: each item opens its own screen.
   type ScreenItem = { id: ScreenId; label: string; Icon: React.ComponentType }
   const agentItems: ScreenItem[] = [
@@ -520,6 +525,12 @@ export default function App() {
               </SidebarMenuItem>
             )}
             <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Feedback" onClick={() => setFeedback(true)}>
+                <MegaphoneIcon />
+                Feedback
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
               <SidebarMenuButton tooltip="Settings" isActive={screen === 'settings'} onClick={() => setScreen('settings')}>
                 <SettingsIcon />
                 Settings
@@ -528,6 +539,8 @@ export default function App() {
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
+
+      <Feedback about={settings?.about ?? ''} open={feedback} onOpenChange={setFeedback} asked={feedbackAsked} />
 
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
@@ -607,6 +620,10 @@ export default function App() {
                 undoRef={undoRef}
                 onShowBrowser={() => setPaneTab('browser')}
                 onClear={clearChat}
+                onFeedback={(note) => {
+                  if (note) setFeedbackAsked({ chatId: chat.id, note })
+                  setFeedback(true)
+                }}
                 onOpenChat={async (id) => {
                   setSelected([])
                   openChat(await call<OpenChat>(`/chats/${id}`))
