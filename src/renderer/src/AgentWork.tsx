@@ -36,16 +36,14 @@ function latestTodos(messages: UIMessage[]): Todo[] | null {
   return null
 }
 
-// How long something has been going on, from the third second on: a moving number shows that it is not stuck.
-// since: when it began; without it, when this first showed.
-export function Elapsed({ since }: { since?: number }) {
-  const [shown] = useState(Date.now)
+// How long the reply has been going on, from the third second on: a moving number shows that it is not stuck.
+export function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
-  const seconds = Math.floor((now - (since ?? shown)) / 1000)
+  const seconds = Math.floor((now - since) / 1000)
   if (seconds < 3) return null
   return (
     <span className="shrink-0 text-xs whitespace-nowrap tabular-nums">

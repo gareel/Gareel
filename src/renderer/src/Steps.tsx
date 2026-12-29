@@ -31,6 +31,7 @@ import { MessageResponse } from '@/components/ai-elements/message'
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { cn } from '@/lib/utils'
 import { Elapsed, HelperIcon, TodoIcon } from './AgentWork'
 
 type Part = UIMessage['parts'][number]
@@ -76,36 +77,28 @@ export const isWork = (part: Part): boolean => isToolUIPart(part) || part.type =
 
 // One thought: a single line that opens on click. Opening by itself would push the answer around,
 // and some models send a whole thought at once, just before they answer.
-// While it thinks, the line shows for how long and its last whole sentence, so the user sees that it moves.
 function Thought({ part }: { part: ReasoningUIPart }) {
-  const sentence = part.text
-    .split(/(?<=[.!?:])\s+|\n+/)
-    .slice(0, -1)
-    .map((line) => line.replace(/[*#`]/g, '').trim())
-    .findLast(Boolean)
   return (
     <Reasoning isStreaming={part.state === 'streaming'} defaultOpen={false} className="mb-0">
       {/* The step already shows the brain icon. */}
       <ReasoningTrigger
         className="w-fit max-w-full [&>svg]:shrink-0 [&>svg:first-child]:hidden"
-        getThinkingMessage={(streaming, seconds) =>
-          streaming ? (
-            <>
-              <Shimmer as="span" duration={1.5}>
-                Thinking…
-              </Shimmer>
-              <Elapsed />
-              {sentence && <span className="truncate text-xs">{sentence}</span>}
-            </>
-          ) : (
-            <span>{seconds ? `Thought for ${seconds === 1 ? 'a second' : `${seconds} seconds`}` : 'Thought'}</span>
-          )
-        }
+        getThinkingMessage={(_, seconds) => <span>{seconds ? `Thought for ${seconds === 1 ? 'a second' : `${seconds} seconds`}` : 'Thought'}</span>}
       />
       {part.text.trim() && <ReasoningContent className="mt-2">{part.text}</ReasoningContent>}
     </Reasoning>
   )
 }
+
+const isThinking = (part: Part): part is ReasoningUIPart => part.type === 'reasoning' && part.state === 'streaming'
+
+// The last whole sentence of a thought being written, so the user sees that it moves.
+const lastSentence = (text: string): string | undefined =>
+  text
+    .split(/(?<=[.!?:])\s+|\n+/)
+    .slice(0, -1)
+    .map((line) => line.replace(/[*#`]/g, '').trim())
+    .findLast(Boolean)
 
 // Text after the last step is a short note before the next step, or the answer. It counts as the answer
 // once it is longer than a note or has a second paragraph or a list.
@@ -184,7 +177,8 @@ function Folded({ parts, children }: { parts: Part[]; children: ReactNode }) {
 function Step({ part, tool }: { part: Part; tool: Props['tool'] }) {
   if (isToolUIPart(part))
     return <ChainOfThoughtStep icon={iconFor(getToolName(part))} status={part.state.startsWith('output-') ? 'complete' : 'active'} label={tool(part)} />
-  if (part.type === 'reasoning') return <ChainOfThoughtStep icon={BrainIcon} label={<Thought part={part} />} />
+  // A thought being written is the header's line. It is here already, unseen, so it knows how long it took.
+  if (part.type === 'reasoning') return <ChainOfThoughtStep icon={BrainIcon} label={<Thought part={part} />} hidden={isThinking(part)} />
   if (part.type === 'text')
     return <ChainOfThoughtStep icon={MessageSquareIcon} label={<MessageResponse className="text-muted-foreground">{part.text}</MessageResponse>} />
   return <ChainOfThoughtStep icon={ListChecksIcon} label={<span className="text-muted-foreground">Gareel asked it to check the result</span>} />
@@ -202,14 +196,19 @@ export function Steps({ parts, active, since, answering, tool }: Props) {
   const [open, setOpen] = useState(unfolded)
   useEffect(() => setOpen(unfolded), [unfolded])
   const tools = parts.filter(isToolUIPart).length
+  const rows = rowsOf(parts, active)
+  const thought = active ? parts.findLast(isThinking) : undefined
+  const sentence = thought && lastSentence(thought.text)
+  // One line says what goes on now; below it is only what was done and the step that runs.
   const title = waiting ? (
     'Waiting for your approval'
   ) : active || approved ? (
     <span className="flex items-center gap-2">
       <Shimmer as="span" duration={1.5}>
-        Working…
+        {thought ? 'Thinking…' : 'Working…'}
       </Shimmer>
       {active && since && <Elapsed since={since} />}
+      {sentence && <span className="truncate text-xs">{sentence}</span>}
     </span>
   ) : tools ? (
     `Used ${tools} tool${tools === 1 ? '' : 's'}`
@@ -219,9 +218,13 @@ export function Steps({ parts, active, since, answering, tool }: Props) {
 
   return (
     <ChainOfThought open={open} onOpenChange={setOpen} className="max-w-none space-y-0">
-      <ChainOfThoughtHeader className="w-fit">{title}</ChainOfThoughtHeader>
+      <ChainOfThoughtHeader
+        className={cn('w-fit max-w-full [&>span]:min-w-0 [&>svg]:shrink-0', rows.every((row) => isThinking(row.parts[0])) && '[&>svg:last-child]:hidden')}
+      >
+        {title}
+      </ChainOfThoughtHeader>
       <ChainOfThoughtContent className="pt-3">
-        {rowsOf(parts, active).map((row) =>
+        {rows.map((row) =>
           row.folded ? (
             <ChainOfThoughtStep
               key={row.key}
