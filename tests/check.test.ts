@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { callsBefore, callsOf, reminder, sentMeanwhile, unchecked, wasReminded } from '../src/main/check'
+import { callsBefore, callsOf, reminder, sentMeanwhile, tasksReminder, taskWatch, unchecked, wasReminded } from '../src/main/check'
 
 const write = (path: string) => ({ name: 'write', input: { path } })
 const use = (name: string, input: object = {}) => ({ name, input })
@@ -41,4 +41,26 @@ test('a reply that had its reminder is known', () => {
   expect(wasReminded({ role: 'assistant', parts: [sent('Also do b')] })).toBe(false)
   expect([sent(reminder(['a.ts'])), sent('Also do b')].map(sentMeanwhile)).toEqual(['', 'Also do b'])
   expect(wasReminded({ role: 'assistant', parts: [{ type: 'text' }] })).toBe(false)
+})
+
+test('a forgotten task list is noticed after five steps, and again after five more', () => {
+  const list = (...states: string[]) => [{ name: 'todo', input: { items: states.map((status) => ({ text: 'x', status })) } }]
+  const write = [{ name: 'write', input: { path: 'a.ts' } }]
+  const run = (watch: ReturnType<typeof taskWatch>, steps: number) => Array.from({ length: steps }, () => watch(write))
+  const watch = taskWatch()
+  expect(run(watch, 6)).not.toContain(true)
+  watch(list('doing', 'todo'))
+  expect(run(watch, 10)).toEqual([false, false, false, false, true, false, false, false, false, true])
+  run(watch, 4)
+  watch(list('done', 'doing'))
+  expect(run(watch, 4)).not.toContain(true)
+  watch(list('done', 'done'))
+  expect(run(watch, 9)).not.toContain(true)
+  // Going on after an approval, with the list from before it.
+  const before = { role: 'assistant', parts: [{ type: 'tool-todo', input: list('doing')[0].input }, ...Array(3).fill({ type: 'tool-write', input: {} })] }
+  expect(run(taskWatch(before), 2)).toEqual([false, true])
+  // It is hidden from the user, and is not the reminder to check the work.
+  const part = { type: 'steering-message', parts: [{ type: 'text', text: tasksReminder }] }
+  expect(sentMeanwhile(part)).toBe('')
+  expect(wasReminded({ role: 'assistant', parts: [part] })).toBe(false)
 })

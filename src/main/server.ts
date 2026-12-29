@@ -10,7 +10,7 @@ import { createAgentUIStream, generateText, isStepCount, tool, ToolLoopAgent, ty
 import { z } from 'zod'
 import { app, clipboard, dialog, safeStorage, shell } from 'electron'
 import { loadAppearance, saveAppearance } from './appearance'
-import { chatFile, closeOpenCalls, listChats, loadChat, renameChat, saveChat, searchChats, type Chat } from './chats'
+import { chatFile, closeOpenCalls, hasTitle, listChats, loadChat, renameChat, saveChat, searchChats, type Chat } from './chats'
 import { allowCommand, removeRule, ruleFor, rulesFor } from './allowed'
 import { compactIfFull, visible } from './compaction'
 import { checkForUpdate, restartToUpdate, updateState } from './update'
@@ -18,7 +18,7 @@ import { ASSUMED_WINDOW, withRoom, type Limit } from './room'
 import { withSight, type Sight } from './vision'
 import { gitCommit, gitFile, gitPush, gitState } from './git'
 import { lookOnly, lookOnlyApproval, PLAN_TOOL, planGuidance, planTool } from './plan'
-import { callsBefore, callsOf, reminder, sentMeanwhile, unchecked, wasReminded } from './check'
+import { callsBefore, callsOf, reminder, sentMeanwhile, tasksReminder, taskWatch, unchecked, wasReminded } from './check'
 import { notifyEnded } from './notify'
 import { chatsChanged, chatsVersion, dropRun, followRun, isRunning, readyForRun, runMessages, startRun, steerRun, stopRun, type Run } from './runs'
 import { writeSafely } from './save'
@@ -297,7 +297,8 @@ async function nameChat(id: string, model: LanguageModel, firstText: string): Pr
     .split('\n')[0]
     .replace(/^["'#*\s]+|["'.*\s]+$/g, '')
     .slice(0, 60)
-  if (!name) return
+  // The chat can have been emptied since.
+  if (!name || !loadChat(id).messages.length) return
   renameChat(id, name)
   chatsChanged()
 }
@@ -494,7 +495,7 @@ type ChatRequest = { id: string; messages: any[]; folder?: string | null; allowE
 // so it reaches the chat also when the user has gone elsewhere.
 async function startReply(input: ChatRequest): Promise<void> {
   await readyForRun(input.id)
-  const isNew = !existsSync(chatFile(input.id))
+  const isNew = !hasTitle(input.id)
   const body = { ...input, messages: closeOpenCalls(input.messages) }
   saveChat(body.id, {
     folder: body.folder || null,
@@ -559,6 +560,16 @@ async function compactChat(id: string): Promise<any[]> {
   const changed = now.map((message) => (message === last ? { ...last, metadata: { ...last.metadata, compaction } } : message))
   saveChat(id, { messages: changed })
   return changed
+}
+
+// /clear: empties a chat, which keeps its place, folder and approval choice. As with a deleted chat, the old one goes to the Recycle Bin.
+async function clearChat(id: string): Promise<void> {
+  if (isRunning(id)) throw new Error('Wait until the reply is done, then clear the chat.')
+  const { folder, allowEdits, plan } = loadChat(id)
+  await shell.trashItem(chatFile(id))
+  rmSync(undoDir(id), { recursive: true, force: true })
+  removePinned(id)
+  saveChat(id, { title: '', folder, allowEdits, plan, messages: [] })
 }
 
 async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<ReadableStream<UIMessageChunk>> {
@@ -690,10 +701,14 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
   // One reminder per reply, also when it goes on after an approval.
   const calls = callsBefore(body.messages.at(-1))
   let reminded = wasReminded(body.messages.at(-1))
+  const tasksForgotten = taskWatch(body.messages.at(-1))
   return createAgentUIStream({
     agent,
     experimental_steering: run.steering,
     onStepEnd: (step) => {
+      // Not when a call waits for the user: the reply stops there.
+      const forgotten = tasksForgotten(step.toolCalls.map((call) => ({ name: call.toolName, input: call.input })))
+      if (forgotten && step.toolResults.length === step.toolCalls.length) void run.steering.steer(tasksReminder)
       calls.push(...callsOf(step))
       const files = unchecked(calls)
       if (reminded || step.toolCalls.length || step.finishReason !== 'stop' || !files.length) return
@@ -712,7 +727,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     // state: 'working' until the reply ends by itself, so one that was cut off can be told from a finished one;
     // 'limit' when it ended because it ran out of steps.
     messageMetadata: ({ part }) => {
-      if (part.type === 'start') return { state: 'working' }
+      if (part.type === 'start') return { state: 'working', started: Date.now() }
       if (part.type === 'finish-step') {
         steps++
         lastStep = (part.usage.inputTokens ?? 0) + (part.usage.outputTokens ?? 0)
@@ -927,6 +942,11 @@ export async function startServer(): Promise<{ port: number; token: string }> {
       if (route === 'POST /chats/copy') {
         const { ids }: { ids: string[] } = await readJson(req)
         clipboard.writeText(ids.map((id) => chatAsText(loadChat(id))).join('\n\n---\n\n'))
+        return json(200, chatList())
+      }
+      const [, clearId] = (req.method === 'POST' && req.url?.match(/^\/chats\/([^/]+)\/clear$/)) || []
+      if (clearId) {
+        await clearChat(clearId)
         return json(200, chatList())
       }
       const [, compactId] = (req.method === 'POST' && req.url?.match(/^\/chats\/([^/]+)\/compact$/)) || []

@@ -2,9 +2,9 @@
 
 export type Command = 'clear' | 'compact' | 'plan'
 export const COMMANDS: { name: Command; note: string }[] = [
-  { name: 'clear', note: 'Start a new chat here; this one stays in the list' },
   { name: 'compact', note: 'Summarise the chat for the model, to make room' },
-  { name: 'plan', note: 'Plan before changing anything; again to stop' }
+  { name: 'plan', note: 'Plan before changing anything; again to stop' },
+  { name: 'clear', note: 'Empty this chat; the messages go to the Recycle Bin' }
 ]
 
 // A message that is a command. Only /plan takes text after it: the task to plan.

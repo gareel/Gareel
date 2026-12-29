@@ -50,7 +50,7 @@ The **Changes** tab of the control pane lists every file this chat changed, as o
 
 ### Planning first
 
-Type `/plan` in the message box, alone or with a task after it. The agent then only looks around and shows a plan. Nothing changes until you choose **Start**. Type `/plan` again to stop planning.
+Type `/plan` in the message box, alone or with a task after it. The agent then only looks around and shows a plan. Nothing changes until you choose **Start**. The message box shows **Plan mode** meanwhile; click it, or type `/plan` again, to stop planning.
 
 While planning, the agent reads files, searches and reads web pages. Changing files, running commands, using connectors and clicking on web pages are blocked. To change the plan, type what should be different, or choose **Keep planning**. **Start** ends planning, and the approval mode applies again: **Asks first** or **Changes allowed**.
 
@@ -88,7 +88,7 @@ This needs a model that can see images. With a model that cannot, the agent is t
 
 ## The task list
 
-For work with several steps, the agent keeps a task list. It shows above the message box while items are open, with the item in progress highlighted.
+For work with several steps, the agent keeps a task list. It shows above the message box while the agent works, with the item in progress highlighted. When the agent forgets to update it, Gareel reminds it.
 
 ## Helpers
 

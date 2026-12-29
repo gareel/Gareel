@@ -22,12 +22,37 @@ type Part = ToolUIPart | DynamicToolUIPart
 type Todo = { text: string; status: 'todo' | 'doing' | 'done' }
 type Progress = { steps: { tool: string; detail: string }[]; text?: string; done: boolean; error?: string }
 
-// The newest list the agent sent in this chat.
+// The newest list the agent sent in this chat, while the reply it belongs to goes on or stopped halfway.
+// Once that reply is finished the list has done its work, also when the agent did not tick off the last items.
 function latestTodos(messages: UIMessage[]): Todo[] | null {
   for (const message of [...messages].reverse())
     for (const part of [...message.parts].reverse())
-      if (isToolUIPart(part) && getToolName(part) === 'todo' && part.input) return ((part.input as { items?: Todo[] }).items ?? null) as Todo[] | null
+      if (isToolUIPart(part) && getToolName(part) === 'todo' && part.input) {
+        const state = (message.metadata as { state?: string } | undefined)?.state
+        const waits = message.parts.some((item) => isToolUIPart(item) && (item.state === 'approval-requested' || item.state === 'approval-responded'))
+        if (state !== 'working' && state !== 'limit' && !waits) return null
+        return (part.input as { items?: Todo[] }).items ?? null
+      }
   return null
+}
+
+// How long something has been going on, from the third second on: a moving number shows that it is not stuck.
+// since: when it began; without it, when this first showed.
+export function Elapsed({ since }: { since?: number }) {
+  const [shown] = useState(Date.now)
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const seconds = Math.floor((now - (since ?? shown)) / 1000)
+  if (seconds < 3) return null
+  return (
+    <span className="shrink-0 text-xs whitespace-nowrap tabular-nums">
+      {seconds >= 60 && `${Math.floor(seconds / 60)}m `}
+      {seconds % 60}s
+    </span>
+  )
 }
 
 // Above the message box while the list has open items, so the user sees where the work is.

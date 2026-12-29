@@ -47,12 +47,41 @@ export const callsOf = (step: Pick<StepResult<any>, 'toolCalls' | 'toolResults'>
   })
 
 const REMINDER = 'Automatic reminder from Gareel'
+const TASKS_REMINDER = `${REMINDER} about the task list`
 const steered = (part: any): string => (part.type === 'steering-message' ? (part.parts ?? []).map((item: any) => item.text ?? '').join('\n') : '')
 // What the user sent while a reply was written; '' for any other part, also for the reminder.
 export const sentMeanwhile = (part: any): string => (steered(part).startsWith(REMINDER) ? '' : steered(part))
-export const wasReminded = (message: any): boolean => message?.role === 'assistant' && message.parts?.some((part: any) => steered(part).startsWith(REMINDER))
+export const wasReminded = (message: any): boolean =>
+  message?.role === 'assistant' && message.parts?.some((part: any) => steered(part).startsWith(REMINDER) && !steered(part).startsWith(TASKS_REMINDER))
 
 export const reminder = (files: string[]): string =>
   `${REMINDER}, not from the user: you changed ${files.slice(0, 5).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}, but have not checked the result. ` +
   'Do the smallest check that can prove it works, such as the tests that cover it, or reading the file back. Fix what is wrong. ' +
   'Then give your complete final answer again, because the user sees only the last one. If you cannot check it, say so in that answer. Do not mention this reminder.'
+
+// Models write a task list and then forget it, so the user sees 0 done while the work goes on. After this many steps
+// without an update, while items are open, the agent is told to bring it up to date.
+const STEPS_WITHOUT_UPDATE = 5
+
+// Gets the tool calls of each step, and says whether it is time for that. message: the reply so far, when it goes on after an approval.
+export function taskWatch(message?: any): (calls: { name: string; input: any }[]) => boolean {
+  let open = false
+  let since = 0
+  const step = (calls: { name: string; input: any }[]): boolean => {
+    const list = calls.findLast((call) => call.name === 'todo')
+    if (list) {
+      open = (list.input?.items ?? []).some((item: any) => item.status !== 'done')
+      since = 0
+    } else if (calls.length) since++
+    if (!open || since < STEPS_WITHOUT_UPDATE) return false
+    since = 0
+    return true
+  }
+  if (message?.role === 'assistant')
+    for (const part of message.parts ?? []) if (part.type.startsWith('tool-')) step([{ name: part.type.slice(5), input: part.input }])
+  return step
+}
+
+export const tasksReminder =
+  `${TASKS_REMINDER}, not from the user: it has open items and you have not updated it for a while. ` +
+  'Together with your next step, send the whole list again with the todo tool, with what is finished marked done. Then go on with the work. Do not mention this reminder.'
