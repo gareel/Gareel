@@ -627,29 +627,27 @@ export function Chat({
   // Nothing below it moves, so the question and the animation stay in place when switching between Chat and Code.
   const projectPicker = mode === 'work' && (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="mb-4 h-14 w-72 max-w-full shrink-0 justify-start gap-3 px-4">
-          <FolderIcon className="size-5" />
-          <span className="min-w-0 flex-1 text-left">
-            <span className="block truncate">{folder ? folderName(folder) : 'Choose a project'}</span>
-            <span className="block truncate text-xs font-normal text-muted-foreground">{folder ?? 'The folder the agent works in'}</span>
-          </span>
-          <ChevronDownIcon className="text-muted-foreground" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-80 max-w-[calc(100vw-2rem)]">
+      <Tip label={folder} delay={500}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" className="mb-4 h-11 w-72 max-w-full shrink-0 justify-start gap-3 px-4">
+            <FolderIcon className="size-5" />
+            <span className="min-w-0 flex-1 truncate text-left">{folder ? folderName(folder) : 'Choose a project'}</span>
+            <ChevronDownIcon className="text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+      </Tip>
+      <DropdownMenuContent className="w-72 max-w-[calc(100vw-2rem)]">
         {projects.length > 0 && (
           <>
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Recent projects</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={folder ?? ''} onValueChange={chooseFolder}>
               {projects.slice(0, 8).map((project) => (
-                <DropdownMenuRadioItem key={project} value={project} className="items-start">
-                  <FolderIcon className="mt-0.5" />
-                  <div className="min-w-0">
-                    <div className="truncate">{folderName(project)}</div>
-                    <div className="truncate text-xs text-muted-foreground">{project}</div>
-                  </div>
-                </DropdownMenuRadioItem>
+                <Tip key={project} label={project} side="right" delay={500}>
+                  <DropdownMenuRadioItem value={project}>
+                    <FolderIcon />
+                    <span className="truncate">{folderName(project)}</span>
+                  </DropdownMenuRadioItem>
+                </Tip>
               ))}
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />

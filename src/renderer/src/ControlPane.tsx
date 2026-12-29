@@ -96,13 +96,12 @@ export function ControlPane({
       {shown === null && (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-auto p-4">
           {START.map(({ tab, Icon, name, note }) => (
-            <Button key={tab} variant="outline" className="h-14 w-72 max-w-full shrink-0 justify-start gap-3 px-4" onClick={() => onTab(tab)}>
-              <Icon className="size-5" />
-              <span className="min-w-0 flex-1 text-left">
-                <span className="block truncate">{name}</span>
-                <span className="block truncate text-xs font-normal text-muted-foreground">{note}</span>
-              </span>
-            </Button>
+            <Tip key={tab} label={note} delay={500}>
+              <Button variant="outline" className="h-11 w-72 max-w-full shrink-0 justify-start gap-3 px-4" onClick={() => onTab(tab)}>
+                <Icon className="size-5" />
+                {name}
+              </Button>
+            </Tip>
           ))}
         </div>
       )}
