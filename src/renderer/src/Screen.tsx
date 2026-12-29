@@ -20,7 +20,7 @@ export const ScreenFooter = ({ className, children }: { className?: string; chil
   <div className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}>{children}</div>
 )
 
-// A screen in sections: a nav on the left (on top on a narrow window) and the chosen section beside it, as in Settings.
+// A screen in sections: a nav on the left (on top on a narrow window) and the chosen section beside it, under its name, as in Settings.
 export function ScreenSections<T extends string>({
   sections,
   value,
@@ -48,7 +48,10 @@ export function ScreenSections<T extends string>({
           </Button>
         ))}
       </nav>
-      <div className="grid min-w-0 flex-1 content-start gap-5">{children}</div>
+      <div className="grid min-w-0 flex-1 content-start gap-3">
+        <h2 className="text-base font-semibold">{sections.find((section) => section.value === value)?.label}</h2>
+        {children}
+      </div>
     </div>
   )
 }

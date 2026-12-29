@@ -39,7 +39,7 @@ These are guardrails against mistakes, not a sandbox. For that, run commands in 
 
 ### Running commands in Docker
 
-If you have [Docker](https://docs.docker.com/get-started/get-docker/), open **Settings**, then **Commands**, and choose **In Docker**. Each command then runs in a Linux container of its own, which is removed afterwards.
+If you have [Docker](https://docs.docker.com/get-started/get-docker/), open **Settings**, then **Commands**, and set **Run commands** to **In Docker**. Each command then runs in a Linux container of its own, which is removed afterwards.
 
 | | On this computer | In Docker |
 | --- | --- | --- |
