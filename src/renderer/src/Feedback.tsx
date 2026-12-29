@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { call } from './api'
 import { feedbackLink } from './issue'
+import { errorOf } from './text'
 
 type Props = {
   // The versions, for the last line of the issue.
@@ -30,7 +31,7 @@ export function Feedback({ about, open, onOpenChange, asked }: Props) {
       .then(
         (draft) => latest && setText(draft.text),
         // Without a model that works, the user's own words are still good feedback.
-        (caught) => latest && setError(`The AI could not write it out: ${caught instanceof Error ? caught.message : String(caught)}`)
+        (caught) => latest && setError(`The AI could not write it out: ${errorOf(caught)}`)
       )
       .finally(() => latest && setWriting(false))
     return () => void (latest = false)

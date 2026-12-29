@@ -7,6 +7,7 @@ import { MessageResponse } from '@/components/ai-elements/message'
 import { Tip } from '@/components/tip'
 import { Button } from '@/components/ui/button'
 import { call } from './api'
+import { errorOf } from './text'
 
 // The File tab of the control pane: a file from the project panel, to read or edit.
 // Text opens in an editor; Markdown and HTML show a preview first. Images show; PDF, Word and spreadsheets show their text.
@@ -62,7 +63,7 @@ export function FileTab({ folder, path }: { folder: string; path: string | null 
             setText(first ? (drafts.get(key) ?? file.text) : file.text)
           }
         },
-        (caught) => !stopped && first && (setOpened(null), setError(caught instanceof Error ? caught.message : String(caught)))
+        (caught) => !stopped && first && (setOpened(null), setError(errorOf(caught)))
       )
     void load(true)
     let seen: number | null = null
@@ -103,7 +104,7 @@ export function FileTab({ folder, path }: { folder: string; path: string | null 
       drafts.delete(key)
       setError('')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(errorOf(caught))
     }
   }
 

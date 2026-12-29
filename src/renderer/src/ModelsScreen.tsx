@@ -16,6 +16,7 @@ import { LONG, shortlist, type Model } from './shortlist'
 import { Screen, ScreenSections, ScreenTitle } from './Screen'
 import { services } from './start'
 import { useModels } from './useModels'
+import { errorOf } from './text'
 
 type Props = {
   open: boolean
@@ -51,7 +52,6 @@ const sections = [
 ] as const
 
 const LOADING = 'Loading models...'
-const errorOf = (caught: unknown): string => (caught instanceof Error ? caught.message : String(caught))
 const hostOf = (url: string): string => {
   try {
     return new URL(url).host

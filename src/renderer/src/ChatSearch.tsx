@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { call, type ChatSummary } from './api'
+import { errorOf } from './text'
 
 type Hit = Pick<ChatSummary, 'id' | 'title' | 'folder' | 'updatedAt'> & { snippet: string }
 
@@ -18,7 +19,7 @@ export function ChatSearch({ open, onOpenChange, onPick, age }: Props) {
       () =>
         call<Hit[]>('/chats/search', { query }).then(
           (found) => current && (setHits(found), setPicked(found[0]?.id ?? ''), setError('')),
-          (caught) => current && setError(caught instanceof Error ? caught.message : String(caught))
+          (caught) => current && setError(errorOf(caught))
         ),
       query ? 150 : 0
     )

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 import { call } from './api'
+import { errorOf } from './text'
 
 // The Changes tab of the control pane: every file this chat changed, as one diff from before its first change to now.
 // Undo puts a file back by undoing this chat's changes to it, latest first, as the Undo buttons in the chat do.
@@ -88,7 +89,7 @@ export function ChangesTab({
     try {
       for (const step of change.steps) await onUndo(step.toolCallId)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(errorOf(caught))
     } finally {
       setUndoing(null)
       setTick((n) => n + 1)
@@ -157,7 +158,7 @@ function CommitBar({ folder, git, paths, onDone }: { folder: string; git: GitSta
       if (what === 'commit') setMessage('')
       onDone()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(errorOf(caught))
     } finally {
       setBusy(null)
     }
@@ -222,7 +223,7 @@ function GitDiff({ folder, item, pick, onOpen }: { folder: string; item: GitFile
     const load = () =>
       call<{ before: string | null; now: string | null; binary: boolean }>('/git/file', { folder, path: item.path }).then(
         (next) => !stopped && (setContent(next), setError('')),
-        (caught) => !stopped && setError(caught instanceof Error ? caught.message : String(caught))
+        (caught) => !stopped && setError(errorOf(caught))
       )
     void load()
     const timer = setInterval(load, 4000)

@@ -7,6 +7,7 @@ import { StdioMCPTransport } from '@ai-sdk/mcp/mcp-stdio'
 import type { ToolSet } from 'ai'
 import { app, safeStorage, shell } from 'electron'
 import { writeSafely } from './save'
+import { errorOf } from './error'
 
 // Connectors are MCP servers. Remote ones are reached by URL; local ones are a program on this computer
 // that Gareel starts and talks to over its input and output. The AI SDK's MCP client does the protocol
@@ -233,7 +234,7 @@ async function connect(stored: Stored, interactive = false): Promise<MCPClient> 
 
 // "fetch failed" and the like mean nothing to a user: name what happened.
 const reason = (error: unknown, stored?: Stored): string => {
-  const text = error instanceof Error ? error.message : String(error)
+  const text = errorOf(error)
   if (stored?.command && /ENOENT/.test(text)) return `Could not start "${stored.command}". Check that it is installed.`
   // On Windows a missing program also ends up here: it is started through cmd, which exits.
   if (stored?.command && /closed|EPIPE|exit/i.test(text))
@@ -286,7 +287,7 @@ export async function signIn(id: string): Promise<{ signedIn: boolean }> {
         })
         page(`Signed in to ${signing.name}. You can close this tab and go back to Gareel.`)
       } catch (error) {
-        page(`Sign-in to ${signing.name} failed: ${error instanceof Error ? error.message : String(error)}`)
+        page(`Sign-in to ${signing.name} failed: ${errorOf(error)}`)
       } finally {
         pending = null
         listener?.close()

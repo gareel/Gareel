@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Tip } from '@/components/tip'
 import { call, type Appearance, type ResponseStyle, type Settings, type Update } from './api'
+import { errorOf } from './text'
 
 const modes = [
   { value: 'system', label: 'System' },
@@ -200,7 +201,7 @@ export function SettingsScreen({ open, appearance, onChange, settings, onSaved, 
       setSearchKey('')
       setError('')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(errorOf(caught))
     }
   }
 

@@ -158,3 +158,21 @@ export function closeOpenCalls(messages: any[]): any[] {
     }
   })
 }
+
+// A readable copy for pasting into a message: the text, and one line per tool call.
+export function chatAsText(chat: Chat): string {
+  const lines = [`# ${chat.title}`, chat.folder ? `Folder: ${chat.folder}` : 'No folder']
+  for (const message of chat.messages) {
+    lines.push('', message.role === 'user' ? '## You' : '## Assistant')
+    for (const part of message.parts ?? []) {
+      if (part.type === 'text') lines.push(part.text)
+      if (sentMeanwhile(part)) lines.push('', '## You', sentMeanwhile(part), '', '## Assistant')
+      if (part.type.startsWith('tool-')) {
+        const states: Record<string, string> = { 'output-available': 'ok', 'output-denied': 'declined', 'approval-requested': 'waiting for approval' }
+        const result = part.errorText ? `error: ${part.errorText}` : (states[part.state] ?? part.state)
+        lines.push(`[${part.type.slice(5)} ${JSON.stringify(part.input)} -> ${result}]`)
+      }
+    }
+  }
+  return lines.join('\n')
+}

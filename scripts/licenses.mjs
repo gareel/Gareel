@@ -1,5 +1,5 @@
 // Collects the licences of everything the installer contains into resources/THIRD-PARTY-LICENSES.txt.
-// Runs after the build, which lists the packages that went into the window (build.license in electron.vite.config.ts).
+// Runs after the build, which lists the packages that went into the app's own code (build.license in electron.vite.config.ts).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,14 +27,17 @@ function add(folder) {
   found.set(`${name}@${version}`, `${name} ${version} (${license})${source ? `\n${source}` : ''}\n\n${text}`)
 }
 
-// Everything the main process loads from node_modules.
+// The packages that stay files of their own.
 for (const [folder, item] of Object.entries(JSON.parse(read('package-lock.json')).packages))
   if (folder && !item.dev && existsSync(join(root, folder))) add(folder)
-// What the build put in the window, and what it takes in without listing: fonts, and components copied into src.
-const window = JSON.parse(read('out', 'renderer', '.vite', 'license.json'))
-if (!window.length) throw new Error('The build listed no packages.')
+// What the build put in the main process and in the window, and what it takes in without listing: fonts, and components copied into src.
+const bundled = ['main', 'renderer'].flatMap((part) => {
+  const list = JSON.parse(read('out', part, '.vite', 'license.json'))
+  if (!list.length) throw new Error(`The build listed no packages for ${part}.`)
+  return list
+})
 const names = ['@fontsource-variable/ibm-plex-sans', '@fontsource/ibm-plex-mono', 'shadcn', 'tailwindcss', 'tw-animate-css', 'katex']
-for (const { name, version, identifier, text } of window)
+for (const { name, version, identifier, text } of bundled)
   if (!found.has(`${name}@${version}`))
     found.set(`${name}@${version}`, `${name} ${version} (${identifier})\n\n${text || `The text: https://spdx.org/licenses/${identifier}.html`}`)
 for (const name of names) add(`node_modules/${name}`)

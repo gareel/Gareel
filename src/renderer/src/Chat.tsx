@@ -84,6 +84,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { errorOf, folderName } from './text'
 
 type Props = {
   id: string
@@ -444,8 +445,6 @@ function CopyReply({ message }: { message: UIMessage }) {
   )
 }
 
-const folderName = (folder: string): string => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
-
 export function Chat({
   id,
   initialFolder,
@@ -620,7 +619,7 @@ export function Chat({
         try {
           await undoChange(toolCallId)
         } catch (caught) {
-          return setRewindError(caught instanceof Error ? caught.message : String(caught))
+          return setRewindError(errorOf(caught))
         }
       }
     }
@@ -647,11 +646,11 @@ export function Chat({
       return turnPlan(!plan)
     }
     if (busy) return setAttachError(`Wait until the reply is done, then ${command === 'clear' ? 'clear the chat' : 'summarise'}.`)
-    if (command === 'clear') return onClear().catch((caught) => setAttachError(caught instanceof Error ? caught.message : String(caught)))
+    if (command === 'clear') return onClear().catch((caught) => setAttachError(errorOf(caught)))
     if (!started) return setAttachError('There is nothing to summarise yet.')
     setCompacting(true)
     await call<UIMessage[]>(`/chats/${id}/compact`, {})
-      .then(setMessages, (caught) => setAttachError(caught instanceof Error ? caught.message : String(caught)))
+      .then(setMessages, (caught) => setAttachError(errorOf(caught)))
       .finally(() => setCompacting(false))
   }
 

@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Tip } from '@/components/tip'
 import { SquareTerminalIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { call } from './api'
-import { OutputView } from './Output'
+
+// With the terminal, which is large, so it loads when it is first shown.
+const OutputView = lazy(() => import('./Output').then((module) => ({ default: module.OutputView })))
 
 type ProcessInfo = { id: string; command: string; folder: string; port?: number; running: boolean }
 
@@ -36,7 +38,7 @@ export function Processes({ onShowBrowser }: { onShowBrowser: () => void }) {
 
   return (
     <>
-      {viewing && <OutputView key={viewing} id={viewing} onClose={() => setViewing(null)} />}
+      <Suspense>{viewing && <OutputView key={viewing} id={viewing} onClose={() => setViewing(null)} />}</Suspense>
       {processes.length > 0 && (
         <ul aria-label="Running commands" className="mb-2 space-y-1">
           {processes.map((item) => (
@@ -46,7 +48,6 @@ export function Processes({ onShowBrowser }: { onShowBrowser: () => void }) {
                 <button
                   type="button"
                   className="min-w-0 flex-1 truncate text-left font-mono hover:underline"
-
                   aria-expanded={viewing === item.id}
                   onClick={() => setViewing(viewing === item.id ? null : item.id)}
                 >

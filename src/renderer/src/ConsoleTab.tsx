@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiHeaders, apiUrl, call } from './api'
 import { makeTerminal } from './terminal'
+import { errorOf } from './text'
 
 // The Console tab of the control pane: the user's own terminal, in the project folder. The shell itself runs in the
 // main process and goes on while this is not shown.
@@ -58,7 +59,7 @@ export function ConsoleTab({ folder, onEnd }: { folder: string | null; onEnd: ()
         for (let next = await reader.read(); !next.done; next = await reader.read()) terminal.write(next.value)
         ended.current()
       } catch (caught) {
-        if (!leave.signal.aborted) setError(caught instanceof Error ? caught.message : String(caught))
+        if (!leave.signal.aborted) setError(errorOf(caught))
       }
     }
 

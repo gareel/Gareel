@@ -70,6 +70,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ProjectPanel } from './ProjectPanel'
+import { folderName } from './text'
 
 type OpenChat = {
   id: string
@@ -99,8 +100,6 @@ function age(updatedAt: number, now: number): string {
   if (minutes < 60 * 24 * 365) return `${Math.floor(minutes / (60 * 24))}d`
   return `${Math.floor(minutes / (60 * 24 * 365))}y`
 }
-
-const folderName = (folder: string): string => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
 // Chats without a folder first, then one group per folder, the most recently used first.
 // The list from the server is already newest first, so each group keeps that order.
@@ -561,7 +560,7 @@ export default function App() {
                   <Tip label={`New chat in ${folderName(group.folder)}`} side="right">
                     <SidebarGroupAction
                       className="top-1"
-
+                      aria-label={`New chat in ${folderName(group.folder)}`}
                       onClick={() => {
                         setSelected([])
                         setScreen(null)

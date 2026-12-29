@@ -10,6 +10,7 @@ import { MessageResponse } from '@/components/ai-elements/message'
 import { Confirmation, ConfirmationAction, ConfirmationActions } from '@/components/ai-elements/confirmation'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { HelperStep, TodoStep } from './AgentWork'
+import { errorOf } from './text'
 
 type Part = ToolUIPart | DynamicToolUIPart
 type Replacement = { oldText?: string; newText?: string }
@@ -161,7 +162,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
       else await call('/commands/allow', { folder, command: input.command })
       onDecision(approvalId, true)
     } catch (caught) {
-      setUndoError(caught instanceof Error ? caught.message : String(caught))
+      setUndoError(errorOf(caught))
     }
   }
   // Python changes files only when it saved some.
@@ -191,7 +192,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
 
   async function undo() {
     setUndoError('')
-    await onUndo(part.toolCallId).catch((caught) => setUndoError(caught instanceof Error ? caught.message : String(caught)))
+    await onUndo(part.toolCallId).catch((caught) => setUndoError(errorOf(caught)))
   }
 
   const label = labels[name] ?? name.replace('__', ': ')
