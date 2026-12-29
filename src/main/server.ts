@@ -17,6 +17,7 @@ import { compactIfFull, visible } from './compaction'
 import { checkForUpdate, restartToUpdate, updateState } from './update'
 import { ASSUMED_WINDOW, withRoom, type Limit } from './room'
 import { withSight, type Sight } from './vision'
+import { ollamaChat, ollamaModels } from './ollama'
 import { gitCommit, gitFile, gitPush, gitState } from './git'
 import { lookOnly, lookOnlyApproval, PLAN_TOOL, planGuidance, planTool } from './plan'
 import { callsBefore, callsOf, reminder, sentMeanwhile, tasksReminder, taskWatch, unchecked, wasReminded } from './check'
@@ -61,7 +62,7 @@ import { DEFAULT_IMAGE, dockerGuidance, dockerState, isImage } from './docker'
 import { followConsole, sizeConsole, writeConsole } from './console'
 import { addConnector, changeConnector, checkConnector, connectorTools, listConnectors, signIn } from './connectors'
 
-type ProviderType = 'compatible' | 'anthropic'
+type ProviderType = 'compatible' | 'anthropic' | 'ollama'
 // shortlist: the models the user wants first in the chat's menu; without it the window picks them.
 type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; key: string; shortlist?: string[] }
 // active: the provider chats use. search: which service web search uses, with any model, and the
@@ -112,7 +113,8 @@ const hostOf = (url: string): string => {
     return url
   }
 }
-const defaultName = (type: ProviderType, baseURL: string): string => (type === 'anthropic' ? 'Anthropic' : hostOf(baseURL) || 'OpenAI-compatible')
+const defaultName = (type: ProviderType, baseURL: string): string =>
+  type === 'anthropic' ? 'Anthropic' : type === 'ollama' ? 'Ollama' : hostOf(baseURL) || 'OpenAI-compatible'
 
 // Settings from before the list had one slot per type: "compatible" and "anthropic". They become list entries.
 function migrate(saved: any): Settings {
@@ -182,7 +184,7 @@ function saveProvider(input: ProviderInput): void {
   const settings = loadSettings()
   const existing = settings.providers.find((provider) => provider.id === input.id)
   const type = existing?.type ?? input.type
-  if (type !== 'compatible' && type !== 'anthropic') throw new Error('Choose a provider type.')
+  if (type !== 'compatible' && type !== 'anthropic' && type !== 'ollama') throw new Error('Choose a provider type.')
   const baseURL = type === 'compatible' ? (input.baseURL ?? existing?.baseURL ?? '').trim() : ''
   const provider: Provider = {
     id: existing?.id ?? randomUUID(),
@@ -259,9 +261,15 @@ function kept<T>(map: Map<string, T>, key: string, start: T): T {
 }
 
 // Uses what is being typed in the provider form, or else what is saved for that provider.
-async function listModels(input: ProviderInput): Promise<{ id: string; name: string }[]> {
+async function listModels(input: ProviderInput): Promise<{ id: string; name: string; noTools?: boolean }[]> {
   const saved = loadSettings().providers.find((provider) => provider.id === input.id)
   const type = saved?.type ?? input.type
+  if (type === 'ollama')
+    return (await ollamaModels()).map((model) => {
+      windows.set(`ollama::${model.id}`, model.window)
+      sights.set(`ollama::${model.id}`, { sees: model.sees })
+      return { id: model.id, name: model.id, noTools: !model.tools || undefined }
+    })
   const apiKey = input.apiKey || decrypt(saved?.key ?? '')
   const baseURL = type === 'compatible' ? (input.baseURL ?? saved?.baseURL ?? '') : ''
   if (!apiKey) throw new Error('Enter an API key first.')
@@ -535,10 +543,13 @@ async function startReply(input: ChatRequest): Promise<void> {
 // The model in use, with what is known about it, for one chat.
 async function modelFor(settings: ReturnType<typeof loadSettings>, chatId: string) {
   const provider = activeProvider(settings)
-  const complete = provider && provider.model && provider.key && (provider.type === 'anthropic' || provider.baseURL)
-  if (!complete) throw new Error('Set up a provider, key and model in Models first.')
+  const complete = provider && provider.model && (provider.type === 'ollama' || (provider.key && (provider.type === 'anthropic' || provider.baseURL)))
+  if (!complete) throw new Error('Set up a model in Models first.')
   const { baseURL, model, key } = provider
 
+  // Asked each time: Ollama can be closed, and models come and go there.
+  if (provider.type === 'ollama' && !(await listModels({ id: provider.id })).some((item) => item.id === model))
+    throw new Error(`Ollama no longer has the model ${model}. Choose another one below the message box.`)
   const window = await contextWindow(provider)
   const modelKey = `${provider.type}:${baseURL}:${model}`
   const limit = kept(limits, modelKey, { tokens: window || ASSUMED_WINDOW })
@@ -547,7 +558,9 @@ async function modelFor(settings: ReturnType<typeof loadSettings>, chatId: strin
     withSight(
       anthropic
         ? createAnthropic({ apiKey: decrypt(key), baseURL: `${anthropicURL}/v1` })(model)
-        : createOpenAICompatible({ name: 'custom', baseURL, apiKey: decrypt(key), includeUsage: true }).chatModel(model),
+        : provider.type === 'ollama'
+          ? ollamaChat(model, window)
+          : createOpenAICompatible({ name: 'custom', baseURL, apiKey: decrypt(key), includeUsage: true }).chatModel(model),
       kept(sights, modelKey, {}),
       anthropic
     ),

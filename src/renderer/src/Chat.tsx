@@ -294,7 +294,8 @@ type ModelMenuProps = {
 
 // One provider's models: the shortlist, and the others under "More models".
 function ModelList({ provider, active, onPick }: { provider: Provider; active: boolean; onPick: (model: string) => void }) {
-  const { models, note } = useModels(provider.id)
+  const { models: reported, note } = useModels(provider.id)
+  const models = reported.filter((item) => !item.noTools)
 
   // The provider's current model is always in sight, also when the provider does not report it.
   const { model } = provider

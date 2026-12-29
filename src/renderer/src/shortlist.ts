@@ -1,6 +1,7 @@
 import type { Provider } from './api'
 
-export type Model = { id: string; name: string }
+// noTools: the model cannot use tools, which the agent needs, so it cannot be chosen.
+export type Model = { id: string; name: string; noTools?: boolean }
 // More models than this is a long list: it gets a search box.
 export const LONG = 10
 
@@ -9,7 +10,7 @@ export const LONG = 10
 // only the model in use when the list is long.
 export function shortlist(models: Model[], provider: Pick<Provider, 'type' | 'model' | 'shortlist'>): string[] {
   if (provider.shortlist) return provider.shortlist
-  if (provider.type === 'compatible') return models.length > LONG ? [provider.model] : models.map((model) => model.id)
+  if (provider.type !== 'anthropic') return models.length > LONG ? [provider.model] : models.map((model) => model.id)
   const family = (model: Model) =>
     model.name
       .replace(/[\d.]+/g, '')

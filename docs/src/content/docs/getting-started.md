@@ -34,7 +34,9 @@ Gareel has no built-in model. Connect your own:
 2. Choose **Add API key**.
 3. Pick a provider:
    - **Anthropic**: paste your Anthropic API key.
-   - **OpenAI-compatible endpoint**: enter the base URL, the model name and the key. This works for OpenAI, OpenRouter, local servers such as Ollama, and other services that speak the same API.
+   - **OpenAI-compatible endpoint**: enter the base URL, the model name and the key. This works for OpenAI, OpenRouter and other services that speak the same API.
+
+Or run a model on your own computer: under **Models > Local models**, connect [Ollama](/guides/models/#local-models). No key needed.
 
 Gareel stores keys encrypted with your operating system's key store. See [Models](/guides/models/) for more.
 
