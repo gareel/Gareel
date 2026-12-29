@@ -358,7 +358,7 @@ function ProviderModels({ provider, active, onSaved, action, again }: ProviderMo
     ) : (
       <Label key={model.id} className="cursor-pointer justify-between gap-4 px-4 py-2 font-normal hover:bg-accent/50">
         <span className="truncate">{model.name}</span>
-        <Tip label="Show first in the chat's model menu">
+        <Tip label="Show in the chat's model menu">
           <span className="inline-flex">
             <Switch checked={on.includes(model.id)} onCheckedChange={(next) => save(next ? [...on, model.id] : on.filter((id) => id !== model.id))} />
           </span>
