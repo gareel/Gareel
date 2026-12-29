@@ -10,10 +10,11 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { AllowedTools } from './AllowedTools'
 import { call } from './api'
 import catalog from './connector-catalog.json'
 
-type Connector = { id: string; name: string; url: string; command?: string; enabled: boolean; signedIn: boolean; hasToken: boolean }
+type Connector = { id: string; name: string; url: string; command?: string; enabled: boolean; signedIn: boolean; hasToken: boolean; allowed: string[] }
 type Suggestion = (typeof catalog.connectors)[number]
 type Status = { tools?: number; needsSignIn?: boolean; error?: string; checking?: boolean; waiting?: boolean }
 
@@ -31,7 +32,7 @@ function Logo({ name, icon }: { name: string; icon?: string }) {
 const errorOf = (caught: unknown): string => (caught instanceof Error ? caught.message : String(caught))
 
 // Connectors are MCP servers: remote ones by URL, local ones a program on this computer.
-// The agent can use their tools in every chat; each use asks first.
+// The agent can use their tools in every chat; each use asks first, unless the user always allows it.
 export function ConnectorsScreen({ open }: { open: boolean }) {
   const [list, setList] = useState<Connector[]>([])
   const [status, setStatus] = useState<Record<string, Status>>({})
@@ -122,7 +123,7 @@ export function ConnectorsScreen({ open }: { open: boolean }) {
     }
   }
 
-  async function change(id: string, input: { enabled?: boolean; remove?: boolean; signOut?: boolean }) {
+  async function change(id: string, input: { enabled?: boolean; remove?: boolean; signOut?: boolean; askAgain?: string }) {
     try {
       setList(await call<Connector[]>('/connectors/change', { id, ...input }))
       if (input.enabled || input.signOut) void check(id)
@@ -253,7 +254,15 @@ export function ConnectorsScreen({ open }: { open: boolean }) {
                 <Tip label={item.command ?? item.url} delay={500}>
                   <p className="truncate font-mono text-xs text-muted-foreground">{item.command ?? item.url}</p>
                 </Tip>
-                <div className="mt-1 text-xs text-muted-foreground">{note(item)}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                  {note(item)}
+                  {item.allowed.length > 0 && (
+                    <>
+                      ·
+                      <AllowedTools name={item.name} allowed={item.allowed} onRemove={(tool) => change(item.id, { askAgain: tool })} />
+                    </>
+                  )}
+                </div>
               </div>
               {item.enabled && status[item.id]?.needsSignIn && !status[item.id]?.waiting && (
                 <Button size="sm" onClick={() => signIn(item.id)}>

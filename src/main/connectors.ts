@@ -22,9 +22,28 @@ type Secret = {
 }
 // sse: the older MCP connection type some services still use. Missing means http (Streamable HTTP).
 type Transport = 'http' | 'sse'
-// A local connector has a command and an empty url.
-type Stored = { id: string; name: string; url: string; transport?: Transport; command?: string; args?: string[]; enabled: boolean; secret: string }
-export type ConnectorSummary = { id: string; name: string; url: string; command?: string; enabled: boolean; signedIn: boolean; hasToken: boolean }
+// A local connector has a command and an empty url. allowed: its actions that run without asking.
+type Stored = {
+  id: string
+  name: string
+  url: string
+  transport?: Transport
+  command?: string
+  args?: string[]
+  enabled: boolean
+  secret: string
+  allowed?: string[]
+}
+export type ConnectorSummary = {
+  id: string
+  name: string
+  url: string
+  command?: string
+  enabled: boolean
+  signedIn: boolean
+  hasToken: boolean
+  allowed: string[]
+}
 
 const file = (): string => join(app.getPath('userData'), 'connectors.json')
 const load = (): Stored[] => (existsSync(file()) ? JSON.parse(readFileSync(file(), 'utf8')) : [])
@@ -47,7 +66,16 @@ export function listConnectors(): ConnectorSummary[] {
   return load().map((stored) => {
     const secret = open(stored)
     const command = stored.command ? [stored.command, ...(stored.args ?? [])].map((part) => (/\s/.test(part) ? `"${part}"` : part)).join(' ') : undefined
-    return { id: stored.id, name: stored.name, url: stored.url, command, enabled: stored.enabled, signedIn: !!secret.tokens, hasToken: !!secret.token }
+    return {
+      id: stored.id,
+      name: stored.name,
+      url: stored.url,
+      command,
+      enabled: stored.enabled,
+      signedIn: !!secret.tokens,
+      hasToken: !!secret.token,
+      allowed: stored.allowed ?? []
+    }
   })
 }
 
@@ -99,12 +127,13 @@ export function addConnector(input: { name: string; url?: string; token?: string
   return listConnectors()
 }
 
-export function changeConnector(input: { id: string; enabled?: boolean; remove?: boolean; signOut?: boolean }): ConnectorSummary[] {
+export function changeConnector(input: { id: string; enabled?: boolean; remove?: boolean; signOut?: boolean; askAgain?: string }): ConnectorSummary[] {
   if (input.remove || input.enabled === false) void stopLocal(input.id)
   if (input.signOut) updateSecret(input.id, (secret) => ({ token: secret.token }))
   const list = load()
     .filter((item) => !(input.remove && item.id === input.id))
     .map((item) => (item.id === input.id && input.enabled !== undefined ? { ...item, enabled: input.enabled } : item))
+    .map((item) => (item.id === input.id && input.askAgain ? { ...item, allowed: item.allowed?.filter((tool) => tool !== input.askAgain) } : item))
   store(list)
   return listConnectors()
 }
@@ -280,12 +309,38 @@ export async function signIn(id: string): Promise<{ signedIn: boolean }> {
   return { signedIn: result === 'AUTHORIZED' }
 }
 
-// For a chat: the tools of every enabled connector, named "<connector>__<tool>", and a list for the
+// How the model sees a connector's tools: "<connector>__<tool>".
+const prefixOf = (stored: Stored): string =>
+  `${
+    stored.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 20) || 'connector'
+  }__`
+
+// "Always allow" for one action of one connector. Kept with the connector, so removing it takes this along.
+export function allowTool(name: string): ConnectorSummary[] {
+  const list = load()
+  const owners = list.filter((item) => item.enabled && name.startsWith(prefixOf(item)))
+  if (!owners.length) throw new Error('This connector is off or was removed.')
+  if (owners.length > 1) throw new Error('Two connectors have the same name, so Gareel cannot tell them apart. Remove one, or approve this once.')
+  const tool = name.slice(prefixOf(owners[0]).length)
+  owners[0].allowed = [...new Set([...(owners[0].allowed ?? []), tool])]
+  store(list)
+  return listConnectors()
+}
+
+// For a chat: the tools of every enabled connector, and a list for the
 // model of connectors that could not connect. Close the remote clients when the chat request ends;
 // local programs keep running.
-export async function connectorTools(): Promise<{ tools: ToolSet; problems: string; close: () => Promise<void> }> {
+// An action can read or change things in another service, so it waits for the user, unless they always allow it.
+// Looked up at each call, so a choice counts right away.
+type Approval = Record<string, () => 'user-approval' | 'not-applicable'>
+export async function connectorTools(): Promise<{ tools: ToolSet; approval: Approval; problems: string; close: () => Promise<void> }> {
   const clients: MCPClient[] = []
   const tools: ToolSet = {}
+  const approval: Approval = {}
   const problems: string[] = []
   await Promise.all(
     load()
@@ -295,13 +350,13 @@ export async function connectorTools(): Promise<{ tools: ToolSet; problems: stri
           const client = await connect(stored)
           if (!stored.command) clients.push(client)
           const found = await toolsOf(stored, client)
-          const prefix =
-            stored.name
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, '_')
-              .replace(/^_|_$/g, '')
-              .slice(0, 20) || 'connector'
-          for (const [name, item] of Object.entries(found)) tools[`${prefix}__${name}`.slice(0, 64)] = item as ToolSet[string]
+          const prefix = prefixOf(stored)
+          for (const [tool, item] of Object.entries(found)) {
+            const name = `${prefix}${tool}`.slice(0, 64)
+            tools[name] = item as ToolSet[string]
+            approval[name] = () =>
+              load().some((other) => other.id === stored.id && other.allowed?.includes(name.slice(prefix.length))) ? 'not-applicable' : 'user-approval'
+          }
         } catch (error) {
           problems.push(`${stored.name}: ${needsSignIn(error) ? 'needs the user to sign in again in Settings, Connectors' : reason(error, stored)}`)
         }
@@ -309,6 +364,7 @@ export async function connectorTools(): Promise<{ tools: ToolSet; problems: stri
   )
   return {
     tools,
+    approval,
     problems: problems
       .sort()
       .map((problem) => `- ${problem}`)

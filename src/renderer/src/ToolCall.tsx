@@ -157,7 +157,8 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
   async function alwaysAllow(approvalId: string) {
     setUndoError('')
     try {
-      await call('/commands/allow', { folder, command: input.command })
+      if (connector) await call('/connectors/allow', { name })
+      else await call('/commands/allow', { folder, command: input.command })
       onDecision(approvalId, true)
     } catch (caught) {
       setUndoError(caught instanceof Error ? caught.message : String(caught))
@@ -244,6 +245,11 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
       {undoError && <p className="mt-1 text-xs text-destructive">{undoError}</p>}
       <CollapsibleContent className="mt-2 space-y-3">
         {connector && <Block label="Sends" text={JSON.stringify(part.input ?? {}, null, 2)} />}
+        {connector && waiting && (
+          <p className="text-sm text-muted-foreground">
+            <span className="text-foreground">Always allow</span> runs this action in every chat without asking, whatever it sends.
+          </p>
+        )}
         {name === 'write' && <Block label="New content" text={input.content ?? ''} tone="bg-green-500/10" />}
         {name === 'run_command' && (
           <>
@@ -360,7 +366,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
         <ConfirmationAction variant="outline" onClick={() => onDecision(part.approval.id, false)}>
           {planning ? 'Keep planning' : 'Decline'}
         </ConfirmationAction>
-        {rule && (
+        {(rule || connector) && (
           <ConfirmationAction variant="outline" onClick={() => void alwaysAllow(part.approval.id)}>
             Always allow
           </ConfirmationAction>

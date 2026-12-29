@@ -12,9 +12,11 @@ import {
   FolderOpenIcon,
   MessageSquareIcon,
   PanelRightIcon,
+  PencilIcon,
   PlusIcon,
   MegaphoneIcon,
   RefreshCwIcon,
+  SearchIcon,
   SettingsIcon,
   SquarePenIcon,
   Trash2Icon
@@ -41,9 +43,11 @@ import { activeProvider, call, isReady, startAccent, type Appearance, type ChatS
 import { MemoryScreen, SkillsScreen } from './KnowledgeScreens'
 import { ConnectorsScreen } from './ConnectorsScreen'
 import { Chat } from './Chat'
+import { ChatSearch } from './ChatSearch'
 import { useBrowserState, type BrowserState } from './BrowserPane'
 import { ControlPane, type PaneTab } from './ControlPane'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { useDefaultLayout } from 'react-resizable-panels'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -273,16 +277,17 @@ export default function App() {
     openChat(await call<OpenChat>(`/chats/${id}`))
   }
 
-  // A click on a notification opens its chat. One that is open already stays as it is, with what was typed in it.
+  // From a notification or the search. A chat that is open already stays as it is, with what was typed in it.
+  async function goToChat(id: string) {
+    setSelected([])
+    setScreen(null)
+    if (id === chat.id) return
+    const next = await call<OpenChat>(`/chats/${id}`).catch(() => null) // Deleted since.
+    if (next) openChat(next)
+  }
+  // A click on a notification opens its chat.
   useEffect(() => {
-    const open = async (event: Event) => {
-      const id = (event as CustomEvent<string>).detail
-      setSelected([])
-      setScreen(null)
-      if (id === chat.id) return
-      const next = await call<OpenChat>(`/chats/${id}`).catch(() => null) // Deleted since.
-      if (next) openChat(next)
-    }
+    const open = (event: Event) => void goToChat((event as CustomEvent<string>).detail)
     window.addEventListener('open-chat', open)
     return () => window.removeEventListener('open-chat', open)
   })
@@ -295,6 +300,57 @@ export default function App() {
     window.addEventListener('keydown', clear)
     return () => window.removeEventListener('keydown', clear)
   }, [])
+
+  // The sidebar's footer: each item opens its own screen.
+  type ScreenItem = { id: ScreenId; label: string; Icon: React.ComponentType }
+  const agentItems: ScreenItem[] = [
+    { id: 'models', label: 'Models', Icon: BoxIcon },
+    { id: 'connectors', label: 'Connectors', Icon: CableIcon },
+    { id: 'skills', label: 'Skills', Icon: BookOpenIcon },
+    { id: 'memory', label: 'Memory', Icon: BrainIcon }
+  ]
+  // Ctrl+K searches the chats, Ctrl+1 to Ctrl+4 open the screens above. Not in the Console, where the shell uses them,
+  // and not over an open dialog. With Alt it is AltGr, which types a character.
+  const [searching, setSearching] = useState(false)
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+      if ((event.target as Element).closest?.('.xterm') || document.querySelector('[role=menu], [role=dialog], [role=alertdialog]')) return
+      // By place on the keyboard: on some, the digits need Shift.
+      const item = agentItems[Number(event.code.match(/^Digit(\d)$/)?.[1]) - 1]
+      if (event.key.toLowerCase() === 'k') setSearching(true)
+      else if (item) setScreen(item.id)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  })
+
+  // Renaming happens in the list. It starts when the right-click menu has closed, which would take the focus back.
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const renameNext = useRef(false)
+  async function rename(item: ChatSummary, title: string) {
+    setRenaming(null)
+    if (title.trim() && title.trim() !== item.title) setChats(await call<ChatSummary[]>('/chats/rename', { id: item.id, title }))
+  }
+  const renameRow = (item: ChatSummary) => (
+    <SidebarMenuItem key={item.id}>
+      <Input
+        autoFocus
+        aria-label="Chat name"
+        defaultValue={item.title}
+        maxLength={100}
+        className="h-8 px-2"
+        onFocus={(event) => event.currentTarget.select()}
+        onBlur={(event) => void rename(item, event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') event.currentTarget.value = item.title
+          if (event.key === 'Escape' || event.key === 'Enter') event.currentTarget.blur()
+        }}
+      />
+    </SidebarMenuItem>
+  )
 
   const targets = (id: string): string[] => (selected.includes(id) ? selected : [id])
 
@@ -322,75 +378,86 @@ export default function App() {
     else void removeProject(folder)
   }
 
-  const chatRow = (item: ChatSummary) => (
-    <SidebarMenuItem key={item.id}>
-      <ContextMenu>
-        <ContextMenuTrigger asChild>
-          <SidebarMenuButton
-            isActive={selected.length > 0 ? selected.includes(item.id) : screen === null && item.id === chat.id}
-            onClick={(event) => clickChat(event, item.id)}
-            className="select-none"
+  const chatRow = (item: ChatSummary) =>
+    item.id === renaming ? (
+      renameRow(item)
+    ) : (
+      <SidebarMenuItem key={item.id}>
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <SidebarMenuButton
+              isActive={selected.length > 0 ? selected.includes(item.id) : screen === null && item.id === chat.id}
+              onClick={(event) => clickChat(event, item.id)}
+              className="select-none"
+            >
+              <Tip label={item.title} side="right" delay={500}>
+                <span className="truncate">{item.title}</span>
+              </Tip>
+              {item.running ? (
+                <Tip label="Working" side="right">
+                  <span className="ml-auto shrink-0 text-muted-foreground">
+                    <Spinner className="size-3.5" aria-label="Working" />
+                  </span>
+                </Tip>
+              ) : item.waiting ? (
+                <Tip label="Needs your approval" side="right">
+                  <span role="img" aria-label="Needs your approval" className="mr-0.5 ml-auto size-2 shrink-0 rounded-full bg-primary" />
+                </Tip>
+              ) : (
+                <Tooltip delayDuration={300}>
+                  <TooltipTrigger asChild>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{age(item.updatedAt, now)}</span>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">
+                    {new Date(item.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </SidebarMenuButton>
+          </ContextMenuTrigger>
+          <ContextMenuContent
+            onCloseAutoFocus={(event) => {
+              if (!renameNext.current) return
+              renameNext.current = false
+              event.preventDefault()
+              setRenaming(item.id)
+            }}
           >
-            <Tip label={item.title} side="right" delay={500}>
-              <span className="truncate">{item.title}</span>
-            </Tip>
-            {item.running ? (
-              <Tip label="Working" side="right">
-                <span className="ml-auto shrink-0 text-muted-foreground">
-                  <Spinner className="size-3.5" aria-label="Working" />
-                </span>
-              </Tip>
-            ) : item.waiting ? (
-              <Tip label="Needs your approval" side="right">
-                <span role="img" aria-label="Needs your approval" className="mr-0.5 ml-auto size-2 shrink-0 rounded-full bg-primary" />
-              </Tip>
-            ) : (
-              <Tooltip delayDuration={300}>
-                <TooltipTrigger asChild>
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{age(item.updatedAt, now)}</span>
-                </TooltipTrigger>
-                <TooltipContent side="right">{new Date(item.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</TooltipContent>
-              </Tooltip>
+            {targets(item.id).length === 1 && (
+              <ContextMenuItem onSelect={() => (renameNext.current = true)}>
+                <PencilIcon />
+                Rename
+              </ContextMenuItem>
             )}
-          </SidebarMenuButton>
-        </ContextMenuTrigger>
-        <ContextMenuContent>
-          <ContextMenuItem onSelect={() => call('/chats/copy', { ids: targets(item.id) })}>
-            <CopyIcon />
-            {targets(item.id).length > 1 ? `Copy ${targets(item.id).length} chats as text` : 'Copy as text'}
-          </ContextMenuItem>
-          {targets(item.id).length === 1 && (
-            <ContextMenuItem onSelect={() => call(`/chats/${item.id}/show`, {})}>
-              <FolderOpenIcon />
-              Show file
+            <ContextMenuItem onSelect={() => call('/chats/copy', { ids: targets(item.id) })}>
+              <CopyIcon />
+              {targets(item.id).length > 1 ? `Copy ${targets(item.id).length} chats as text` : 'Copy as text'}
             </ContextMenuItem>
-          )}
-          <ContextMenuSeparator />
-          <ContextMenuItem variant="destructive" onSelect={() => deleteChats(targets(item.id))}>
-            <Trash2Icon />
-            {targets(item.id).length > 1 ? `Delete ${targets(item.id).length} chats` : 'Delete'}
-          </ContextMenuItem>
-        </ContextMenuContent>
-      </ContextMenu>
-    </SidebarMenuItem>
-  )
+            {targets(item.id).length === 1 && (
+              <ContextMenuItem onSelect={() => call(`/chats/${item.id}/show`, {})}>
+                <FolderOpenIcon />
+                Show file
+              </ContextMenuItem>
+            )}
+            <ContextMenuSeparator />
+            <ContextMenuItem variant="destructive" onSelect={() => deleteChats(targets(item.id))}>
+              <Trash2Icon />
+              {targets(item.id).length > 1 ? `Delete ${targets(item.id).length} chats` : 'Delete'}
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+      </SidebarMenuItem>
+    )
 
   const [feedback, setFeedback] = useState(false)
   const [feedbackAsked, setFeedbackAsked] = useState<{ chatId: string; note: string }>()
 
-  // The sidebar's footer: each item opens its own screen.
-  type ScreenItem = { id: ScreenId; label: string; Icon: React.ComponentType }
-  const agentItems: ScreenItem[] = [
-    { id: 'models', label: 'Models', Icon: BoxIcon },
-    { id: 'connectors', label: 'Connectors', Icon: CableIcon },
-    { id: 'skills', label: 'Skills', Icon: BookOpenIcon },
-    { id: 'memory', label: 'Memory', Icon: BrainIcon }
-  ]
-  const screenItem = ({ id, label, Icon }: ScreenItem) => (
+  const screenItem = ({ id, label, Icon }: ScreenItem, index: number) => (
     <SidebarMenuItem key={id}>
       <SidebarMenuButton tooltip={label} isActive={screen === id} onClick={() => setScreen(id)}>
         <Icon />
         {label}
+        <span className="ml-auto text-xs text-muted-foreground">Ctrl+{index + 1}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
   )
@@ -508,7 +575,16 @@ export default function App() {
           )}
         </SidebarContent>
         <SidebarFooter>
-          {/* Below the chats: what the agent works with, then the app's own settings. */}
+          {/* Below the chats: finding one, what the agent works with, then the app's own settings. */}
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Search chats" onClick={() => setSearching(true)}>
+                <SearchIcon />
+                Search chats
+                <span className="ml-auto text-xs text-muted-foreground">Ctrl+K</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
           <SidebarSeparator className="mx-0" />
           <SidebarMenu>{agentItems.map(screenItem)}</SidebarMenu>
           <SidebarSeparator className="mx-0" />
@@ -536,6 +612,8 @@ export default function App() {
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
+
+      <ChatSearch open={searching} onOpenChange={setSearching} onPick={(id) => void goToChat(id)} age={(updatedAt) => age(updatedAt, now)} />
 
       <Feedback about={settings?.about ?? ''} open={feedback} onOpenChange={setFeedback} asked={feedbackAsked} />
 

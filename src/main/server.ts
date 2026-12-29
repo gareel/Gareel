@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { version as osVersion } from 'node:os'
 import { app, clipboard, dialog, safeStorage, shell } from 'electron'
 import { loadAppearance, saveAppearance } from './appearance'
-import { chatFile, closeOpenCalls, hasTitle, listChats, loadChat, renameChat, saveChat, searchChats, type Chat } from './chats'
+import { chatFile, closeOpenCalls, findChats, hasTitle, listChats, loadChat, renameChat, saveChat, searchChats, type Chat } from './chats'
 import { allowCommand, removeRule, ruleFor, rulesFor } from './allowed'
 import { compactIfFull, visible } from './compaction'
 import { checkForUpdate, restartToUpdate, updateState } from './update'
@@ -60,7 +60,7 @@ import {
 import { commandTools, listProcesses, processOutput, stopProcess } from './commands'
 import { DEFAULT_IMAGE, dockerGuidance, dockerState, isImage } from './docker'
 import { followConsole, sizeConsole, writeConsole } from './console'
-import { addConnector, changeConnector, checkConnector, connectorTools, listConnectors, signIn } from './connectors'
+import { addConnector, allowTool, changeConnector, checkConnector, connectorTools, listConnectors, signIn } from './connectors'
 
 type ProviderType = 'compatible' | 'anthropic' | 'ollama'
 // shortlist: the models the user wants in the chat's menu; without it the window picks them.
@@ -308,6 +308,7 @@ async function listModels(input: ProviderInput): Promise<{ id: string; name: str
 // A new chat's title: a few words from the model, as ChatGPT and Claude do. Asked beside the reply;
 // until it comes, or if it fails, the title is the start of the first message.
 async function nameChat(id: string, model: LanguageModel, firstText: string): Promise<void> {
+  const before = loadChat(id).title
   const { text } = await generateText({
     model,
     prompt: `Name this chat in at most 4 words, in the language of the message, like a short file name. Reply with the name only.\n\nThe message:\n${firstText.slice(0, 2000)}`,
@@ -319,8 +320,9 @@ async function nameChat(id: string, model: LanguageModel, firstText: string): Pr
     .split('\n')[0]
     .replace(/^["'#*\s]+|["'.*\s]+$/g, '')
     .slice(0, 60)
-  // The chat can have been emptied since.
-  if (!name || !loadChat(id).messages.length) return
+  // The chat can have been emptied or renamed by the user since.
+  const chat = loadChat(id)
+  if (!name || !chat.messages.length || chat.title !== before) return
   renameChat(id, name)
   chatsChanged()
 }
@@ -650,8 +652,6 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
   const commands = body.folder ? commandTools(body.folder, body.messages, settings.docker.on ? settings.docker.image : null) : { tools: {}, approval: {} }
   const connectors = await connectorTools()
   run.after.push(() => connectors.close())
-  // Every connector action waits for the user: it can read or change things in another service.
-  const connectorApproval = Object.fromEntries(Object.keys(connectors.tools).map((name) => [name, 'user-approval' as const]))
   const searchChatsTool = tool({
     description:
       "Search the user's earlier chats for words, such as a name, a project or a topic. Returns matching messages with their chat's title and date. All words must appear in a message.",
@@ -739,7 +739,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       ...browser.approval,
       // Commands always ask, also when changes are allowed: they run outside Undo, and as the user or in Docker.
       ...commands.approval,
-      ...connectorApproval,
+      ...connectors.approval,
       ...(planning ? lookOnlyApproval(allTools) : {}),
       [PLAN_TOOL]: 'user-approval'
     },
@@ -926,6 +926,7 @@ export async function startServer(): Promise<{ port: number; token: string }> {
       if (skillFolder && req.method === 'GET') return json(200, { text: await readSkill(decodeURIComponent(skillFolder)) })
 
       if (route === 'GET /connectors') return json(200, listConnectors())
+      if (route === 'POST /connectors/allow') return json(200, allowTool(String((await readJson(req)).name ?? '')))
       if (route === 'POST /connectors') return json(200, addConnector(await readJson(req)))
       if (route === 'POST /connectors/change') return json(200, changeConnector(await readJson(req)))
       if (route === 'POST /connectors/check') return json(200, await checkConnector(String((await readJson(req)).id ?? '')))
@@ -1003,6 +1004,16 @@ export async function startServer(): Promise<{ port: number; token: string }> {
           rmSync(undoDir(id), { recursive: true, force: true })
           removePinned(id)
         }
+        return json(200, chatList())
+      }
+      if (route === 'POST /chats/search') return json(200, findChats(String((await readJson(req)).query ?? '')))
+      if (route === 'POST /chats/rename') {
+        const { id, title } = await readJson(req)
+        const name = String(title ?? '')
+          .trim()
+          .slice(0, 100)
+        if (!name) throw new Error('Give the chat a name.')
+        renameChat(String(id), name)
         return json(200, chatList())
       }
       if (route === 'POST /chats/copy') {

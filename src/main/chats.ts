@@ -87,19 +87,40 @@ export function renameChat(id: string, title: string): void {
   if (chat) writeSafely(chatFile(id), JSON.stringify({ ...chat, title }, null, 2))
 }
 
+const textOf = (message: any): string =>
+  (message.parts ?? [])
+    .map((part: any) => (part.type === 'text' ? part.text : sentMeanwhile(part)))
+    .filter(Boolean)
+    .join('\n')
+const wordsOf = (query: string): string[] => query.toLowerCase().split(/\s+/).filter(Boolean)
+
+// For the user's own search: the chats that have every word in their title and one message together, newest first.
+export type ChatHit = Pick<Chat, 'id' | 'title' | 'folder' | 'updatedAt'> & { snippet: string }
+export function findChats(query: string): ChatHit[] {
+  const words = wordsOf(query)
+  const hits: ChatHit[] = []
+  for (const { id, title, folder, updatedAt, messages } of allChats()) {
+    const has = (text: string): boolean => words.every((word) => text.toLowerCase().includes(word))
+    const text = has(title) ? '' : messages.map(textOf).find((item) => has(`${title}\n${item}`))
+    if (text === undefined) continue
+    const at = Math.min(...words.map((word) => text.toLowerCase().indexOf(word)).filter((index) => index >= 0))
+    const snippet = text ? (at > 30 ? '…' : '') + text.slice(Math.max(0, at - 30), at + 120).replace(/\s+/g, ' ') : ''
+    hits.push({ id, title: title || 'New chat', folder, updatedAt, snippet })
+    if (hits.length === 30) break
+  }
+  return hits
+}
+
 // Earlier chats, by words: each hit is a message that has every word, with its chat and a snippet.
 // Plain text matching over the saved files, so it needs no index and finds exact names and terms.
 export function searchChats(query: string, except: string): string {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = wordsOf(query)
   if (!words.length) throw new Error('Give one or more words to search for.')
   const hits: string[] = []
   for (const chat of allChats()) {
     if (chat.id === except) continue
     for (const message of chat.messages) {
-      const text: string = (message.parts ?? [])
-        .map((part: any) => (part.type === 'text' ? part.text : sentMeanwhile(part)))
-        .filter(Boolean)
-        .join('\n')
+      const text = textOf(message)
       const lower = text.toLowerCase()
       if (!words.every((word) => lower.includes(word))) continue
       const at = lower.indexOf(words[0])

@@ -19,3 +19,5 @@ A connector that cannot be reached shows why. The agent is told which connectors
 ## Approvals
 
 Every connector action waits for your approval, because it can read or change things in another service. The approval card shows what it sends.
+
+**Always allow** runs that one action without asking from then on, in every chat and whatever it sends. Use it for actions that only read, such as searching your issues. To take it back, open **Connectors** and click **without asking** under the connector's name. Removing a connector also removes what you allowed for it. While the agent [plans first](/guides/code-and-projects/#planning-first), connectors stay off.
