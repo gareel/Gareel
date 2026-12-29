@@ -14,7 +14,6 @@ import {
 import {
   CheckIcon,
   ChevronDownIcon,
-  ClipboardListIcon,
   CopyIcon,
   CpuIcon,
   FileTextIcon,
@@ -82,7 +81,7 @@ type Props = {
   id: string
   initialFolder: string | null
   initialAllowEdits: boolean
-  // Plan first: the agent only looks until the user starts its plan.
+  // Turned on with /plan: the agent only looks until the user starts its plan.
   initialPlan: boolean
   initialUndone: string[]
   // Earlier changes with no kept copy, so no Undo.
@@ -564,7 +563,7 @@ export function Chat({
     if (command === 'clear') return onClear()
     if (command === 'plan') {
       if (!folder) return setAttachError('Planning first works in Code, in a project.')
-      return choose('plan')
+      return turnPlan(!plan)
     }
     if (busy) return setAttachError('Wait until the reply is done, then summarise.')
     if (!started) return setAttachError('There is nothing to summarise yet.')
@@ -668,19 +667,15 @@ export function Chat({
     setAsking(null)
   }
 
-  function choose(next: string) {
-    planRef.current = next === 'plan'
-    setPlan(next === 'plan')
-    if (next !== 'plan') decide(next === 'allow')
+  function turnPlan(on: boolean) {
+    planRef.current = on
+    setPlan(on)
   }
 
   // Starting a plan ends plan mode. What was chosen before it, ask first or allow changes, applies again.
   function answerCall(part: ToolUIPart | DynamicToolUIPart, approvalId: string, approved: boolean) {
     const planned = getToolName(part) === 'propose_plan'
-    if (planned && approved) {
-      planRef.current = false
-      setPlan(false)
-    }
+    if (planned && approved) turnPlan(false)
     void addToolApprovalResponse({
       id: approvalId,
       approved,
@@ -727,8 +722,11 @@ export function Chat({
               setAttachError('Wait until the reply is done, then plan.')
               throw new Error('Not now')
             }
-            await runCommand('plan')
-            if (!folder) throw new Error('Not here')
+            if (!folder) {
+              setAttachError('Planning first works in Code, in a project.')
+              throw new Error('Not here')
+            }
+            turnPlan(true)
             text = command.text
           }
           if (busy) return addWaiting(text)
@@ -744,7 +742,15 @@ export function Chat({
           commands={[...(started ? (['clear', 'compact'] as const) : []), ...(folder ? (['plan'] as const) : [])]}
           onCommand={(command) => void runCommand(command)}
           disabled={needsFolder}
-          placeholder={needsFolder ? 'Choose a project above to start' : folder ? 'Describe your task (@ file, / command)' : 'Ask anything...'}
+          placeholder={
+            needsFolder
+              ? 'Choose a project above to start'
+              : plan
+                ? 'Planning, nothing changes yet (/plan to stop)'
+                : folder
+                  ? 'Describe your task (@ file, / command)'
+                  : 'Ask anything...'
+          }
           rows={1}
           className="min-h-0 py-2 pl-3"
           autoFocus
@@ -776,21 +782,14 @@ export function Chat({
           <Tip label="When changes need your approval">
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm">
-                {plan ? <ClipboardListIcon /> : allowEdits ? <ShieldOffIcon /> : <ShieldCheckIcon />}
-                <span className="hidden sm:inline">{plan ? 'Plans first' : allowEdits ? 'Changes allowed' : 'Asks first'}</span>
+                {allowEdits ? <ShieldOffIcon /> : <ShieldCheckIcon />}
+                <span className="hidden sm:inline">{allowEdits ? 'Changes allowed' : 'Asks first'}</span>
                 <ChevronDownIcon className="text-muted-foreground" />
               </Button>
             </DropdownMenuTrigger>
           </Tip>
           <DropdownMenuContent align="start" className="w-72">
-            <DropdownMenuRadioGroup value={plan ? 'plan' : allowEdits ? 'allow' : 'ask'} onValueChange={choose}>
-              <DropdownMenuRadioItem value="plan" className="items-start">
-                <ClipboardListIcon className="mt-0.5" />
-                <div>
-                  <div>Plan first</div>
-                  <div className="text-xs text-muted-foreground">Only looks around, and changes nothing until you start its plan</div>
-                </div>
-              </DropdownMenuRadioItem>
+            <DropdownMenuRadioGroup value={allowEdits ? 'allow' : 'ask'} onValueChange={(next) => decide(next === 'allow')}>
               <DropdownMenuRadioItem value="ask" className="items-start">
                 <ShieldCheckIcon className="mt-0.5" />
                 <div>

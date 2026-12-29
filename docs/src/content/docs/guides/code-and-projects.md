@@ -41,7 +41,6 @@ Two faded items at the top of the file panel, with a **+**, add what the agent s
 
 Below the message box, the approval mode decides whether file changes wait for you:
 
-- **Plan first**: the agent only looks around, then shows a plan. Nothing changes until you choose **Start**.
 - **Asks first**: every change shows what it will do, with **Approve** and **Decline**.
 - **Changes allowed**: the agent edits files without asking.
 
@@ -49,9 +48,11 @@ Each change has an **Undo** button that puts the file back. Each new command ask
 
 The **Changes** tab of the control pane lists every file this chat changed, as one diff from before its first change to now. **Undo** there puts the file back as it was before the chat; when one step also changed other files, those go back too. **Open** shows the file in the File tab.
 
-### Plan first
+### Planning first
 
-While planning, the agent reads files, searches and reads web pages. Changing files, running commands, using connectors and clicking on web pages are blocked. To change the plan, type what should be different, or choose **Keep planning**. **Start** ends plan mode and goes back to the mode you had before it: **Asks first** or **Changes allowed**.
+Type `/plan` in the message box, alone or with a task after it. The agent then only looks around and shows a plan. Nothing changes until you choose **Start**. Type `/plan` again to stop planning.
+
+While planning, the agent reads files, searches and reads web pages. Changing files, running commands, using connectors and clicking on web pages are blocked. To change the plan, type what should be different, or choose **Keep planning**. **Start** ends planning, and the approval mode applies again: **Asks first** or **Changes allowed**.
 
 ### Git
 

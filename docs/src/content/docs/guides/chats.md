@@ -17,7 +17,7 @@ Type and press Enter. Shift+Enter starts a new line. While the agent works, the 
 | --- | --- |
 | `/clear` | Starts a new chat in the same project. This one stays in the list. |
 | `/compact` | Has the model summarise everything before your latest message, to make room. You still see the whole chat. |
-| `/plan` | In Code: turns on **Plan first**, so nothing changes until you start the plan. `/plan` with a task after it also sends the task. |
+| `/plan` | In Code: the agent plans first, and nothing changes until you start the plan. `/plan` with a task after it also sends the task; `/plan` again stops planning. |
 
 Above each reply, the agent's steps show what it did: searches, pages read, files changed, commands run. Click a step to see its details.
 
