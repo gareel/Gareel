@@ -1,15 +1,16 @@
 // What to suggest while the user types: files after @, commands and skills after / at the start of the message.
 
-export type Command = 'clear' | 'compact' | 'plan'
+export type Command = 'clear' | 'compact' | 'plan' | 'feedback'
 export const COMMANDS: { name: Command; note: string }[] = [
   { name: 'compact', note: 'Summarise the chat for the model, to make room' },
   { name: 'plan', note: 'Plan before changing anything; again to stop' },
+  { name: 'feedback', note: 'Tell us about a problem or idea in Gareel; the AI writes it out' },
   { name: 'clear', note: 'Empty this chat; the messages go to the Recycle Bin' }
 ]
 
-// A message that is a command. Only /plan takes text after it: the task to plan.
+// A message that is a command. /plan and /feedback take text after them: the task to plan, and what to tell.
 export function commandIn(message: string): { name: Command; text: string } | null {
-  const found = message.trim().match(/^\/(?:(clear|compact)|(plan)(?:\s+([\s\S]+))?)$/)
+  const found = message.trim().match(/^\/(?:(clear|compact)|(plan|feedback)(?:\s+([\s\S]+))?)$/)
   return found ? { name: (found[1] ?? found[2]) as Command, text: found[3] ?? '' } : null
 }
 

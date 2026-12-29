@@ -63,7 +63,8 @@ export function MessageBox({
 
   function pick(option: Option) {
     if (!asked) return
-    if (option.command) {
+    // /feedback goes on with what to tell.
+    if (option.command && option.command !== 'feedback') {
       setInput(value.slice(caret).trimStart())
       return onCommand(option.command)
     }

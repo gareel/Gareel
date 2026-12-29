@@ -17,6 +17,7 @@ Type and press Enter. Shift+Enter starts a new line. While the agent works, the 
 | --- | --- |
 | `/compact` | Has the model summarise everything before your latest message, to make room. You still see the whole chat. |
 | `/plan` | In Code: the agent plans first, and nothing changes until you start the plan. `/plan` with a task after it also sends the task; `/plan` again stops planning. |
+| `/feedback` | With a few words after it: the AI writes out your [feedback](/guides/settings/#feedback) about Gareel, and you check it before it goes to GitHub. |
 | `/clear` | Empties this chat, and moves its messages to the Recycle Bin. Files the agent changed stay as they are, but can no longer be put back with **Undo**. |
 
 Above each reply, the agent's steps show what it did: searches, pages read, files changed, commands run. Click a step to see its details.

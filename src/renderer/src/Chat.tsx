@@ -101,6 +101,8 @@ type Props = {
   onOpenChat: (id: string) => void
   // A new chat in the same place.
   onClear: () => Promise<void>
+  // /feedback, with what the user typed after it.
+  onFeedback: (note: string) => void
   // Chat or Work, from the sidebar's switch. Work needs a folder before it can start.
   mode: 'chat' | 'work'
   // Project folders for the project menu of a new Code chat, most recent first.
@@ -386,6 +388,7 @@ export function Chat({
   onSaved,
   onOpenChat,
   onClear,
+  onFeedback,
   mode,
   projects,
   onFolderChange,
@@ -559,8 +562,9 @@ export function Chat({
   }
 
   const [compacting, setCompacting] = useState(false)
-  async function runCommand(command: Command) {
+  async function runCommand(command: Command, text = '') {
     setAttachError('')
+    if (command === 'feedback') return onFeedback(text)
     if (command === 'plan') {
       if (!folder) return setAttachError('Planning first works in Code, in a project.')
       return turnPlan(!plan)
@@ -730,7 +734,7 @@ export function Chat({
               throw new Error('Not now')
             }
             const command = commandIn(text)
-            if (command && !command.text) return void runCommand(command.name)
+            if (command && (!command.text || command.name === 'feedback')) return void runCommand(command.name, command.text)
             if (compacting) throw new Error('Not now')
             setAttachError('')
             if (command) {
@@ -756,7 +760,7 @@ export function Chat({
           {/* One line that grows with the text, up to a limit; send stays at the bottom right. */}
           <MessageBox
             folder={folder}
-            commands={[...(started ? (['compact', 'clear'] as const) : []), ...(folder ? (['plan'] as const) : [])]}
+            commands={[...(started ? (['compact', 'clear'] as const) : []), ...(folder ? (['plan'] as const) : []), 'feedback']}
             onCommand={(command) => void runCommand(command)}
             disabled={needsFolder}
             placeholder={needsFolder ? 'Choose a project above to start' : folder ? 'Describe your task (@ file, / command)' : 'Ask anything...'}

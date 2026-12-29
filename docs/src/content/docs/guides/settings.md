@@ -52,3 +52,11 @@ The installed app looks for a new version on GitHub shortly after it starts and 
 **Updates** shows the version you have. **Check now** looks for a new one right away.
 
 A copy that runs from the source code does not update itself.
+
+## Feedback
+
+**Feedback**, above Settings, is for problems and ideas about Gareel itself. Type what happened or what would be better, and choose **Continue on GitHub**. Your browser opens a new issue with your text and the versions of Gareel and Windows. Add a screenshot if you like, and submit it with your GitHub account.
+
+In a chat, `/feedback` with a few words after it does the same, but the AI writes it out for you, in English. It uses the end of the chat to see what you mean, and is told to leave out private details. Check the text in the window before you continue.
+
+Issues are public, so leave out keys and private text. Nothing is sent until you submit it.
