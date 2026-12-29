@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 let folder = ''
 vi.mock('electron', () => ({ app: { getPath: () => folder } }))
-const { chatFile, closeOpenCalls, listChats, loadChat, renameChat, saveChat, searchChats } = await import('../src/main/chats')
+const { chatFile, closeOpenCalls, hasTitle, listChats, loadChat, renameChat, saveChat, searchChats } = await import('../src/main/chats')
 const { writeSafely } = await import('../src/main/save')
 
 const said = (role: string, text: string) => ({ id: text, role, parts: [{ type: 'text', text }] })
@@ -75,4 +75,14 @@ test('calls left open by a stopped reply get a result; a reply about to continue
   expect(closed.parts[0]).toMatchObject({ state: 'output-error', toolCallId: '1' })
   expect(closed.parts[0].approval).toBeUndefined()
   expect(closed.parts[1]).toBe(reply.parts[1])
+})
+
+test('an emptied chat stays in the list, and is named again by its next message', () => {
+  saveChat('a', { folder: 'C:\\work', messages: [said('user', 'first')] })
+  saveChat('a', { title: '', messages: [] })
+  expect(listChats()).toMatchObject([{ id: 'a', title: 'New chat', folder: 'C:\\work' }])
+  expect([hasTitle('a'), hasTitle('unknown')]).toEqual([false, false])
+  saveChat('a', { messages: [said('user', 'second')] })
+  expect(loadChat('a').title).toBe('second')
+  expect(hasTitle('a')).toBe(true)
 })

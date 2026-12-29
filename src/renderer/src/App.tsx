@@ -219,6 +219,13 @@ export default function App() {
     setMode(next)
   }
   // Opening a chat sets the switch to its kind: a chat with a folder is Work.
+  // Goes up when the open chat is emptied, so it starts afresh.
+  const [cleared, setCleared] = useState(0)
+  async function clearChat() {
+    setChats(await call<ChatSummary[]>(`/chats/${chat.id}/clear`, {}))
+    openChat(await call<OpenChat>(`/chats/${chat.id}`))
+    setCleared((n) => n + 1)
+  }
   function openChat(next: OpenChat) {
     setChat(next)
     setMode(next.folder ? 'work' : 'chat')
@@ -576,7 +583,7 @@ export default function App() {
           <ResizablePanelGroup orientation="horizontal" defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged}>
             <ResizablePanel id="chat" minSize="360px" className="flex min-w-0 flex-col">
               <Chat
-                key={chat.id}
+                key={`${chat.id} ${cleared}`}
                 id={chat.id}
                 initialFolder={chat.folder}
                 initialAllowEdits={chat.allowEdits ?? false}
@@ -599,7 +606,7 @@ export default function App() {
                 attachRef={attachRef}
                 undoRef={undoRef}
                 onShowBrowser={() => setPaneTab('browser')}
-                onClear={() => setChat({ ...emptyChat(), folder: workFolder })}
+                onClear={clearChat}
                 onOpenChat={async (id) => {
                   setSelected([])
                   openChat(await call<OpenChat>(`/chats/${id}`))

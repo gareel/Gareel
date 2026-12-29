@@ -9,7 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { MessageResponse } from '@/components/ai-elements/message'
 import { Confirmation, ConfirmationAction, ConfirmationActions } from '@/components/ai-elements/confirmation'
 import { Shimmer } from '@/components/ai-elements/shimmer'
-import { HelperStep, TodoStep } from './AgentWork'
+import { Elapsed, HelperStep, TodoStep } from './AgentWork'
 
 type Part = ToolUIPart | DynamicToolUIPart
 type Replacement = { oldText?: string; newText?: string }
@@ -183,6 +183,8 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
       : output
   // Documents are not text, so they have no line counts.
   const lines = changed && !undone && typeof output === 'object' && typeof output.added === 'number' ? output : undefined
+  // A long file takes a while to write: the lines so far show that it goes on.
+  const writing = running ? (input.content ?? input.markdown)?.split('\n').length : undefined
   const note = part.state === 'output-error' ? 'failed' : part.state === 'output-denied' ? 'declined' : waiting ? 'needs your approval' : undone ? 'undone' : ''
 
   async function undo() {
@@ -218,6 +220,8 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
           )}
           {summary && <span className="truncate font-mono text-xs">{summary}</span>}
           {input.note && <span className="truncate text-xs">{input.note}</span>}
+          {writing && <span className="shrink-0 text-xs whitespace-nowrap tabular-nums">{writing === 1 ? '1 line' : `${writing} lines`}</span>}
+          {running && <Elapsed />}
           {lines && (
             <span className="font-mono text-xs tabular-nums">
               <span className="text-green-500">+{lines.added}</span> <span className="text-red-500">-{lines.removed}</span>

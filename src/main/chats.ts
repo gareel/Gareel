@@ -54,7 +54,7 @@ function allChats(): Chat[] {
 const isWaiting = (chat: Chat): boolean => (chat.messages.at(-1)?.parts ?? []).some((part: any) => part.state === 'approval-requested')
 
 export const listChats = (): ChatSummary[] =>
-  allChats().map((chat) => ({ id: chat.id, title: chat.title, folder: chat.folder, updatedAt: chat.updatedAt, waiting: isWaiting(chat) }))
+  allChats().map((chat) => ({ id: chat.id, title: chat.title || 'New chat', folder: chat.folder, updatedAt: chat.updatedAt, waiting: isWaiting(chat) }))
 
 // Changes what is given and keeps the rest. A title, once set, stays: a rewound first message keeps the chat recognisable.
 export function saveChat(id: string, change: Partial<Pick<Chat, 'title' | 'folder' | 'allowEdits' | 'plan' | 'undone' | 'messages' | 'error'>>): void {
@@ -70,12 +70,16 @@ export function saveChat(id: string, change: Partial<Pick<Chat, 'title' | 'folde
     ...old,
     ...change,
     id,
-    title: change.title ?? old?.title ?? firstText.slice(0, 80),
+    // An emptied chat has no title, and gets one again from its next message.
+    title: change.title ?? (old?.title || firstText.slice(0, 80)),
     updatedAt: Date.now(),
     messages
   }
   writeSafely(chatFile(id), JSON.stringify(chat, null, 2))
 }
+
+// Not for a new chat, or one that was emptied.
+export const hasTitle = (id: string): boolean => existsSync(chatFile(id)) && !!readable(id)?.title
 
 // A new name for a chat that still exists. Its place in the list, by last activity, stays.
 export function renameChat(id: string, title: string): void {

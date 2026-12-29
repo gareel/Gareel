@@ -14,7 +14,6 @@ import {
 import {
   CheckIcon,
   ChevronDownIcon,
-  ClipboardListIcon,
   CopyIcon,
   CpuIcon,
   FileTextIcon,
@@ -28,7 +27,8 @@ import {
   ShieldCheckIcon,
   ShieldOffIcon,
   SquareTerminalIcon,
-  XIcon
+  XIcon,
+  ClipboardListIcon
 } from 'lucide-react'
 import { TodoList } from './AgentWork'
 import { AllowedCommands } from './AllowedCommands'
@@ -82,7 +82,7 @@ type Props = {
   id: string
   initialFolder: string | null
   initialAllowEdits: boolean
-  // Plan first: the agent only looks until the user starts its plan.
+  // Turned on with /plan: the agent only looks until the user starts its plan.
   initialPlan: boolean
   initialUndone: string[]
   // Earlier changes with no kept copy, so no Undo.
@@ -100,7 +100,7 @@ type Props = {
   onSaved: (chats: ChatSummary[]) => void
   onOpenChat: (id: string) => void
   // A new chat in the same place.
-  onClear: () => void
+  onClear: () => Promise<void>
   // Chat or Work, from the sidebar's switch. Work needs a folder before it can start.
   mode: 'chat' | 'work'
   // Project folders for the project menu of a new Code chat, most recent first.
@@ -561,12 +561,12 @@ export function Chat({
   const [compacting, setCompacting] = useState(false)
   async function runCommand(command: Command) {
     setAttachError('')
-    if (command === 'clear') return onClear()
     if (command === 'plan') {
       if (!folder) return setAttachError('Planning first works in Code, in a project.')
-      return choose('plan')
+      return turnPlan(!plan)
     }
-    if (busy) return setAttachError('Wait until the reply is done, then summarise.')
+    if (busy) return setAttachError(`Wait until the reply is done, then ${command === 'clear' ? 'clear the chat' : 'summarise'}.`)
+    if (command === 'clear') return onClear().catch((caught) => setAttachError(caught instanceof Error ? caught.message : String(caught)))
     if (!started) return setAttachError('There is nothing to summarise yet.')
     setCompacting(true)
     await call<UIMessage[]>(`/chats/${id}/compact`, {})
@@ -668,19 +668,15 @@ export function Chat({
     setAsking(null)
   }
 
-  function choose(next: string) {
-    planRef.current = next === 'plan'
-    setPlan(next === 'plan')
-    if (next !== 'plan') decide(next === 'allow')
+  function turnPlan(on: boolean) {
+    planRef.current = on
+    setPlan(on)
   }
 
   // Starting a plan ends plan mode. What was chosen before it, ask first or allow changes, applies again.
   function answerCall(part: ToolUIPart | DynamicToolUIPart, approvalId: string, approved: boolean) {
     const planned = getToolName(part) === 'propose_plan'
-    if (planned && approved) {
-      planRef.current = false
-      setPlan(false)
-    }
+    if (planned && approved) turnPlan(false)
     void addToolApprovalResponse({
       id: approvalId,
       approved,
@@ -695,66 +691,86 @@ export function Chat({
       <TodoList messages={messages} />
       <Processes onShowBrowser={onShowBrowser} />
       <PendingFiles />
-      <PromptInput
-        className={started ? undefined : 'rounded-lg bg-background'}
-        accept={ATTACH}
-        multiple
-        globalDrop
-        maxFileSize={MAX_ATTACHMENT}
-        onError={(problem) =>
-          setAttachError(
-            problem.code === 'max_file_size'
-              ? 'Files can be up to 20 MB.'
-              : problem.code === 'accept'
-                ? 'Attach images, PDF, Word, spreadsheet or text files.'
-                : problem.message
-          )
-        }
-        // Throwing keeps the typed text in the box.
-        onSubmit={async ({ text, files }) => {
-          if (!text.trim() && !files.length) throw new Error('Nothing to send')
-          if (busy && files.length) {
-            setAttachError('Files can be sent when the reply is done.')
-            throw new Error('Not now')
+      <div className="relative">
+        {/* On the top edge of the box, so nothing moves when planning starts. */}
+        {plan && (
+          <Tip label="Nothing changes until you start the plan. Click to stop planning.">
+            <button
+              type="button"
+              aria-label="Stop planning"
+              onClick={() => turnPlan(false)}
+              className="absolute -top-2.5 left-2.5 z-10 flex items-center gap-1 rounded-md border bg-background px-1.5 text-xs leading-4.5 text-primary hover:text-foreground [&_svg]:size-3"
+            >
+              <ClipboardListIcon />
+              Plan mode
+              <XIcon />
+            </button>
+          </Tip>
+        )}
+        <PromptInput
+          className={started ? undefined : 'rounded-lg bg-background'}
+          accept={ATTACH}
+          multiple
+          globalDrop
+          maxFileSize={MAX_ATTACHMENT}
+          onError={(problem) =>
+            setAttachError(
+              problem.code === 'max_file_size'
+                ? 'Files can be up to 20 MB.'
+                : problem.code === 'accept'
+                  ? 'Attach images, PDF, Word, spreadsheet or text files.'
+                  : problem.message
+            )
           }
-          const command = commandIn(text)
-          if (command && !command.text) return void runCommand(command.name)
-          if (compacting) throw new Error('Not now')
-          setAttachError('')
-          if (command) {
-            // Only /plan takes a task with it.
-            if (busy) {
-              setAttachError('Wait until the reply is done, then plan.')
+          // Throwing keeps the typed text in the box.
+          onSubmit={async ({ text, files }) => {
+            if (!text.trim() && !files.length) throw new Error('Nothing to send')
+            if (busy && files.length) {
+              setAttachError('Files can be sent when the reply is done.')
               throw new Error('Not now')
             }
-            await runCommand('plan')
-            if (!folder) throw new Error('Not here')
-            text = command.text
-          }
-          if (busy) return addWaiting(text)
-          clearError()
-          exitField.current?.()
-          closeWaiting()
-          sendMessage({ text: [...takeWaiting(), text].filter(Boolean).join('\n\n'), files })
-        }}
-      >
-        {/* One line that grows with the text, up to a limit; send stays at the bottom right. */}
-        <MessageBox
-          folder={folder}
-          commands={[...(started ? (['clear', 'compact'] as const) : []), ...(folder ? (['plan'] as const) : [])]}
-          onCommand={(command) => void runCommand(command)}
-          disabled={needsFolder}
-          placeholder={needsFolder ? 'Choose a project above to start' : folder ? 'Describe your task (@ file, / command)' : 'Ask anything...'}
-          rows={1}
-          className="min-h-0 py-2 pl-3"
-          autoFocus
-        />
-        <InputGroupAddon align="inline-end" className="self-end gap-0.5 py-1 pr-[0.3rem] has-[>button]:mr-0">
-          <AttachButton />
-          {replying && <SendMeanwhile />}
-          <PromptInputSubmit status={status} onStop={stop} disabled={needsFolder} />
-        </InputGroupAddon>
-      </PromptInput>
+            const command = commandIn(text)
+            if (command && !command.text) return void runCommand(command.name)
+            if (compacting) throw new Error('Not now')
+            setAttachError('')
+            if (command) {
+              // Only /plan takes a task with it.
+              if (busy) {
+                setAttachError('Wait until the reply is done, then plan.')
+                throw new Error('Not now')
+              }
+              if (!folder) {
+                setAttachError('Planning first works in Code, in a project.')
+                throw new Error('Not here')
+              }
+              turnPlan(true)
+              text = command.text
+            }
+            if (busy) return addWaiting(text)
+            clearError()
+            exitField.current?.()
+            closeWaiting()
+            sendMessage({ text: [...takeWaiting(), text].filter(Boolean).join('\n\n'), files })
+          }}
+        >
+          {/* One line that grows with the text, up to a limit; send stays at the bottom right. */}
+          <MessageBox
+            folder={folder}
+            commands={[...(started ? (['compact', 'clear'] as const) : []), ...(folder ? (['plan'] as const) : [])]}
+            onCommand={(command) => void runCommand(command)}
+            disabled={needsFolder}
+            placeholder={needsFolder ? 'Choose a project above to start' : folder ? 'Describe your task (@ file, / command)' : 'Ask anything...'}
+            rows={1}
+            className="min-h-0 py-2 pl-3"
+            autoFocus
+          />
+          <InputGroupAddon align="inline-end" className="self-end gap-0.5 py-1 pr-[0.3rem] has-[>button]:mr-0">
+            <AttachButton />
+            {replying && <SendMeanwhile />}
+            <PromptInputSubmit status={status} onStop={stop} disabled={needsFolder} />
+          </InputGroupAddon>
+        </PromptInput>
+      </div>
       {attachError && <p className="mt-1 text-xs text-destructive">{attachError}</p>}
     </PromptInputProvider>
   )
@@ -776,21 +792,14 @@ export function Chat({
           <Tip label="When changes need your approval">
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm">
-                {plan ? <ClipboardListIcon /> : allowEdits ? <ShieldOffIcon /> : <ShieldCheckIcon />}
-                <span className="hidden sm:inline">{plan ? 'Plans first' : allowEdits ? 'Changes allowed' : 'Asks first'}</span>
+                {allowEdits ? <ShieldOffIcon /> : <ShieldCheckIcon />}
+                <span className="hidden sm:inline">{allowEdits ? 'Changes allowed' : 'Asks first'}</span>
                 <ChevronDownIcon className="text-muted-foreground" />
               </Button>
             </DropdownMenuTrigger>
           </Tip>
           <DropdownMenuContent align="start" className="w-72">
-            <DropdownMenuRadioGroup value={plan ? 'plan' : allowEdits ? 'allow' : 'ask'} onValueChange={choose}>
-              <DropdownMenuRadioItem value="plan" className="items-start">
-                <ClipboardListIcon className="mt-0.5" />
-                <div>
-                  <div>Plan first</div>
-                  <div className="text-xs text-muted-foreground">Only looks around, and changes nothing until you start its plan</div>
-                </div>
-              </DropdownMenuRadioItem>
+            <DropdownMenuRadioGroup value={allowEdits ? 'allow' : 'ask'} onValueChange={(next) => decide(next === 'allow')}>
               <DropdownMenuRadioItem value="ask" className="items-start">
                 <ShieldCheckIcon className="mt-0.5" />
                 <div>
@@ -913,6 +922,7 @@ export function Chat({
                           <Steps
                             parts={work}
                             active={live}
+                            since={(message.metadata as { started?: number } | undefined)?.started}
                             answering={isAnswer(answer.map((part) => (part.type === 'text' ? part.text : '')).join(''))}
                             tool={(part) => (
                               <ToolCall

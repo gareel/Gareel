@@ -2,7 +2,9 @@ import { getToolName, isToolUIPart, type DynamicToolUIPart, type ReasoningUIPart
 import {
   BookOpenIcon,
   BookmarkIcon,
+  ChevronRightIcon,
   HistoryIcon,
+  LayersIcon,
   BrainIcon,
   ClipboardListIcon,
   FileDownIcon,
@@ -28,7 +30,8 @@ import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfTho
 import { MessageResponse } from '@/components/ai-elements/message'
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning'
 import { Shimmer } from '@/components/ai-elements/shimmer'
-import { HelperIcon, TodoIcon } from './AgentWork'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Elapsed, HelperIcon, TodoIcon } from './AgentWork'
 
 type Part = UIMessage['parts'][number]
 type Tool = ToolUIPart | DynamicToolUIPart
@@ -62,12 +65,10 @@ const icons: Record<string, LucideIcon> = {
 
 const iconFor = (name: string): LucideIcon => icons[name] ?? (name.includes('__') ? PlugIcon : WrenchIcon)
 
-// What the user sent while the reply was written; '' for any other part, also for Gareel's own reminder (see src/main/check.ts).
-export function sentMeanwhile(part: Part): string {
-  if (part.type !== 'steering-message') return ''
-  const text = part.parts.map((item) => (item.type === 'text' ? item.text : '')).join('\n')
-  return text.startsWith('Automatic reminder from Gareel') ? '' : text
-}
+const steered = (part: Part): string => (part.type === 'steering-message' ? part.parts.map((item) => (item.type === 'text' ? item.text : '')).join('\n') : '')
+
+// What the user sent while the reply was written; '' for any other part, also for Gareel's own reminders (see src/main/check.ts).
+export const sentMeanwhile = (part: Part): string => (steered(part).startsWith('Automatic reminder from Gareel') ? '' : steered(part))
 
 // The work before a reply's answer: thoughts, tool calls and notes between them.
 // Gareel's reminder to check the result counts too: what the agent said before it is not the final answer.
@@ -75,11 +76,32 @@ export const isWork = (part: Part): boolean => isToolUIPart(part) || part.type =
 
 // One thought: a single line that opens on click. Opening by itself would push the answer around,
 // and some models send a whole thought at once, just before they answer.
+// While it thinks, the line shows for how long and its last whole sentence, so the user sees that it moves.
 function Thought({ part }: { part: ReasoningUIPart }) {
+  const sentence = part.text
+    .split(/(?<=[.!?:])\s+|\n+/)
+    .slice(0, -1)
+    .map((line) => line.replace(/[*#`]/g, '').trim())
+    .findLast(Boolean)
   return (
     <Reasoning isStreaming={part.state === 'streaming'} defaultOpen={false} className="mb-0">
       {/* The step already shows the brain icon. */}
-      <ReasoningTrigger className="w-fit [&>svg:first-child]:hidden" />
+      <ReasoningTrigger
+        className="w-fit max-w-full [&>svg]:shrink-0 [&>svg:first-child]:hidden"
+        getThinkingMessage={(streaming, seconds) =>
+          streaming ? (
+            <>
+              <Shimmer as="span" duration={1.5}>
+                Thinking…
+              </Shimmer>
+              <Elapsed />
+              {sentence && <span className="truncate text-xs">{sentence}</span>}
+            </>
+          ) : (
+            <span>{seconds ? `Thought for ${seconds === 1 ? 'a second' : `${seconds} seconds`}` : 'Thought'}</span>
+          )
+        }
+      />
       {part.text.trim() && <ReasoningContent className="mt-2">{part.text}</ReasoningContent>}
     </Reasoning>
   )
@@ -89,10 +111,90 @@ function Thought({ part }: { part: ReasoningUIPart }) {
 // once it is longer than a note or has a second paragraph or a list.
 export const isAnswer = (text: string): boolean => text.length > 240 || text.trim().includes('\n')
 
-type Props = { parts: Part[]; active: boolean; answering: boolean; tool: (part: Tool) => ReactNode }
+// What a row of finished steps did, in one line: "Wrote 8 files, ran 2 commands".
+const times = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`
+const KINDS: { tools: RegExp; say: (n: number) => string }[] = [
+  { tools: /^(write|write_document)$/, say: (n) => `wrote ${times(n, 'file', 'files')}` },
+  { tools: /^edit$/, say: (n) => `edited ${times(n, 'file', 'files')}` },
+  { tools: /^read$/, say: (n) => `read ${times(n, 'file', 'files')}` },
+  { tools: /^(list|grep|search_chats)$/, say: (n) => `searched ${times(n, 'time', 'times')}` },
+  { tools: /^(run_command|run_python)$/, say: (n) => `ran ${times(n, 'command', 'commands')}` },
+  { tools: /^web_/, say: (n) => `looked on the web ${times(n, 'time', 'times')}` },
+  { tools: /^browser_/, say: (n) => `used the browser ${times(n, 'time', 'times')}` },
+  { tools: /^task$/, say: (n) => `used ${times(n, 'helper', 'helpers')}` },
+  { tools: /^(?!todo$)/, say: (n) => `used ${times(n, 'other tool', 'other tools')}` }
+]
+export function summaryOf(tools: { name: string; path?: string }[]): string {
+  const found = new Map<number, Set<string>>()
+  tools.forEach(({ name, path }, index) => {
+    const kind = KINDS.findIndex((item) => item.tools.test(name))
+    // The same file twice is one file.
+    if (kind >= 0) found.set(kind, (found.get(kind) ?? new Set()).add(kind < 3 && path ? path : String(index)))
+  })
+  const text = [...found].map(([kind, items]) => KINDS[kind].say(items.size)).join(', ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+const pathOf = (part: Tool): string | undefined => (part.input as { path?: string } | undefined)?.path
+
+// Finished steps that follow each other become one row. What is going on now, notes and the plan keep their own.
+type Row = { key: string; parts: Part[]; folded: boolean }
+export function rowsOf(parts: Part[], active: boolean): Row[] {
+  const rows: Row[] = []
+  let run: { part: Part; key: string }[] = []
+  const flush = () => {
+    const tools = run.filter(({ part }) => isToolUIPart(part) && getToolName(part) !== 'todo').length
+    if (tools > 1) rows.push({ key: `row-${run[0].key}`, parts: run.map(({ part }) => part), folded: true })
+    else rows.push(...run.map(({ part, key }) => ({ key, parts: [part], folded: false })))
+    run = []
+  }
+  parts.forEach((part, index) => {
+    const key = isToolUIPart(part) ? part.toolCallId : String(index)
+    if (
+      isToolUIPart(part) ? part.state.startsWith('output-') && getToolName(part) !== 'propose_plan' : part.type === 'reasoning' && part.state !== 'streaming'
+    ) {
+      // A model can send a thought without its text.
+      if (part.type !== 'reasoning' || part.text.trim() || active) run.push({ part, key })
+    } else if (isToolUIPart(part) || part.type === 'reasoning' || (part.type === 'text' && part.text.trim()) || asksToCheck(part)) {
+      flush()
+      rows.push({ key, parts: [part], folded: false })
+    }
+  })
+  flush()
+  return rows
+}
+// The reminder about the task list is not worth a line of its own.
+const asksToCheck = (part: Part): boolean => part.type === 'steering-message' && !sentMeanwhile(part) && !steered(part).includes('about the task list')
+
+function Folded({ parts, children }: { parts: Part[]; children: ReactNode }) {
+  const tools = parts.filter(isToolUIPart)
+  const failed = tools.filter((part) => part.state === 'output-error').length
+  return (
+    <Collapsible>
+      <CollapsibleTrigger className="group flex max-w-full items-center gap-1.5 text-left text-sm text-muted-foreground hover:text-foreground">
+        <span className="truncate">{summaryOf(tools.map((part) => ({ name: getToolName(part), path: pathOf(part) })))}</span>
+        {failed > 0 && <span className="shrink-0">· {failed} failed</span>}
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-3 pt-3">{children}</CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+function Step({ part, tool }: { part: Part; tool: Props['tool'] }) {
+  if (isToolUIPart(part))
+    return <ChainOfThoughtStep icon={iconFor(getToolName(part))} status={part.state.startsWith('output-') ? 'complete' : 'active'} label={tool(part)} />
+  if (part.type === 'reasoning') return <ChainOfThoughtStep icon={BrainIcon} label={<Thought part={part} />} />
+  if (part.type === 'text')
+    return <ChainOfThoughtStep icon={MessageSquareIcon} label={<MessageResponse className="text-muted-foreground">{part.text}</MessageResponse>} />
+  return <ChainOfThoughtStep icon={ListChecksIcon} label={<span className="text-muted-foreground">Gareel asked it to check the result</span>} />
+}
+
+// since: when the reply began.
+type Props = { parts: Part[]; active: boolean; since?: number; answering: boolean; tool: (part: Tool) => ReactNode }
 
 // Open while the agent works or waits for an approval; folded into one line once it answers or is done.
-export function Steps({ parts, active, answering, tool }: Props) {
+export function Steps({ parts, active, since, answering, tool }: Props) {
   const waiting = parts.some((part) => isToolUIPart(part) && part.state === 'approval-requested')
   // Just approved: the reply goes on in a moment, so the steps stay as they are.
   const approved = parts.some((part) => isToolUIPart(part) && part.state === 'approval-responded')
@@ -103,9 +205,12 @@ export function Steps({ parts, active, answering, tool }: Props) {
   const title = waiting ? (
     'Waiting for your approval'
   ) : active || approved ? (
-    <Shimmer as="span" duration={1.5}>
-      Working…
-    </Shimmer>
+    <span className="flex items-center gap-2">
+      <Shimmer as="span" duration={1.5}>
+        Working…
+      </Shimmer>
+      {active && since && <Elapsed since={since} />}
+    </span>
   ) : tools ? (
     `Used ${tools} tool${tools === 1 ? '' : 's'}`
   ) : (
@@ -116,32 +221,23 @@ export function Steps({ parts, active, answering, tool }: Props) {
     <ChainOfThought open={open} onOpenChange={setOpen} className="max-w-none space-y-0">
       <ChainOfThoughtHeader className="w-fit">{title}</ChainOfThoughtHeader>
       <ChainOfThoughtContent className="pt-3">
-        {parts.map((part, index) => {
-          if (isToolUIPart(part)) {
-            const busy = part.state !== 'output-available' && part.state !== 'output-error' && part.state !== 'output-denied'
-            return <ChainOfThoughtStep key={part.toolCallId} icon={iconFor(getToolName(part))} status={busy ? 'active' : 'complete'} label={tool(part)} />
-          }
-          if (part.type === 'reasoning')
-            // While the reply runs an empty thought keeps its line, so nothing below it moves up.
-            return part.text.trim() || active ? <ChainOfThoughtStep key={index} icon={BrainIcon} label={<Thought part={part} />} /> : null
-          if (part.type === 'steering-message')
-            return (
-              <ChainOfThoughtStep
-                key={index}
-                icon={ListChecksIcon}
-                label={<span className="text-muted-foreground">Gareel asked it to check the result</span>}
-              />
-            )
-          if (part.type === 'text' && part.text.trim())
-            return (
-              <ChainOfThoughtStep
-                key={index}
-                icon={MessageSquareIcon}
-                label={<MessageResponse className="text-muted-foreground">{part.text}</MessageResponse>}
-              />
-            )
-          return null
-        })}
+        {rowsOf(parts, active).map((row) =>
+          row.folded ? (
+            <ChainOfThoughtStep
+              key={row.key}
+              icon={LayersIcon}
+              label={
+                <Folded parts={row.parts}>
+                  {row.parts.map((part, index) => (
+                    <Step key={index} part={part} tool={tool} />
+                  ))}
+                </Folded>
+              }
+            />
+          ) : (
+            <Step key={row.key} part={row.parts[0]} tool={tool} />
+          )
+        )}
       </ChainOfThoughtContent>
     </ChainOfThought>
   )
