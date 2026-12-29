@@ -58,6 +58,7 @@ const icons: Record<string, LucideIcon> = {
   web_search: SearchIcon,
   browser_open: AppWindowIcon,
   browser_snapshot: AppWindowIcon,
+  browser_screenshot: AppWindowIcon,
   browser_click: MousePointerClickIcon,
   browser_type: KeyboardIcon,
   browser_press: KeyboardIcon,

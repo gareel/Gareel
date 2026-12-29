@@ -59,6 +59,7 @@ const labels: Record<string, string> = {
   web_search: 'Web search',
   browser_open: 'Open page',
   browser_snapshot: 'Read browser',
+  browser_screenshot: 'Look at page',
   browser_click: 'Click',
   browser_type: 'Type',
   browser_press: 'Press',
@@ -173,7 +174,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
       ? (part.output as { message?: string; added?: number; removed?: number; image?: { mediaType: string; data: string } } | string)
       : undefined
   // An image the agent looked at.
-  const image = name === 'read' && typeof output === 'object' ? output.image : undefined
+  const image = (name === 'read' || name === 'browser_screenshot') && typeof output === 'object' ? output.image : undefined
   // Connector results are MCP content: show their text parts.
   const mcp = output as { content?: { type: string; text?: string }[] } | undefined
   const result = Array.isArray(mcp?.content)
@@ -338,7 +339,11 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
           </p>
         )}
         {image ? (
-          <img src={`data:${image.mediaType};base64,${image.data}`} alt={input.path ?? ''} className="max-h-96 max-w-full rounded-md border" />
+          <img
+            src={`data:${image.mediaType};base64,${image.data}`}
+            alt={input.path ?? 'The page in the browser pane'}
+            className="max-h-96 max-w-full rounded-md border"
+          />
         ) : (
           part.state === 'output-available' && !planning && <Block label="Result" text={String(result ?? '')} />
         )}
