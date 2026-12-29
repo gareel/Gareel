@@ -97,7 +97,15 @@ function create(): WebContentsView {
     )
   })
   const made = new WebContentsView({
-    webPreferences: { session: browserSession, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, backgroundThrottling: false }
+    webPreferences: {
+      session: browserSession,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      backgroundThrottling: false,
+      spellcheck: false
+    }
   })
   const contents = made.webContents
   contents.setUserAgent(contents.getUserAgent().replace(/ (gareel|Electron)\/[^ ]+/gi, ''))

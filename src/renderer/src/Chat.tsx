@@ -1,5 +1,6 @@
 import { AnthropicLogo, types } from './ModelsScreen'
 import { shortlist } from './shortlist'
+import { examples } from './start'
 import { askModels, knownModels, useModels } from './useModels'
 import { Tip } from '@/components/tip'
 import { useChat } from '@ai-sdk/react'
@@ -25,6 +26,7 @@ import {
   RotateCcwIcon,
   FolderIcon,
   FolderOpenIcon,
+  GlobeIcon,
   SettingsIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
@@ -55,7 +57,7 @@ import {
   usePromptInputController,
   useProviderAttachments
 } from '@/components/ai-elements/prompt-input'
-import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isReachable, type Provider } from './api'
+import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isComplete, isReachable, type Provider } from './api'
 import { ParticleField } from './ParticleField'
 import { ToolCall } from './ToolCall'
 import { Processes } from './Processes'
@@ -101,6 +103,10 @@ type Props = {
   provider: Provider | undefined
   onOpenSettings: () => void
   onModelChange: (providerId: string, model: string) => void
+  // Whether to show example tasks: there are no chats yet.
+  examples: boolean
+  // Turns this new chat into Code, for an example that needs a folder.
+  onWork: () => void
   onSaved: (chats: ChatSummary[]) => void
   onOpenChat: (id: string) => void
   // A new chat in the same place.
@@ -162,6 +168,38 @@ function KeepEnd() {
     return () => observer.disconnect()
   }, [])
   return null
+}
+
+// Tasks to start with, for a new user. They only fill in the box, so the user sees what is sent.
+function Examples({ mode, onFolder }: { mode: 'chat' | 'work'; onFolder: () => void }) {
+  const { setInput } = usePromptInputController().textInput
+  const attachments = usePromptInputAttachments()
+  const row = useRef<HTMLDivElement>(null)
+  return (
+    <div ref={row} className="mb-3 flex flex-wrap justify-center gap-2">
+      {examples
+        .filter((example) => mode === 'chat' || example.needs === 'folder')
+        .map(({ label, needs, text }) => {
+          const Icon = { web: GlobeIcon, file: FileTextIcon, folder: FolderIcon }[needs]
+          return (
+            <Button
+              key={label}
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setInput(text)
+                row.current?.parentElement?.querySelector('textarea')?.focus()
+                if (needs === 'file') attachments.openFileDialog()
+                if (needs === 'folder') onFolder()
+              }}
+            >
+              <Icon />
+              {label}
+            </Button>
+          )
+        })}
+    </div>
+  )
 }
 
 // Beside Stop while a reply is written, once there is something to send. Enter does the same.
@@ -422,6 +460,8 @@ export function Chat({
   provider,
   onOpenSettings,
   onModelChange,
+  examples: showExamples,
+  onWork,
   onSaved,
   onOpenChat,
   onClear,
@@ -731,6 +771,15 @@ export function Chat({
       <AttachBridge attachRef={attachRef} />
       <TodoList messages={messages} />
       <Processes onShowBrowser={onShowBrowser} />
+      {showExamples && !started && isComplete(provider) && (
+        <Examples
+          mode={mode}
+          onFolder={() => {
+            onWork()
+            if (!folder) void pickFolder()
+          }}
+        />
+      )}
       <PendingFiles />
       <div className="relative">
         {/* On the top edge of the box, so nothing moves when planning starts. */}
@@ -773,6 +822,11 @@ export function Chat({
             const command = commandIn(text)
             if (command && (!command.text || command.name === 'feedback')) return void runCommand(command.name, command.text)
             if (compacting) throw new Error('Not now')
+            // Without a model there is no reply: connect one first. The text waits in the box.
+            if (!isComplete(provider)) {
+              onOpenSettings()
+              throw new Error('No model')
+            }
             setAttachError('')
             if (command) {
               // Only /plan takes a task with it.

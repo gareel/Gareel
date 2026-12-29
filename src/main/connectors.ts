@@ -358,7 +358,7 @@ export async function connectorTools(): Promise<{ tools: ToolSet; approval: Appr
               load().some((other) => other.id === stored.id && other.allowed?.includes(name.slice(prefix.length))) ? 'not-applicable' : 'user-approval'
           }
         } catch (error) {
-          problems.push(`${stored.name}: ${needsSignIn(error) ? 'needs the user to sign in again in Settings, Connectors' : reason(error, stored)}`)
+          problems.push(`${stored.name}: ${needsSignIn(error) ? 'needs the user to sign in again under Connectors' : reason(error, stored)}`)
         }
       })
   )

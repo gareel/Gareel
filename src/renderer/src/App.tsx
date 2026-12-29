@@ -145,6 +145,7 @@ export default function App() {
     setAppearance(await call<Appearance>('/appearance', change))
   }
   const [chats, setChats] = useState<ChatSummary[]>([])
+  const [chatsLoaded, setChatsLoaded] = useState(false)
   const [chat, setChat] = useState(emptyChat)
   const [update, setUpdate] = useState<Update | null>(null)
 
@@ -169,6 +170,7 @@ export default function App() {
         if (!live) return
         shown = version
         setChats(list)
+        setChatsLoaded(true)
       } catch {
         // The next poll tries again.
       }
@@ -177,6 +179,12 @@ export default function App() {
     const timer = setInterval(poll, 1000)
     return () => ((live = false), clearInterval(timer))
   }, [])
+
+  // The first model is connected: on to the chat.
+  function saveModels(next: Settings) {
+    if (settings && !isReady(settings) && isReady(next)) setScreen(null)
+    setSettings(next)
+  }
 
   // Switching model from the input saves it as the provider's model, like Settings does.
   async function changeModel(id: string, model: string) {
@@ -686,6 +694,8 @@ export default function App() {
                 provider={activeProvider(settings)}
                 onOpenSettings={() => setScreen('models')}
                 onModelChange={changeModel}
+                examples={chatsLoaded && chats.length === 0}
+                onWork={() => setMode('work')}
                 onSaved={setChats}
                 mode={mode}
                 projects={recentProjects}
@@ -743,7 +753,7 @@ export default function App() {
             />
           )}
         </div>
-        <ModelsScreen open={screen === 'models'} settings={settings} onSaved={setSettings} />
+        <ModelsScreen open={screen === 'models'} settings={settings} onSaved={saveModels} />
         <ConnectorsScreen open={screen === 'connectors'} />
         <SkillsScreen open={screen === 'skills'} />
         <MemoryScreen open={screen === 'memory'} />
