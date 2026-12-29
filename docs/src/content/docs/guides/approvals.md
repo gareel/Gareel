@@ -12,7 +12,7 @@ Gareel runs on your computer, so some actions wait for your approval.
 | Writing or editing files | In **Asks first** mode. Undo puts changes back. |
 | Python that saves files | In **Asks first** mode. Python itself runs in a sandbox without network or disk access. |
 | Opening a page whose address the assistant made up | When the address could carry your information, see [Web pages](#web-pages). Addresses from you, search results or pages it read open freely. |
-| Using a connector | Every time. |
+| Using a connector | Every time, unless you chose **Always allow** for that action. |
 | Clicking, typing or pressing keys in the browser pane | The first time on each site in a chat. |
 | Running a command | Every new command, also in **Changes allowed** mode, unless you chose **Always allow** for it. |
 
@@ -79,7 +79,7 @@ Gareel has no server, account or telemetry of its own. It connects to:
 | Exa or Tavily, for web search | The search words |
 | Web pages you or the agent open | The address, as any browser does, and what is typed or clicked there |
 | DuckDuckGo | What you search for in the browser pane's address bar |
-| Connectors you add | What the agent asks them, after your approval |
+| Connectors you add | What the agent asks them, after your approval or for actions you always allow |
 | GitHub | The check for a new version in the installed app, and the skills you install from it |
 | Docker Hub, or another place your image comes from | The download of the image, if you run commands in Docker |
 

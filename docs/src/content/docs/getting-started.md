@@ -49,6 +49,18 @@ The switch at the top of the sidebar picks what a new chat can do:
 
 Type a message and press Enter. In Code, first choose a project folder in the menu above the question. See [Chats](/guides/chats/) and [Code and projects](/guides/code-and-projects/).
 
+## Shortcuts
+
+| Keys | What it does |
+| --- | --- |
+| Ctrl+K | Search chats |
+| Ctrl+1 | Models |
+| Ctrl+2 | Connectors |
+| Ctrl+3 | Skills |
+| Ctrl+4 | Memory |
+
+They do not work while you type in the Console.
+
 ## Next
 
 - [Approvals and safety](/guides/approvals/): what Gareel asks before doing.

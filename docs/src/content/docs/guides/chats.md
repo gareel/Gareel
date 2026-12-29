@@ -55,11 +55,13 @@ During a long reply, Gareel also makes room by shortening the oldest results the
 
 ## Chat titles
 
-A new chat is named by your model in a few words. If that fails, the title is the start of your first message.
+A new chat is named by your model in a few words. If that fails, the title is the start of your first message. To choose the name yourself, right-click the chat and choose **Rename**.
 
 ## The chat list
 
-Right-click a chat in the sidebar for **Copy as text**, **Show file** and **Delete**. Ctrl+click or Shift+click selects several chats. Deleted chats go to the Recycle Bin.
+**Search chats**, or Ctrl+K, finds a chat by the words in its title and messages, in Chat and Code together.
+
+Right-click a chat in the sidebar for **Rename**, **Copy as text**, **Show file** and **Delete**. Ctrl+click or Shift+click selects several chats. Deleted chats go to the Recycle Bin.
 
 Chats are saved as files on your computer. The agent can search your earlier chats when you refer to earlier work.
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 let folder = ''
 vi.mock('electron', () => ({ app: { getPath: () => folder } }))
-const { chatFile, closeOpenCalls, hasTitle, listChats, loadChat, renameChat, saveChat, searchChats } = await import('../src/main/chats')
+const { chatFile, closeOpenCalls, findChats, hasTitle, listChats, loadChat, renameChat, saveChat, searchChats } = await import('../src/main/chats')
 const { writeSafely } = await import('../src/main/save')
 
 const said = (role: string, text: string) => ({ id: text, role, parts: [{ type: 'text', text }] })
@@ -85,4 +85,18 @@ test('an emptied chat stays in the list, and is named again by its next message'
   saveChat('a', { messages: [said('user', 'second')] })
   expect(loadChat('a').title).toBe('second')
   expect(hasTitle('a')).toBe(true)
+})
+
+test('the user finds a chat by words in its title and one message together', () => {
+  saveChat('a', { title: 'Invoices 2026', messages: [said('user', 'x'.repeat(200) + ' put them in a\nspreadsheet')] })
+  saveChat('b', { title: 'Garden', messages: [said('user', 'when to plant tulips'), said('assistant', 'In autumn.')] })
+  const ids = (query: string) => findChats(query).map((hit) => hit.id)
+  expect(ids('')).toHaveLength(2)
+  expect(ids('INVOICES')).toEqual(['a'])
+  expect(findChats('invoices')[0].snippet).toBe('')
+  expect(ids('invoices spreadsheet')).toEqual(['a'])
+  expect(findChats('spreadsheet')[0].snippet).toMatch(/^…x.* in a spreadsheet$/)
+  // Words from two different messages do not belong together.
+  expect(ids('tulips autumn')).toEqual([])
+  expect(ids('nothing')).toEqual([])
 })
