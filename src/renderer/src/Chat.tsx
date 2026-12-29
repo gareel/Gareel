@@ -294,13 +294,15 @@ type ModelMenuProps = {
 
 // One provider's models: the shortlist, and the others under "More models".
 function ModelList({ provider, active, onPick }: { provider: Provider; active: boolean; onPick: (model: string) => void }) {
-  const { models, note } = useModels(provider.id)
+  const { models: reported, note } = useModels(provider.id)
+  const models = reported.filter((item) => !item.noTools)
 
-  // The provider's current model is always in sight, also when the provider does not report it.
+  // The provider's chosen model can always be picked, also when the provider does not report it.
   const { model } = provider
   const all = model && !models.some((item) => item.id === model) ? [{ id: model, name: model }, ...models] : models
   const first = shortlist(models, provider)
-  const isFirst = (item: Model) => item.id === model || first.includes(item.id)
+  // The model in use is always in sight. Otherwise the shortlist decides, as on the Models page.
+  const isFirst = (item: Model) => (active && item.id === model) || first.includes(item.id) || !models.length
   const more = all.filter((item) => !isFirst(item))
   const list = (items: Model[]) => (
     <DropdownMenuRadioGroup value={active ? model : ''} onValueChange={onPick}>

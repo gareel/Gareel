@@ -1,18 +1,19 @@
-import { ChevronRightIcon, PlugIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { ChevronRightIcon, KeyRoundIcon, LaptopIcon, PlugIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { Tip } from '@/components/tip'
 import { useEffect, useMemo, useState } from 'react'
-import { siAnthropic } from 'simple-icons'
+import { siAnthropic, siOllama } from 'simple-icons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { call, isReachable, type Provider, type ProviderType, type Settings } from './api'
+import { activeProvider, call, isReachable, type Provider, type ProviderType, type Settings } from './api'
 import { cn } from '@/lib/utils'
 import { LONG, shortlist, type Model } from './shortlist'
-import { Screen, ScreenTitle } from './Screen'
+import { Screen, ScreenSections, ScreenTitle } from './Screen'
 import { useModels } from './useModels'
 
 type Props = {
@@ -26,10 +27,21 @@ export const AnthropicLogo = () => (
     <path d={siAnthropic.path} />
   </svg>
 )
+const OllamaLogo = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d={siOllama.path} />
+  </svg>
+)
 export const types: Record<ProviderType, { name: string; Icon: React.ComponentType }> = {
   compatible: { name: 'OpenAI-compatible endpoint', Icon: PlugIcon },
-  anthropic: { name: 'Anthropic', Icon: AnthropicLogo }
+  anthropic: { name: 'Anthropic', Icon: AnthropicLogo },
+  ollama: { name: 'Ollama', Icon: OllamaLogo }
 }
+
+const sections = [
+  { value: 'keys', label: 'API keys', icon: KeyRoundIcon },
+  { value: 'local', label: 'Local models', icon: LaptopIcon }
+] as const
 
 const LOADING = 'Loading models...'
 const errorOf = (caught: unknown): string => (caught instanceof Error ? caught.message : String(caught))
@@ -42,18 +54,22 @@ const hostOf = (url: string): string => {
 }
 
 // The providers the user set up, each with its models and which of them the chat's model menu shows first.
-// Add API key and Edit open the provider form in a pop-up.
+// Models on this computer have their own section, without a key. Add API key and Edit open the provider form in a pop-up.
 export function ModelsScreen({ open, settings, onSaved }: Props) {
-  const providers = settings?.providers ?? []
+  const [section, setSection] = useState<(typeof sections)[number]['value']>('keys')
+  const keys = settings?.providers.filter((provider) => provider.type !== 'ollama') ?? []
   // null: no form. 'new': adding. Otherwise the id of the provider being edited.
   const [editing, setEditing] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   // Counts saved forms: a new key can list other models, so the lists are asked again.
   const [saves, setSaves] = useState(0)
 
-  // With nothing set up yet, the form for a first provider is open straight away.
+  // Opens at the section of the model in use.
   useEffect(() => {
-    if (open) setEditing(settings && settings.providers.length === 0 ? 'new' : null)
+    if (open) setSection(activeProvider(settings)?.type === 'ollama' ? 'local' : 'keys')
+    setEditing(null)
+    setAdding(false)
     setError('')
   }, [open])
 
@@ -68,34 +84,49 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
 
   return (
     <Screen open={open}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-8 items-center justify-between gap-2">
         <ScreenTitle>Models</ScreenTitle>
-        <Button onClick={() => (setEditing('new'), setError(''))}>
-          <PlusIcon />
-          Add API key
-        </Button>
+        {section === 'keys' && (
+          <Button onClick={() => (setEditing('new'), setError(''))}>
+            <PlusIcon />
+            Add API key
+          </Button>
+        )}
+        {section === 'local' && (
+          <Button onClick={() => (setAdding(true), setError(''))}>
+            <PlusIcon />
+            Add model
+          </Button>
+        )}
       </div>
-      {providers.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No providers yet.</p>}
-      {providers.length > 0 && (
-        <div className="divide-y overflow-hidden rounded-md border">
-          {providers.map((provider) => (
-            <ProviderModels
-              key={`${provider.id} ${saves}`}
-              provider={provider}
-              active={provider.id === settings?.active}
-              onSaved={onSaved}
-              onEdit={() => (setEditing(provider.id), setError(''))}
-            />
-          ))}
-        </div>
-      )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <ScreenSections sections={sections} value={section} onChange={(next) => (setSection(next), setError(''))}>
+        {section === 'keys' && keys.length === 0 && <p className="text-sm text-muted-foreground">No API keys yet.</p>}
+        {section === 'keys' && keys.length > 0 && (
+          <div className="divide-y overflow-hidden rounded-md border">
+            {keys.map((provider) => (
+              <ProviderModels
+                key={`${provider.id} ${saves}`}
+                provider={provider}
+                active={provider.id === settings?.active}
+                onSaved={onSaved}
+                action={
+                  <Button size="sm" variant="ghost" onClick={() => (setEditing(provider.id), setError(''))}>
+                    Edit
+                  </Button>
+                }
+              />
+            ))}
+          </div>
+        )}
+        {section === 'local' && settings && <LocalModels settings={settings} onSaved={onSaved} onRemove={remove} adding={adding} onAdding={setAdding} />}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </ScreenSections>
       <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
         <DialogContent>
           {editing !== null && (
             <ProviderForm
               key={editing}
-              provider={providers.find((provider) => provider.id === editing)}
+              provider={keys.find((provider) => provider.id === editing)}
               onSaved={(next) => {
                 onSaved(next)
                 setSaves(saves + 1)
@@ -111,14 +142,189 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   )
 }
 
-type ProviderModelsProps = { provider: Provider; active: boolean; onSaved: (settings: Settings) => void; onEdit: () => void }
+// Ollama, as found on this computer. Connect puts its models in the chat's model menu.
+type LocalProps = {
+  settings: Settings
+  onSaved: (settings: Settings) => void
+  onRemove: (id: string) => void
+  adding: boolean
+  onAdding: (adding: boolean) => void
+}
+function LocalModels({ settings, onSaved, onRemove, adding, onAdding }: LocalProps) {
+  const provider = settings.providers.find((item) => item.type === 'ollama')
+  const [models, setModels] = useState<Model[] | null>(null)
+  const [problem, setProblem] = useState('')
+  const [tries, setTries] = useState(0)
+  useEffect(() => {
+    let current = true
+    call<Model[]>('/models', { type: 'ollama' }).then(
+      (list) => current && (setModels(list), setProblem('')),
+      (caught) => current && setProblem(errorOf(caught))
+    )
+    return () => {
+      current = false
+    }
+  }, [tries])
+  // Downloads are followed while there are any. When one is ready, the lists are asked again.
+  const [downloads, setDownloads] = useState<Download[]>([])
+  const running = downloads.filter((item) => !item.error).length
+  const refresh = () => void call<Settings>('/settings').then((saved) => (onSaved(saved), setTries((count) => count + 1)))
+  const show = (next: Download[]) => {
+    if (downloads.some((item) => !next.some((other) => other.model === item.model))) refresh()
+    setDownloads(next)
+  }
+  useEffect(() => void call<Download[]>('/ollama/downloads').then(setDownloads), [])
+  useEffect(() => {
+    if (!running) return
+    const timer = setTimeout(() => void call<Download[]>('/ollama/downloads').then(show), 1000)
+    return () => clearTimeout(timer)
+  }, [downloads])
+  const usable = models?.filter((model) => !model.noTools) ?? []
+  const text = problem || (!models ? LOADING : usable.length ? `${usable.length} model${usable.length === 1 ? '' : 's'}` : 'No models that can use tools yet.')
+
+  async function connect() {
+    try {
+      onSaved(await call<Settings>('/providers', { type: 'ollama', model: usable[0].id }))
+    } catch (caught) {
+      setProblem(errorOf(caught))
+    }
+  }
+  const remove = provider && (
+    <Button size="sm" variant="ghost" onClick={() => onRemove(provider.id)}>
+      Remove
+    </Button>
+  )
+
+  return (
+    <div className="divide-y overflow-hidden rounded-md border">
+      {provider && usable.length > 0 ? (
+        <ProviderModels provider={provider} active={provider.id === settings.active} onSaved={onSaved} action={remove} again={tries} />
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2 pr-2 pl-4 text-sm [&_svg]:size-4">
+          <OllamaLogo />
+          <span className="-ml-2 font-medium">Ollama</span>
+          <span role="status" className="min-w-0 text-muted-foreground">
+            {text}
+          </span>
+          <span className="ml-auto flex gap-1">
+            {problem.includes('not installed') && (
+              <Button size="sm" variant="ghost" asChild>
+                <a href="https://ollama.com/download" target="_blank" rel="noreferrer">
+                  Get Ollama
+                </a>
+              </Button>
+            )}
+            {(problem || (models && !usable.length)) && (
+              <Button size="sm" variant="ghost" onClick={() => (setModels(null), setProblem(''), setTries(tries + 1))}>
+                Try again
+              </Button>
+            )}
+            {remove}
+            {!provider && usable.length > 0 && (
+              <Button size="sm" onClick={() => void connect()}>
+                Connect
+              </Button>
+            )}
+          </span>
+        </div>
+      )}
+      {downloads.map((item) => (
+        <div key={item.model} className="flex items-center gap-4 py-2 pr-2 pl-4 text-sm">
+          <div className="grid min-w-0 flex-1 gap-2">
+            <div className="flex flex-wrap justify-between gap-x-4">
+              <span className="truncate">{item.model}</span>
+              <span className={cn('tabular-nums', item.error ? 'text-destructive' : 'text-muted-foreground')}>
+                {item.error ?? (item.done < item.total || !item.total ? `${gigabytes(item.done)} of ${gigabytes(item.total)} GB` : 'Almost ready...')}
+              </span>
+            </div>
+            {!item.error && <Progress value={item.total ? (100 * item.done) / item.total : 0} aria-label={`Downloading ${item.model}`} />}
+          </div>
+          {item.error && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void call<Download[]>('/ollama/download', { model: item.model }).then(setDownloads, () => undefined)}
+            >
+              Try again
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => void call<Download[]>('/ollama/cancel', { model: item.model }).then(setDownloads)}>
+            {item.error ? 'Dismiss' : 'Cancel'}
+          </Button>
+        </div>
+      ))}
+      <Dialog open={adding} onOpenChange={onAdding}>
+        <DialogContent>
+          <AddModel onAdded={(next) => (setDownloads(next), next.length || refresh(), onAdding(false))} onCancel={() => onAdding(false)} />
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+type Download = { model: string; total: number; done: number; error?: string }
+const gigabytes = (bytes: number): string => (bytes / 1e9).toFixed(1)
+
+// Downloads a model by its name. Closes once the download has begun; the list then shows how far it is.
+function AddModel({ onAdded, onCancel }: { onAdded: (downloads: Download[]) => void; onCancel: () => void }) {
+  const [name, setName] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState('')
+  async function add(event: React.FormEvent) {
+    event.preventDefault()
+    setAsking(true)
+    setError('')
+    try {
+      onAdded(await call<Download[]>('/ollama/download', { model: name }))
+    } catch (caught) {
+      setError(errorOf(caught))
+      setAsking(false)
+    }
+  }
+  return (
+    <form onSubmit={add} className="grid gap-4">
+      <DialogHeader>
+        <DialogTitle>Add model</DialogTitle>
+      </DialogHeader>
+      <div className="grid gap-2">
+        <Label htmlFor="modelName">Model name</Label>
+        <Input id="modelName" value={name} onChange={(e) => setName(e.target.value)} placeholder="qwen3:4b" autoFocus />
+        <a
+          href="https://ollama.com/search?c=tools"
+          target="_blank"
+          rel="noreferrer"
+          className="w-fit text-xs text-muted-foreground underline underline-offset-2"
+        >
+          Find a name on ollama.com
+        </a>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!name.trim() || asking}>
+          Download
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+// again: changes when the models or the shortlist changed elsewhere.
+type ProviderModelsProps = { provider: Provider; active: boolean; onSaved: (settings: Settings) => void; action: React.ReactNode; again?: number }
 
 // One provider, as a row that opens to a switch per model, for the shortlist in the chat's model menu.
-function ProviderModels({ provider, active, onSaved, onEdit }: ProviderModelsProps) {
+function ProviderModels({ provider, active, onSaved, action, again }: ProviderModelsProps) {
   const { Icon } = types[provider.type]
-  const { models, note } = useModels(provider.id)
+  const { models, note } = useModels(provider.id, again)
   // Kept here too, so quick clicks do not wait for each other. Undefined: the automatic shortlist.
   const [listed, setListed] = useState(provider.shortlist)
+  useEffect(() => setListed(provider.shortlist), [again])
   const [resets, setResets] = useState(0)
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -127,7 +333,8 @@ function ProviderModels({ provider, active, onSaved, onEdit }: ProviderModelsPro
   // The ones that are on come first, as they were when the row opened: a model does not jump away when it is switched off.
   const sorted = useMemo(() => [...models].sort((x, y) => Number(on.includes(y.id)) - Number(on.includes(x.id))), [models, resets, open])
   const found = sorted.filter((model) => `${model.name} ${model.id}`.toLowerCase().includes(search.trim().toLowerCase()))
-  const count = models.filter((model) => on.includes(model.id)).length
+  const usable = models.filter((model) => !model.noTools)
+  const count = usable.filter((model) => on.includes(model.id)).length
   const problem = isReachable(provider) ? note : 'The API key is missing.'
 
   async function save(next: string[] | undefined) {
@@ -140,16 +347,24 @@ function ProviderModels({ provider, active, onSaved, onEdit }: ProviderModelsPro
       setError(errorOf(caught))
     }
   }
-  const row = (model: Model) => (
-    <Label key={model.id} className="cursor-pointer justify-between gap-4 px-4 py-2 font-normal hover:bg-accent/50">
-      <span className="truncate">{model.name}</span>
-      <Tip label="Show first in the chat's model menu">
-        <span className="inline-flex">
-          <Switch checked={on.includes(model.id)} onCheckedChange={(next) => save(next ? [...on, model.id] : on.filter((id) => id !== model.id))} />
-        </span>
-      </Tip>
-    </Label>
-  )
+  const row = (model: Model) =>
+    model.noTools ? (
+      <div key={model.id} className="flex justify-between gap-4 px-4 py-2 text-sm text-muted-foreground">
+        <span className="truncate">{model.name}</span>
+        <Tip label="The agent needs a model that can use tools">
+          <span className="shrink-0">No tools</span>
+        </Tip>
+      </div>
+    ) : (
+      <Label key={model.id} className="cursor-pointer justify-between gap-4 px-4 py-2 font-normal hover:bg-accent/50">
+        <span className="truncate">{model.name}</span>
+        <Tip label="Show first in the chat's model menu">
+          <span className="inline-flex">
+            <Switch checked={on.includes(model.id)} onCheckedChange={(next) => save(next ? [...on, model.id] : on.filter((id) => id !== model.id))} />
+          </span>
+        </Tip>
+      </Label>
+    )
 
   return (
     <section aria-label={provider.name}>
@@ -167,7 +382,7 @@ function ProviderModels({ provider, active, onSaved, onEdit }: ProviderModelsPro
             <span className="max-w-1/2 shrink-0 truncate font-medium">{provider.name}</span>
           </Tip>
           {active && <Badge variant="secondary">In use</Badge>}
-          <span className="ml-auto truncate text-muted-foreground">{problem || `${count} of ${models.length} models`}</span>
+          <span className="ml-auto truncate text-muted-foreground">{problem || `${count} of ${usable.length} models`}</span>
         </button>
         {open && listed && (
           <Tip label="Back to the automatic choice">
@@ -176,9 +391,7 @@ function ProviderModels({ provider, active, onSaved, onEdit }: ProviderModelsPro
             </Button>
           </Tip>
         )}
-        <Button size="sm" variant="ghost" onClick={onEdit}>
-          Edit
-        </Button>
+        {action}
       </div>
       {error && <p className="px-4 pb-3 text-sm text-destructive">{error}</p>}
       {open && (
@@ -266,12 +479,15 @@ function ProviderForm({ provider, onSaved, onCancel, onDelete }: FormProps) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {Object.entries(types).map(([id, { name, Icon }]) => (
-                <SelectItem key={id} value={id}>
-                  <Icon />
-                  {name}
-                </SelectItem>
-              ))}
+              {(['compatible', 'anthropic'] as const).map((id) => {
+                const { name, Icon } = types[id]
+                return (
+                  <SelectItem key={id} value={id}>
+                    <Icon />
+                    {name}
+                  </SelectItem>
+                )
+              })}
             </SelectContent>
           </Select>
         </div>
