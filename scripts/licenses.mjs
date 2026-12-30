@@ -50,6 +50,8 @@ Electron and Chromium: see LICENSE.electron.txt and LICENSES.chromium.html in th
 AI Elements: components in Gareel are based on it. Copyright 2023 Vercel, Inc., Apache 2.0. https://github.com/vercel/ai-elements
 Pyodide ${pyodide}: Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/. Its source code: https://github.com/pyodide/pyodide/tree/${pyodide}
 Python, part of Pyodide: Copyright Python Software Foundation, under the PSF License, https://docs.python.org/3/license.html
+ripgrep, the search program in @vscode/ripgrep: Copyright (c) 2015 Andrew Gallant, MIT License, https://github.com/BurntSushi/ripgrep/blob/master/LICENSE-MIT
+PCRE2, part of ripgrep: Copyright University of Cambridge and others, BSD licence, https://github.com/PCRE2Project/pcre2/blob/master/LICENCE.md
 Python packages (resources/python): each .whl file is a zip file with its own licence inside.`
 const parts = [...found.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text)
 writeFileSync(join(root, 'resources', 'THIRD-PARTY-LICENSES.txt'), [intro, ...parts].join(line).replace(/\r\n/g, '\n') + '\n')

@@ -70,7 +70,7 @@ Built with [Electron](https://www.electronjs.org), [electron-vite](https://elect
 - The installed app and `npm run dev` share one data folder, `%APPDATA%\gareel`, and only one of them runs at a time.
 - Uninstalling keeps that folder, with your chats and settings.
 - The installed app updates itself from this project's GitHub releases. [CONTRIBUTING.md](CONTRIBUTING.md#release-a-version) explains how to make one.
-- The build puts the parts of packages that Gareel uses in its own code, so packages go in `devDependencies`. Only the few that must stay files of their own go in `dependencies`: a native module, Pyodide and the updater.
+- The build puts the parts of packages that Gareel uses in its own code, so packages go in `devDependencies`. Only the few that must stay files of their own go in `dependencies`: a native module, ripgrep, Pyodide and the updater.
 
 ## Contribute
 

@@ -43,7 +43,7 @@ function undoneNote(messages: any[], undone: string[]): string {
 }
 
 // Steps in one reply before it pauses and the chat offers Continue, so a stuck agent cannot run on unseen.
-const MAX_STEPS = 25
+const MAX_STEPS = 50
 
 type ChatRequest = { id: string; messages: any[]; folder?: string | null; allowEdits?: boolean; plan?: boolean; undone?: string[] }
 

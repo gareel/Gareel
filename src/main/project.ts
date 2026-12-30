@@ -4,7 +4,8 @@ import { basename, dirname, extname, join, relative, sep } from 'node:path'
 import { shell } from 'electron'
 import { documentText, isDocument } from './documents'
 import { gitFiles } from './git'
-import { find, inside } from './tools'
+import { find } from './search'
+import { inside } from './tools'
 import { IMAGES } from './vision'
 
 // The Work folder as the project panel shows it: one folder level at a time, opened as the user unfolds it.
