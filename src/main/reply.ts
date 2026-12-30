@@ -80,7 +80,7 @@ async function nameChat(id: string, model: LanguageModel, firstText: string): Pr
   const before = loadChat(id).title
   const { text } = await generateText({
     model,
-    prompt: `Name this chat in at most 4 words, in the language of the message, like a short file name. Reply with the name only.\n\nThe message:\n${firstText.slice(0, 2000)}`,
+    prompt: `Write a title of 2 to 5 words for a chat that starts with the message below. Use plain words with spaces, in the language of the message. Reply with the title only.\n\nThe message:\n${firstText.slice(0, 2000)}`,
     // A local model may have to load first.
     abortSignal: AbortSignal.timeout(120_000)
   })
