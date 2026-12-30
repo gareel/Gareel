@@ -31,9 +31,9 @@ beforeAll(async () => {
 })
 afterAll(() => rm(base, { recursive: true, force: true }))
 
-test('grep searches every file, and names the ones it could not', async () => {
+test('grep searches every file, also a large one', async () => {
   const result = await run('grep', { pattern: 'needle' })
-  expect(result).toBe('many/f650.txt:1:needle\n[not searched, larger than 1 MB: big.csv]')
+  expect(result).toBe('big.csv:1:needle\nmany/f650.txt:1:needle')
   expect(await run('grep', { pattern: 'needle', glob: 'many/f0*' })).toBe('No matches')
 })
 
@@ -47,6 +47,31 @@ test('list says how many files it left out', async () => {
 test('nothing outside the folder shows, also not through a link', async () => {
   for (const pattern of ['link/*', '../outside/*', '**/secret.txt']) expect(await run('list', { pattern }), pattern).toBe('No files match')
   expect(await run('grep', { pattern: 'needle', glob: 'link/*' })).toBe('No matches')
+})
+
+test('a glob counts from the folder', async () => {
+  expect(await run('list', { pattern: '*.txt' })).toBe('No files match')
+  for (const pattern of ['**/f650.txt', './many/f650.txt', 'many\\f650.txt', 'MANY/f650.*', '{many,other}/f65[0].txt'])
+    expect(await run('list', { pattern }), pattern).toBe('many/f650.txt')
+})
+
+test('grep takes the regular expressions JavaScript knows', async () => {
+  await writeFile(join(base, 'folder', 'code.ts'), 'const café = "a/b"\r\n  const other = 1\r\n\r\nconst other = 1\r\n')
+  const lines = async (pattern: string, ignoreCase = false) =>
+    (await run('grep', { pattern, ignoreCase, glob: 'code.ts' })).match(/(?<=^code\.ts:)\d+/gm)?.join() ?? ''
+  expect(await lines('other = 1$')).toBe('2,4')
+  expect(await lines('(?<=const )o')).toBe('2,4')
+  expect(await lines('a\\/b')).toBe('1')
+  expect(await lines('(o)\\w+ = \\d')).toBe('2,4')
+  expect(await lines('CAFÉ', true)).toBe('1')
+  expect(await lines('-x')).toBe('')
+  await expect(run('grep', { pattern: '(' })).rejects.toThrow('regular expression')
+})
+
+test('grep stops at 200 matches, and leaves out binary files', async () => {
+  expect((await run('grep', { pattern: 'hay' })).split('\n').slice(-1)).toEqual(['[stopped at 200 matches]'])
+  await writeFile(join(base, 'folder', 'a.bin'), Buffer.from('\0\0binary-word\n'))
+  expect(await run('grep', { pattern: 'binary-word' })).toBe('No matches')
 })
 
 test('Stop ends a search', async () => {

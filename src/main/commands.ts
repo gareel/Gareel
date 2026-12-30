@@ -13,7 +13,7 @@ import { dockerOptions, dockerProblem, dockerRun, dockerState, hasImage } from '
 // These are guardrails against mistakes, not a sandbox: an approved command runs as the user.
 // The user can choose to run commands in Docker instead (see docker.ts). The same rules hold there.
 // - Every new command waits for the user's approval; the same command again in the chat does not,
-//   nor one the user chose "Always allow" for in this project (see allowed.ts).
+//   nor one the user chose "Always allow" for in this project (see allowed.ts), nor one that only looks (see safe.ts).
 // - Commands that wipe disks, shut down, or run code straight from the web never run.
 // - Secrets in the environment (keys, tokens, passwords) are removed before the command starts.
 // - Time and output are limited; stopping a command stops everything it started.
@@ -261,7 +261,7 @@ export function commandTools(
     run_command: tool({
       description:
         `Run a ${isWindows ? 'PowerShell' : 'shell'} command on the user's computer, in the chat folder. Use it to run programs, tests, builds and package managers. ` +
-        'It runs as the user, with the network, so the user approves each new command. Commands cannot ask for input: pass flags such as -y. ' +
+        'It runs as the user, with the network, so the user approves each new command, except ones that only look, such as git status, git diff and ls. Commands cannot ask for input: pass flags such as -y. ' +
         'Set background for servers and other commands that keep running, with port for a web server; the result then shows the first output, ' +
         'and process_output reads more. A web server started this way can be opened with browser_open at http://localhost:<port>.',
       inputSchema: z.object({

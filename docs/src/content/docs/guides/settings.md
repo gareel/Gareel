@@ -29,7 +29,7 @@ Point at a style in the list to see the exact instruction it adds. **Normal** ad
 - **On this computer**: as you, so a command can reach everything you can.
 - **In Docker**: each command gets its own Linux container with only the project folder in it, and internet access. Files outside the project stay out of reach.
 
-Either way, a new command waits for your approval. **Docker** shows whether it is running, and **Image** sets which programs a command can use. See [Running commands in Docker](/guides/approvals/#running-commands-in-docker).
+Either way, a new command waits for your approval, unless it only looks. **Docker** shows whether it is running, and **Image** sets which programs a command can use. See [Running commands in Docker](/guides/approvals/#running-commands-in-docker).
 
 ## Notifications
 

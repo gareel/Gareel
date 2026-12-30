@@ -14,7 +14,7 @@ Gareel runs on your computer, so some actions wait for your approval.
 | Opening a page whose address the assistant made up | When the address could carry your information, see [Web pages](#web-pages). Addresses from you, search results or pages it read open freely. |
 | Using a connector | Every time, unless you chose **Always allow** for that action. |
 | Clicking, typing or pressing keys in the browser pane | The first time on each site in a chat. |
-| Running a command | Every new command, also in **Changes allowed** mode, unless you chose **Always allow** for it. |
+| Running a command | Every new command, also in **Changes allowed** mode, unless it [only looks](#commands-that-only-look) or you chose **Always allow** for it. |
 
 ## Commands
 
@@ -24,6 +24,18 @@ Unless you choose [Docker](#running-commands-in-docker), commands run in the cha
 
 - For common commands that test, build or check a project, such as `npm test` or `git status`: everything that starts with it, so also `npm test -- login`. This includes every `npm run` script you allow, also one such as `npm run deploy`. Several allowed commands in a row are fine too. A command that contains anything else, such as a redirect or a second command you did not allow, still asks.
 - For every other command: exactly that command.
+
+### Commands that only look
+
+These run without asking, in every project:
+
+- `git status`, `diff`, `log`, `show`, `blame`, `ls-files`, `rev-parse`, and `branch` to list branches;
+- `Get-ChildItem`, `ls`, `dir`, `Test-Path` and `Get-Location`;
+- `node`, `npm`, `python`, `py` and `git` with `--version`.
+
+Only in a plain form: with common options and paths inside the project, without quotes, variables, pipes or redirects. Anything else asks as before. The Git ones also ask when the project's own Git settings name a program to run, because Git would start it.
+
+### Good to know
 
 An allowed test or build command runs the project's own code, so allow it only in projects you trust. To look over or remove allowed commands, open the approval menu below the message box and choose **Allowed commands…**.
 
@@ -45,7 +57,7 @@ If you have [Docker](https://docs.docker.com/get-started/get-docker/), open **Se
 | --- | --- | --- |
 | Files it can reach | Everything you can | Only the project folder |
 | Internet | Yes | Yes |
-| Asks first | Every new command | Every new command |
+| Asks first | Every new command, unless it only looks | The same |
 | Runs in | PowerShell | Linux (`sh`) |
 
 Good to know:

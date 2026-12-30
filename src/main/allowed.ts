@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { app } from 'electron'
+import { isSafe } from './safe'
 import { writeSafely } from './save'
 
 // Commands the user chose "Always allow" for, per project folder. Kept with Gareel's own data, not in the project,
@@ -69,11 +70,11 @@ const matches = (rule: Rule, command: string): boolean => {
 
 export function isAllowed(folder: string, command: string, docker = false): boolean {
   const rules = rulesFor(folder, docker)
-  if (!rules.length) return false
-  if (rules.some((rule) => matches(rule, command))) return true
+  const fine = (part: string): boolean => rules.some((rule) => matches(rule, part)) || isSafe(folder, simplify(part))
+  if (fine(command)) return true
   // Several commands in a row, when each of them is allowed.
   const parts = command.split(/[;\r\n]+/).filter((part) => part.trim())
-  return parts.length > 1 && parts.every((part) => rules.some((rule) => matches(rule, part)))
+  return parts.length > 1 && parts.every(fine)
 }
 
 function change(folder: string, docker: boolean, edit: (rules: Rule[]) => Rule[]): Rule[] {

@@ -1,40 +1,46 @@
 import { diffLines } from 'diff'
-import { glob, mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path'
 import { tool } from 'ai'
 import { z } from 'zod'
 import { documentText, isDocument } from './documents'
 import { makeDocument, type DocumentType } from './output'
 import { runPython, type PythonFile } from './python'
+import { find, searchText, type Hit } from './search'
 import { asContent, IMAGES, openImage, type OpenedImage } from './vision'
 
 const MAX_LINES = 2000
 const MAX_CHARS = 60_000
 const MAX_PATHS = 500
 const MAX_MATCHES = 200
-const READ_AT_ONCE = 16
 const MAX_FILE_BYTES = 1_000_000
-const SKIP = new Set(['node_modules', '.git'])
+
+// Where a path really is, with links followed, or its nearest folder that exists.
+async function realPlace(target: string): Promise<string> {
+  for (let existing = target; ; existing = dirname(existing)) {
+    const real = await realpath(existing).catch(() => null)
+    if (real || dirname(existing) === existing) return real ?? existing
+  }
+}
 
 // Resolves a model-supplied path and rejects anything outside the chat folder,
 // including via "..", absolute paths and links.
 export async function inside(root: string, path: string): Promise<string> {
   const realRoot = await realpath(root)
   const target = resolve(realRoot, path)
-  let existing = target
-  for (;;) {
-    try {
-      existing = await realpath(existing)
-      break
-    } catch {
-      const parent = dirname(existing)
-      if (parent === existing) break
-      existing = parent
-    }
-  }
-  const rel = relative(realRoot, existing)
+  const rel = relative(realRoot, await realPlace(target))
   if (rel.startsWith('..') || isAbsolute(rel)) throw new Error(`"${path}" is outside the folder`)
   return target
+}
+
+// The same for a file the agent changes, which is never one of Git's own: those can name programs that Git then runs.
+const GIT_FOLDER = /(^|[\\/])(\.git[. ]*|git~\d+)(:[^\\/]*)?([\\/]|$)/i
+export async function changeable(root: string, path: string): Promise<string> {
+  const file = await inside(root, path)
+  // Also through a link in the project that leads there.
+  if ([path, file, await realPlace(file)].some((item) => GIT_FOLDER.test(item)))
+    throw new Error(`"${path}" belongs to Git, which changes its own files. Use a git command instead.`)
+  return file
 }
 
 async function readText(file: string): Promise<string> {
@@ -59,32 +65,6 @@ async function cachedDocumentText(file: string): Promise<string> {
   return text
 }
 
-// Every matching file. Whether a file is inside the folder depends on its directory, so that is checked once per directory.
-export async function find(root: string, pattern: string, signal?: AbortSignal): Promise<string[]> {
-  const paths: string[] = []
-  const directories = new Map<string, boolean>()
-  const matches = glob(pattern, {
-    cwd: root,
-    withFileTypes: true,
-    exclude: (entry) => SKIP.has(entry.name)
-  })
-  for await (const entry of matches) {
-    signal?.throwIfAborted()
-    if (!entry.isFile()) continue
-    const directory = relative(root, entry.parentPath)
-    let allowed = directories.get(directory)
-    if (allowed === undefined) {
-      allowed = await inside(root, directory).then(
-        () => true,
-        () => false
-      )
-      directories.set(directory, allowed)
-    }
-    if (allowed) paths.push(relative(root, resolve(entry.parentPath, entry.name)).replaceAll('\\', '/'))
-  }
-  return paths.sort()
-}
-
 // Called before a change lands, so the caller can keep what the file was.
 // Lines added and removed by a change, for the +N -M on its row. The model sees only the message.
 function lineCounts(before: string, after: string): { added: number; removed: number } {
@@ -98,6 +78,8 @@ function lineCounts(before: string, after: string): { added: number; removed: nu
 }
 
 export type BeforeChange = (file: string, after: string | Buffer, toolCallId: string) => Promise<void>
+
+const shownHit = ({ path, line, text }: Hit): string => `${path}:${line}:${text.trim().slice(0, 300)}`
 
 const MAX_DOCUMENT_CHARS = 200_000
 const MAX_PYTHON_INPUT_BYTES = 50_000_000
@@ -162,43 +144,25 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
         ignoreCase: z.boolean().optional()
       }),
       execute: async (input: { pattern: string; glob?: string; ignoreCase?: boolean }, { abortSignal }: { abortSignal?: AbortSignal }) => {
-        const { pattern, ignoreCase } = input
-        const files = input.glob ?? '**/*'
+        const { pattern, glob, ignoreCase } = input
         const regex = new RegExp(pattern, ignoreCase ? 'i' : '')
-        const hits: string[] = []
-        const tooLarge: string[] = []
-        // Read a few at once, which is much quicker in a large folder. Results keep the order of the paths.
-        const open = async (path: string): Promise<string | null> => {
-          const file = resolve(root, path)
-          if (isDocument(file)) return cachedDocumentText(file)
-          if ((await stat(file)).size <= MAX_FILE_BYTES) return readText(file)
-          tooLarge.push(path)
-          return null
-        }
-        const paths = await find(root, files, abortSignal)
-        const texts: Promise<string | null>[] = []
-        for (const [index, path] of paths.entries()) {
+        const hits = (await searchText(root, { pattern, glob, ignoreCase, most: MAX_MATCHES }, abortSignal)).map(shownHit)
+        // ripgrep reads only plain text. Documents are searched in the text that read shows.
+        for (const path of hits.length < MAX_MATCHES ? (await find(root, glob ?? '**/*', abortSignal)).filter(isDocument) : []) {
           abortSignal?.throwIfAborted()
-          while (texts.length < Math.min(index + READ_AT_ONCE, paths.length)) texts.push(open(paths[texts.length]).catch(() => null))
-          const text = await texts[index]
-          texts[index] = Promise.resolve(null) // Its text is no longer needed.
-          if (text === null) continue
-          text.split(/\r?\n/).forEach((line, i) => {
-            if (hits.length < MAX_MATCHES && regex.test(line)) hits.push(`${path}:${i + 1}:${line.trim().slice(0, 300)}`)
-          })
-          if (hits.length >= MAX_MATCHES) return hits.join('\n') + `\n[stopped at ${MAX_MATCHES} matches]`
+          const text = await cachedDocumentText(resolve(root, path)).catch(() => '')
+          text.split(/\r?\n/).forEach((line, i) => regex.test(line) && hits.push(shownHit({ path, line: i + 1, text: line })))
+          if (hits.length >= MAX_MATCHES) break
         }
-        const skipped = tooLarge.length
-          ? `\n[not searched, larger than 1 MB: ${tooLarge.sort().slice(0, 5).join(', ')}${tooLarge.length > 5 ? ` and ${tooLarge.length - 5} more` : ''}]`
-          : ''
-        return (hits.join('\n') || 'No matches') + skipped
+        if (hits.length >= MAX_MATCHES) return hits.slice(0, MAX_MATCHES).join('\n') + `\n[stopped at ${MAX_MATCHES} matches]`
+        return hits.join('\n') || 'No matches'
       }
     }),
     write: tool({
       description: 'Create a file or overwrite it with new content. The user must approve.',
       inputSchema: z.object({ path: z.string(), content: z.string() }),
       execute: async ({ path, content }, { toolCallId }) => {
-        const file = await inside(root, path)
+        const file = await changeable(root, path)
         await beforeChange(file, content, toolCallId)
         await mkdir(dirname(file), { recursive: true })
         // Only for the line counts, so a file the read tool refuses can still be overwritten.
@@ -216,7 +180,7 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
         edits: z.array(z.object({ oldText: z.string().min(1), newText: z.string() })).min(1)
       }),
       execute: async ({ path, edits }, { toolCallId }) => {
-        const file = await inside(root, path)
+        const file = await changeable(root, path)
         const text = await readText(file)
         // The model sees and writes "\n"; keep the file's own line endings.
         const crlf = text.includes('\r\n')
@@ -248,7 +212,7 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
       ) => {
         const type = extname(path).toLowerCase()
         if (type !== '.docx' && type !== '.pdf') throw new Error('The path must end in .docx or .pdf.')
-        const file = await inside(root, path)
+        const file = await changeable(root, path)
         const exists = await stat(file).then(
           () => true,
           () => false
@@ -288,7 +252,7 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
           inputs.push({ path: pythonPath(path), data })
         }
         // Checked before running, so a bad path fails fast.
-        const targets = await Promise.all(save.map(async (path) => ({ name: pythonPath(path), file: await inside(root, pythonPath(path)) })))
+        const targets = await Promise.all(save.map(async (path) => ({ name: pythonPath(path), file: await changeable(root, pythonPath(path)) })))
         const result = await runPython({ code, files: inputs, timeout })
         let output = result.output
         if (output.length > MAX_PYTHON_OUTPUT_CHARS)
