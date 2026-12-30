@@ -10,6 +10,7 @@ import {
   CopyIcon,
   FolderIcon,
   FolderOpenIcon,
+  GitBranchIcon,
   MessageSquareIcon,
   PanelRightIcon,
   PencilIcon,
@@ -21,7 +22,7 @@ import {
   SquarePenIcon,
   Trash2Icon
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Sidebar,
   SidebarContent,
@@ -75,6 +76,9 @@ import { folderName } from './text'
 type OpenChat = {
   id: string
   folder: string | null
+  // For a chat in its own copy of a project: that project, and the copy's branch.
+  project?: string | null
+  branch?: string
   allowEdits?: boolean
   alone?: boolean
   plan?: boolean
@@ -106,7 +110,7 @@ function age(updatedAt: number, now: number): string {
 // The list from the server is already newest first, so each group keeps that order.
 function groupByFolder(chats: ChatSummary[]): { folder: string | null; chats: ChatSummary[] }[] {
   const groups = new Map<string | null, ChatSummary[]>([[null, []]])
-  for (const item of chats) groups.set(item.folder, [...(groups.get(item.folder) ?? []), item])
+  for (const item of chats) groups.set(item.project, [...(groups.get(item.project) ?? []), item])
   return [...groups].map(([folder, chats]) => ({ folder, chats })).filter((group) => group.folder !== null || group.chats.length > 0)
 }
 
@@ -205,10 +209,15 @@ export default function App() {
   // The sidebar lists the kind of chat the switch under the input shows: plain chats, or work in folders.
   const [mode, setMode] = useState<'chat' | 'work'>(localStorage.getItem('lastFolder') ? 'work' : 'chat') // Opens in Code when the last chat worked in a folder.
   const [workFolder, setWorkFolder] = useState<string | null>(chat.folder)
+  const [workProject, setWorkProject] = useState<string | null>(chat.folder)
+  const changeFolder = useCallback((folder: string | null, project: string | null) => {
+    setWorkFolder(folder)
+    setWorkProject(project)
+  }, [])
   // Set by the open chat: adds a file to its input box, for "Add to chat" in the project panel.
   const attachRef = useRef<((file: File) => void) | null>(null)
-  // Set by the open chat: undoes one of its changes, for Undo in the Changes tab.
-  const undoRef = useRef<((toolCallId: string) => Promise<void>) | null>(null)
+  // Set by the open chat: undoes some of its changes, for Undo in the Changes tab.
+  const undoRef = useRef<((toolCallIds: string[]) => Promise<void>) | null>(null)
   // The control pane's tab, and the project file its File tab shows.
   const [paneTab, setPaneTab] = useState<PaneTab | null>(null)
   const [openFile, setOpenFile] = useState<string | null>(null)
@@ -246,15 +255,15 @@ export default function App() {
   useEffect(() => localStorage.setItem('projects', JSON.stringify(projects)), [projects])
   // The open chat's folder is always a project, however it was chosen: the + here, the folder button under the message box, or the last folder used.
   useEffect(() => {
-    if (workFolder) setProjects((known) => (known.includes(workFolder) ? known : [workFolder, ...known]))
-  }, [workFolder])
+    if (workProject) setProjects((known) => (known.includes(workProject) ? known : [workProject, ...known]))
+  }, [workProject])
   // For the project menu in a new Code chat: folders with the latest chats first, then added ones without chats.
   const recentProjects = [
     ...new Set([
       ...[...chats]
-        .filter((item) => item.folder)
+        .filter((item) => item.project)
         .sort((x, y) => y.updatedAt - x.updatedAt)
-        .map((item) => item.folder!),
+        .map((item) => item.project!),
       ...projects
     ])
   ]
@@ -362,6 +371,31 @@ export default function App() {
 
   const targets = (id: string): string[] => (selected.includes(id) ? selected : [id])
 
+  // A chat with its own copy of a project takes the copy with it, so that asks first and says what would be lost.
+  const copiesOf = (ids: string[]): string[] => {
+    const left = chats.filter((item) => !ids.includes(item.id)).map((item) => item.folder)
+    return [...new Set(chats.filter((item) => ids.includes(item.id) && item.branch && !left.includes(item.folder)).map((item) => item.folder!))]
+  }
+  async function lossOf(ids: string[]): Promise<string> {
+    const copies = copiesOf(ids)
+    if (!copies.length) return ''
+    const losses = await call<({ files: number; commits: number } | null)[]>('/worktrees/loss', { folders: copies })
+    const count = (of: 'files' | 'commits') => losses.reduce((sum, loss) => sum + (loss?.[of] ?? 0), 0)
+    const [files, commits] = [count('files'), count('commits')]
+    const lost = [
+      files && `${files} ${files === 1 ? 'file' : 'files'} not committed`,
+      commits && `${commits} ${commits === 1 ? 'commit' : 'commits'} on no branch`
+    ].filter(Boolean)
+    const what = copies.length === 1 ? 'Its own copy of the project is' : 'Their own copies of the project are'
+    return `${what} deleted for good${lost.length ? `, with ${lost.join(' and ')}` : ''}. ${losses.includes(null) ? 'Git could not check for work that is not committed. ' : ''}Commits on a branch stay in the project.`
+  }
+  const [deleting, setDeleting] = useState<{ ids: string[]; loss: string } | null>(null)
+  async function askDeleteChats(ids: string[]) {
+    const loss = await lossOf(ids)
+    if (loss) setDeleting({ ids, loss })
+    else await deleteChats(ids)
+  }
+
   async function deleteChats(ids: string[]) {
     setChats(await call<ChatSummary[]>('/chats/delete', { ids }))
     setSelected([])
@@ -370,19 +404,19 @@ export default function App() {
 
   // Removing a project takes it off the sidebar and moves its chats to the Recycle Bin; the folder on disk stays.
   // One with chats asks first.
-  const [removing, setRemoving] = useState<{ folder: string; chats: string[] } | null>(null)
+  const [removing, setRemoving] = useState<{ folder: string; chats: string[]; loss: string } | null>(null)
   async function removeProject(folder: string) {
-    const ids = chats.filter((item) => item.folder === folder).map((item) => item.id)
+    const ids = chats.filter((item) => item.project === folder).map((item) => item.id)
     const left = ids.length ? await call<ChatSummary[]>('/chats/delete', { ids }) : chats
     setChats(left)
     setProjects((known) => known.filter((other) => other !== folder))
     setFolded((list) => list.filter((other) => other !== folder))
     setSelected([])
-    if (chat.folder === folder) setChat(emptyChat())
+    if ((chat.project ?? chat.folder) === folder || workProject === folder) setChat(emptyChat())
   }
-  function askRemoveProject(folder: string) {
-    const ids = chats.filter((item) => item.folder === folder).map((item) => item.id)
-    if (ids.length) setRemoving({ folder, chats: ids })
+  async function askRemoveProject(folder: string) {
+    const ids = chats.filter((item) => item.project === folder).map((item) => item.id)
+    if (ids.length) setRemoving({ folder, chats: ids, loss: await lossOf(ids) })
     else void removeProject(folder)
   }
 
@@ -401,6 +435,13 @@ export default function App() {
               <Tip label={item.title} side="right" delay={500}>
                 <span className="truncate">{item.title}</span>
               </Tip>
+              {item.branch && (
+                <Tip label={`Works in its own copy, on ${item.branch}`} side="right">
+                  <span role="img" aria-label="Own copy" className="shrink-0 text-muted-foreground [&_svg]:size-3">
+                    <GitBranchIcon />
+                  </span>
+                </Tip>
+              )}
               {item.running ? (
                 <Tip label="Working" side="right">
                   <span className="ml-auto shrink-0 text-muted-foreground">
@@ -448,7 +489,7 @@ export default function App() {
               </ContextMenuItem>
             )}
             <ContextMenuSeparator />
-            <ContextMenuItem variant="destructive" onSelect={() => deleteChats(targets(item.id))}>
+            <ContextMenuItem variant="destructive" onSelect={() => void askDeleteChats(targets(item.id))}>
               <Trash2Icon />
               {targets(item.id).length > 1 ? `Delete ${targets(item.id).length} chats` : 'Delete'}
             </ContextMenuItem>
@@ -551,7 +592,7 @@ export default function App() {
                       </SidebarGroupLabel>
                     </ContextMenuTrigger>
                     <ContextMenuContent>
-                      <ContextMenuItem variant="destructive" onSelect={() => askRemoveProject(group.folder!)}>
+                      <ContextMenuItem variant="destructive" onSelect={() => void askRemoveProject(group.folder!)}>
                         <Trash2Icon />
                         Remove from Projects
                       </ContextMenuItem>
@@ -631,13 +672,30 @@ export default function App() {
             <AlertDialogTitle>Remove {removing && folderName(removing.folder)} from Projects?</AlertDialogTitle>
             <AlertDialogDescription>
               Its {removing?.chats.length === 1 ? 'chat goes' : `${removing?.chats.length} chats go`} to the Recycle Bin. The folder and its files stay on your
-              computer.
+              computer. {removing?.loss}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => removing && void removeProject(removing.folder)}>
               Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {deleting?.ids.length === 1 ? 'this chat' : `${deleting?.ids.length} chats`}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting?.ids.length === 1 ? 'The chat goes' : 'The chats go'} to the Recycle Bin. {deleting?.loss}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => deleting && void deleteChats(deleting.ids)}>
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -682,6 +740,7 @@ export default function App() {
                 key={`${chat.id} ${cleared}`}
                 id={chat.id}
                 initialFolder={chat.folder}
+                initialCopy={chat.branch && chat.project ? { project: chat.project, branch: chat.branch } : null}
                 initialApproval={chat.alone ? 'alone' : chat.allowEdits ? 'allow' : 'ask'}
                 initialPlan={chat.plan ?? false}
                 initialUndone={chat.undone ?? []}
@@ -699,7 +758,7 @@ export default function App() {
                 onSaved={setChats}
                 mode={mode}
                 projects={recentProjects}
-                onFolderChange={setWorkFolder}
+                onFolderChange={changeFolder}
                 attachRef={attachRef}
                 undoRef={undoRef}
                 onShowBrowser={() => setPaneTab('browser')}
@@ -727,9 +786,9 @@ export default function App() {
                     folder={workFolder}
                     file={openFile}
                     onOpenFile={showFile}
-                    onUndo={async (toolCallId) => {
+                    onUndo={async (toolCallIds) => {
                       if (!undoRef.current) throw new Error('Open the chat to undo its changes.')
-                      await undoRef.current(toolCallId)
+                      await undoRef.current(toolCallIds)
                     }}
                   />
                 </ResizablePanel>
@@ -746,9 +805,9 @@ export default function App() {
               folder={workFolder}
               file={openFile}
               onOpenFile={showFile}
-              onUndo={async (toolCallId) => {
+              onUndo={async (toolCallIds) => {
                 if (!undoRef.current) throw new Error('Open the chat to undo its changes.')
-                await undoRef.current(toolCallId)
+                await undoRef.current(toolCallIds)
               }}
             />
           )}

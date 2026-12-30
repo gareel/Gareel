@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { app } from 'electron'
 import { isSafe } from './safe'
 import { writeSafely } from './save'
+import { projectOf } from './worktrees'
 
 // Commands the user chose "Always allow" for, per project folder. Kept with Gareel's own data, not in the project,
 // so files that come with a project cannot allow anything.
@@ -12,8 +13,11 @@ import { writeSafely } from './save'
 export type Rule = { command: string; wide: boolean }
 
 const file = (): string => join(app.getPath('userData'), 'allowed-commands.json')
-const keyOf = (folder: string, docker: boolean): string =>
-  (docker ? 'docker:' : '') + (process.platform === 'win32' ? resolve(folder).toLowerCase() : resolve(folder))
+// A chat's own copy of a project follows the project's rules.
+const keyOf = (folder: string, docker: boolean): string => {
+  const path = resolve(projectOf(folder))
+  return (docker ? 'docker:' : '') + (process.platform === 'win32' ? path.toLowerCase() : path)
+}
 
 function load(): Record<string, Rule[]> {
   try {

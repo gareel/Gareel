@@ -6,10 +6,10 @@ import { clipboard, dialog, shell } from 'electron'
 import { allowCommand, removeRule, ruleFor, rulesFor } from './allowed'
 import { loadAppearance, saveAppearance } from './appearance'
 import { browserCommand, browserState, describeRef, placeBrowser } from './browser'
-import { chatAsText, chatFile, findChats, listChats, loadChat, renameChat, saveChat } from './chats'
-import { listProcesses, processOutput, stopProcess } from './commands'
+import { chatAsText, chatFile, findChats, listChats, loadChat, placeOf, renameChat, saveChat } from './chats'
+import { listProcesses, processOutput, stopProcess, stopProcessesIn } from './commands'
 import { addConnector, allowTool, changeConnector, checkConnector, listConnectors, signIn } from './connectors'
-import { followConsole, sizeConsole, writeConsole } from './console'
+import { followConsole, sizeConsole, stopConsoleIn, writeConsole } from './console'
 import { dockerState } from './docker'
 import { errorOf } from './error'
 import { gitCommit, gitFile, gitPush, gitState } from './git'
@@ -32,10 +32,11 @@ import {
   writeProjectFile
 } from './project'
 import { clearChat, compactChat, startReply, writeFeedback } from './reply'
-import { chatsVersion, dropRun, followRun, isRunning, runMessages, steerRun, stopRun } from './runs'
+import { chatsVersion, dropRun, endOfRun, followRun, isRunning, runMessages, steerRun, stopRun } from './runs'
 import { deleteProvider, loadSettings, publicSettings, saveProvider, saveSettings } from './settings'
 import { chatChanges, noCopy, undo, undoDir } from './undo'
 import { checkForUpdate, restartToUpdate, updateState } from './update'
+import { addWorktree, canCopy, mergeState, mergeWorktree, removeWorktree, worktreeLoss, worktreeOf } from './worktrees'
 
 // The local API of the window. A route gets the JSON that was sent and the id in the address, and gives what goes back.
 // Without a result the window gets an empty object. STREAMED: the route has written its answer itself.
@@ -45,6 +46,18 @@ const STREAMED = Symbol('streamed')
 const text = (value: unknown): string => String(value ?? '')
 const inDocker = (): boolean => loadSettings().docker.on
 const chatList = () => listChats().map((chat) => ({ ...chat, running: isRunning(chat.id) }))
+
+// A copy of a project goes with the last chat that works in it, together with what runs there.
+async function removeCopies(folders: (string | null)[], chatIds: string[]): Promise<void> {
+  const used = new Set(listChats().map((chat) => chat.folder))
+  const copies = [...new Set(folders)].flatMap((folder) => (folder && worktreeOf(folder) && !used.has(folder) ? [folder] : []))
+  for (const folder of copies) {
+    stopProcessesIn(folder)
+    stopConsoleIn(folder)
+  }
+  if (copies.length) await Promise.all(chatIds.map(endOfRun))
+  for (const folder of copies) await removeWorktree(folder)
+}
 
 const routes: Record<string, Route> = {
   'GET /settings': publicSettings,
@@ -104,10 +117,19 @@ const routes: Record<string, Route> = {
   'POST /project/paste': (input) => pasteEntry(text(input.folder), text(input.from), text(input.into), input.cut === true),
   'POST /project/delete': (input) => trashEntry(text(input.folder), text(input.path)),
   'POST /project/for-chat': (input) => fileForChat(text(input.folder), text(input.path)),
-  'POST /git/state': (input) => gitState(text(input.folder)),
+  'POST /git/state': async (input) => {
+    const state = await gitState(text(input.folder))
+    return state && { ...state, merge: await mergeState(text(input.folder)) }
+  },
   'POST /git/file': (input) => gitFile(text(input.folder), text(input.path)),
   'POST /git/commit': (input) => gitCommit(text(input.folder), (input.paths ?? []).map(String), text(input.message)),
   'POST /git/push': (input) => gitPush(text(input.folder)),
+  'POST /git/merge': (input) => mergeWorktree(text(input.folder)),
+
+  // A chat's own copy of a project.
+  'POST /worktrees': (input) => addWorktree(text(input.folder), text(input.text)),
+  'POST /worktrees/can': async (input) => ({ can: await canCopy(text(input.folder)) }),
+  'POST /worktrees/loss': (input) => Promise.all(input.folders.map((folder: unknown) => worktreeLoss(text(folder)))),
 
   // Commands the user always allows in a project, in the place where commands run now.
   'POST /commands/rule': (input) => ruleFor(text(input.command)),
@@ -146,19 +168,23 @@ const routes: Record<string, Route> = {
   },
   // Moves the files to the recycle bin, so a mistake can be undone there.
   'POST /chats/delete': async (input) => {
+    const folders: (string | null)[] = []
     for (const id of input.ids) {
+      folders.push(loadChat(id).folder)
       dropRun(id)
       await shell.trashItem(chatFile(id))
       rmSync(undoDir(id), { recursive: true, force: true })
       removePinned(id)
     }
+    // Takes a while when packages are installed there. What fails is tried again at the next start.
+    void removeCopies(folders, input.ids).catch(() => {})
     return chatList()
   },
   'GET /chats/:id': (_, id) => {
     const chat = loadChat(id)
     // While a reply is being written, the window gets the chat as it was before it, and the reply from its stream.
     const before = runMessages(id)
-    return { ...chat, messages: before ?? chat.messages, running: before !== undefined, noCopy: noCopy(chat) }
+    return { ...chat, ...placeOf(chat.folder), messages: before ?? chat.messages, running: before !== undefined, noCopy: noCopy(chat) }
   },
   'POST /chats/:id': ({ branchOf, title, folder, allowEdits, alone, plan, undone, messages }, id) => {
     if (branchOf) copyPinned(text(branchOf), id)
@@ -178,7 +204,7 @@ const routes: Record<string, Route> = {
   'POST /chats/:id/compact': (_, id) => compactChat(id),
   'POST /chats/:id/changes': (_, id) => chatChanges(id),
   'POST /chats/:id/show': (_, id) => (shell.showItemInFolder(chatFile(id)), chatList()),
-  'POST /chats/:id/undo': (input, id) => (undo(id, input.toolCallId), chatList()),
+  'POST /chats/:id/undo': (input, id) => (undo(id, input.toolCallIds.map(String)), chatList()),
 
   // The reply a chat is working on. A window that opens the chat later follows the same stream.
   'POST /chat': async (input, _, res) => (await startReply(input), followRun(input.id, res), STREAMED),

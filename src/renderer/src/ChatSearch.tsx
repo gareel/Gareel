@@ -3,7 +3,7 @@ import { Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, Comman
 import { call, type ChatSummary } from './api'
 import { errorOf } from './text'
 
-type Hit = Pick<ChatSummary, 'id' | 'title' | 'folder' | 'updatedAt'> & { snippet: string }
+type Hit = Pick<ChatSummary, 'id' | 'title' | 'project' | 'updatedAt'> & { snippet: string }
 
 // Finds a chat by the words in its title and messages. Without words it lists the latest chats.
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onPick: (id: string) => void; age: (updatedAt: number) => string }
@@ -41,7 +41,7 @@ export function ChatSearch({ open, onOpenChange, onPick, age }: Props) {
                 {hit.snippet && <p className="truncate text-xs text-muted-foreground">{hit.snippet}</p>}
               </div>
               <CommandShortcut className="max-w-32 truncate tracking-normal">
-                {hit.folder ? `${hit.folder.split(/[\\/]/).filter(Boolean).pop()} · ` : ''}
+                {hit.project ? `${hit.project.split(/[\\/]/).filter(Boolean).pop()} · ` : ''}
                 {age(hit.updatedAt)}
               </CommandShortcut>
             </CommandItem>

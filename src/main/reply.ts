@@ -9,6 +9,7 @@ import { chatAsText, chatFile, closeOpenCalls, hasTitle, loadChat, renameChat, s
 import { callsBefore, callsOf, reminder, tasksReminder, taskWatch, unchecked, wasReminded } from './check'
 import { commandTools } from './commands'
 import { compactIfFull, visible } from './compaction'
+import { shortList } from './actions'
 import { connectorTools } from './connectors'
 import { dockerGuidance } from './docker'
 import { withAttachedText } from './documents'
@@ -23,8 +24,9 @@ import { reviewCommand } from './review'
 import { chatsChanged, isRunning, readyForRun, startRun, type Run } from './runs'
 import { decrypt, loadSettings, styleText } from './settings'
 import { fileTools } from './tools'
-import { keepCopy, undoDir } from './undo'
+import { keepChanges, keepCopy, undoDir } from './undo'
 import { webTools } from './web'
+import { worktreeOf } from './worktrees'
 
 // One reply of the agent, from the user's message to the saved answer, and what else the model does for a chat:
 // its title, its summary and the text of feedback.
@@ -37,10 +39,17 @@ function undoneNote(messages: any[], undone: string[]): string {
   const paths = messages
     .flatMap((message) => message.parts ?? [])
     .filter((part) => undone.includes(part.toolCallId))
-    .flatMap((part) => part.output?.saved ?? [part.input?.path])
+    .flatMap((part) => part.output?.saved ?? part.output?.changed ?? [part.input?.path])
     .filter(Boolean)
   if (!paths.length) return ''
-  return `${[...new Set(paths)].join(', ')}. Those files are back to how they were before those changes. Read a file again before relying on its content.`
+  return `${[...new Set(paths)].slice(0, 50).join(', ')}. Those files are back to how they were before those changes. Read a file again before relying on its content.`
+}
+
+// For a chat that works in its own copy of a project.
+function copyNote(folder: string | null | undefined, docker: boolean): string {
+  const copy = worktreeOf(folder)
+  if (!copy) return ''
+  return `The folder is this chat's own copy of ${copy.project}: a Git worktree on the branch ${copy.branch}, made from the last commit. Other chats do not see its changes. Files that Git ignores, such as installed packages and .env files, are not in it: install packages when you need them, and tell the user when another file is missing. Stay on this branch. The user merges it into the project when the work is done.${docker ? ' Git commands do not work in Docker here.' : ''}`
 }
 
 // Steps in one reply before it pauses and the chat offers Continue, so a stuck agent cannot run on unseen.
@@ -196,10 +205,11 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       messages
     )
   const commands = body.folder
-    ? commandTools(body.folder, body.messages, settings.docker.on ? settings.docker.image : null, body.alone ? review : undefined)
+    ? commandTools(body.folder, body.messages, settings.docker.on ? settings.docker.image : null, body.alone ? review : undefined, keepChanges(body.id))
     : { tools: {}, approval: {} }
   const connectors = await connectorTools()
   run.after.push(() => connectors.close())
+  const actions = shortList(connectors.tools, connectors.approval)
   const searchChatsTool = tool({
     description:
       "Search the user's earlier chats for words, such as a name, a project or a topic. Returns matching messages with their chat's title and date. All words must appear in a message.",
@@ -239,7 +249,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     task,
     ...web.tools,
     ...browser.tools,
-    ...connectors.tools,
+    ...actions.tools,
     ...(planning || planned ? { [PLAN_TOOL]: planTool } : {})
   }
   // The chat's instructions and tools stay as they started; what changed since arrives as notes.
@@ -260,8 +270,10 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       "Today's date:": today(),
       // In the context, so a change reaches a running chat at its next message.
       'How to write your answers:': styleText[settings.style[body.folder ? 'work' : 'chat']],
+      'Actions of connectors, to look up with find_connector_action:': actions.names,
       'Connectors that could not be reached:': connectors.problems,
       'Commands in Docker:': body.folder && settings.docker.on ? dockerGuidance(settings.docker.image) : '',
+      'Your own copy of the project:': copyNote(body.folder, settings.docker.on),
       'Plan mode:': planning ? planGuidance : '',
       'Your earlier changes that the user undid:': undoneNote(body.messages, body.undone ?? [])
     },
@@ -285,10 +297,10 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
           }),
       ...web.approval,
       ...browser.approval,
-      // Commands also ask when changes are allowed: they run outside Undo, and as the user or in Docker.
+      // Commands also ask when changes are allowed: they reach further than Undo, as the user or in Docker.
       // When the agent works on its own, a check decides which ones ask.
       ...commands.approval,
-      ...connectors.approval,
+      ...actions.approval,
       ...(planning ? lookOnlyApproval(allTools) : {}),
       [PLAN_TOOL]: 'user-approval'
     },

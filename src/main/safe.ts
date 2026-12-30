@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 // Commands that run without asking in every project: they only look, and only inside the project folder.
 // Commands that print files are not here: the read and grep tools do that, and also check where links lead.
@@ -25,14 +25,24 @@ const GIT_OPTION = new RegExp(
 const RUNS_PROGRAMS =
   /\b(fsmonitor|external|textconv|command|clean|smudge|process|pager|hookspath|path|program|helper|sshcommand|promisor|partialclone|worktree\w*)\b/i
 
+// Where a repository keeps its settings. For a worktree, such as a chat's own copy of a project, that is the repository
+// it was made from. Any other .git file leads elsewhere: null.
+function settingsOf(git: string): string | null {
+  if (statSync(git).isDirectory()) return git
+  const own = resolve(dirname(git), readFileSync(git, 'utf8').match(/^gitdir: (.+)\s*$/)?.[1] ?? '')
+  const main = dirname(dirname(own))
+  const isWorktree = basename(dirname(own)) === 'worktrees' && basename(main) === '.git'
+  return isWorktree && resolve(own, readFileSync(join(own, 'commondir'), 'utf8').trim()) === main ? main : null
+}
+
 function plainRepository(folder: string): boolean {
   try {
     for (let at = folder; ; at = dirname(at)) {
       const git = join(at, '.git')
       if (existsSync(git)) {
-        // A .git file points to settings elsewhere: ask.
-        if (!statSync(git).isDirectory() || existsSync(join(git, 'hooks', 'post-index-change'))) return false
-        const names = readFileSync(join(git, 'config'), 'utf8')
+        const settings = settingsOf(git)
+        if (!settings || existsSync(join(settings, 'hooks', 'post-index-change'))) return false
+        const names = readFileSync(join(settings, 'config'), 'utf8')
           .split('\n')
           .map((line) => line.replace(/^(\s*[\w-]+\s*)=.*/, '$1'))
         return !names.some((name) => RUNS_PROGRAMS.test(name))

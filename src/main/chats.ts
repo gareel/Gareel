@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import { sentMeanwhile } from './check'
 import { writeSafely } from './save'
+import { worktreeOf } from './worktrees'
 
 // One JSON file per chat, so the user can read, copy or delete them by hand.
 export type Chat = {
@@ -20,7 +21,13 @@ export type Chat = {
   error?: string
   messages: any[]
 }
-export type ChatSummary = Pick<Chat, 'id' | 'title' | 'folder' | 'updatedAt'> & { waiting: boolean }
+// Where a chat belongs. In its own copy of a project, its folder is the copy, on this branch.
+type Place = { project: string | null; branch?: string }
+export function placeOf(folder: string | null): Place {
+  const copy = worktreeOf(folder)
+  return copy ? { project: copy.project, branch: copy.branch } : { project: folder }
+}
+export type ChatSummary = Pick<Chat, 'id' | 'title' | 'folder' | 'updatedAt'> & Place & { waiting: boolean }
 
 const chatsDir = (): string => join(app.getPath('userData'), 'chats')
 
@@ -56,7 +63,14 @@ function allChats(): Chat[] {
 const isWaiting = (chat: Chat): boolean => (chat.messages.at(-1)?.parts ?? []).some((part: any) => part.state === 'approval-requested')
 
 export const listChats = (): ChatSummary[] =>
-  allChats().map((chat) => ({ id: chat.id, title: chat.title || 'New chat', folder: chat.folder, updatedAt: chat.updatedAt, waiting: isWaiting(chat) }))
+  allChats().map((chat) => ({
+    id: chat.id,
+    title: chat.title || 'New chat',
+    folder: chat.folder,
+    ...placeOf(chat.folder),
+    updatedAt: chat.updatedAt,
+    waiting: isWaiting(chat)
+  }))
 
 // Changes what is given and keeps the rest. A title, once set, stays: a rewound first message keeps the chat recognisable.
 export function saveChat(
@@ -100,7 +114,7 @@ const textOf = (message: any): string =>
 const wordsOf = (query: string): string[] => query.toLowerCase().split(/\s+/).filter(Boolean)
 
 // For the user's own search: the chats that have every word in their title and one message together, newest first.
-export type ChatHit = Pick<Chat, 'id' | 'title' | 'folder' | 'updatedAt'> & { snippet: string }
+export type ChatHit = Pick<Chat, 'id' | 'title' | 'updatedAt'> & Place & { snippet: string }
 export function findChats(query: string): ChatHit[] {
   const words = wordsOf(query)
   const hits: ChatHit[] = []
@@ -110,7 +124,7 @@ export function findChats(query: string): ChatHit[] {
     if (text === undefined) continue
     const at = Math.min(...words.map((word) => text.toLowerCase().indexOf(word)).filter((index) => index >= 0))
     const snippet = text ? (at > 30 ? '…' : '') + text.slice(Math.max(0, at - 30), at + 120).replace(/\s+/g, ' ') : ''
-    hits.push({ id, title: title || 'New chat', folder, updatedAt, snippet })
+    hits.push({ id, title: title || 'New chat', ...placeOf(folder), updatedAt, snippet })
     if (hits.length === 30) break
   }
   return hits

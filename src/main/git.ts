@@ -19,7 +19,7 @@ type Found = GitFile & { inRepo: string; untracked: boolean }
 const MAX_FILES = 300
 const MAX_DIFF = 500_000
 
-function git(folder: string, args: string[], input?: string, timeout = 120_000): Promise<Buffer> {
+export function git(folder: string, args: string[], input?: string, timeout = 120_000): Promise<Buffer> {
   return new Promise((done, fail) => {
     const child = execFile(
       'git',

@@ -35,7 +35,17 @@ export const isReachable = (provider: Provider): boolean =>
 export const isComplete = (provider: Provider | undefined): boolean => !!provider && provider.model !== '' && isReachable(provider)
 export const isReady = (settings: Settings): boolean => isComplete(activeProvider(settings))
 // running: a reply is being written, also when the chat is not open. waiting: it needs an approval.
-export type ChatSummary = { id: string; title: string; folder: string | null; updatedAt: number; running: boolean; waiting: boolean }
+// project: where the chat is listed. branch: only when it works in its own copy of the project, which is its folder then.
+export type ChatSummary = {
+  id: string
+  title: string
+  folder: string | null
+  project: string | null
+  branch?: string
+  updatedAt: number
+  running: boolean
+  waiting: boolean
+}
 
 export async function call<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(apiUrl + path, {

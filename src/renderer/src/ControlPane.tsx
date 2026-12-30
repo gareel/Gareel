@@ -41,7 +41,7 @@ export function ControlPane({
   folder: string | null
   file: string | null
   onOpenFile: (path: string) => void
-  onUndo: (toolCallId: string) => Promise<void>
+  onUndo: (toolCallIds: string[]) => Promise<void>
 }) {
   // The File tab belongs to a project; without one it would have nothing to open.
   const hasPage = state.url !== '' && state.url !== 'about:blank'

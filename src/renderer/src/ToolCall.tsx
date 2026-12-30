@@ -43,6 +43,13 @@ type Input = {
   plan?: string
 } & Replacement
 
+// An action of a connector, used through use_connector_action (see src/main/actions.ts), shows as that action.
+function actionOf(part: ToolUIPart | DynamicToolUIPart): { name: string; sent: unknown } {
+  const name = getToolName(part)
+  const used = part.input as { action?: string; input?: unknown } | undefined
+  return name === 'use_connector_action' && used?.action?.includes('__') ? { name: used.action, sent: used.input } : { name, sent: part.input }
+}
+
 const labels: Record<string, string> = {
   read: 'Read',
   list: 'List',
@@ -58,6 +65,8 @@ const labels: Record<string, string> = {
   skill: 'Skill',
   remember: 'Memory',
   search_chats: 'Search chats',
+  find_connector_action: 'Look up action',
+  use_connector_action: 'Connector',
   web_fetch: 'Read page',
   web_search: 'Web search',
   browser_open: 'Open page',
@@ -197,8 +206,8 @@ function useOverwrite(folder: string | null, path: string | undefined, content =
 }
 
 function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, canUndo, onUndo }: Props) {
-  const name = getToolName(part)
-  const input = (part.input ?? {}) as Input
+  const { name, sent } = actionOf(part)
+  const input = (sent ?? {}) as Input
   const waiting = part.state === 'approval-requested'
   const connector = name.includes('__')
   const [open, setOpen] = useState(false)
@@ -220,10 +229,12 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
       setUndoError(errorOf(caught))
     }
   }
-  // Python changes files only when it saved some.
-  const saved = part.state === 'output-available' ? ((part.output as { saved?: string[] } | undefined)?.saved ?? []) : []
+  // Python and commands do not always change files.
+  const reported = part.state === 'output-available' ? (part.output as { saved?: string[]; changed?: string[]; notKept?: string } | undefined) : undefined
+  const saved = reported?.saved ?? reported?.changed ?? []
   const changed =
-    (name === 'write' || name === 'edit' || name === 'write_document' || (name === 'run_python' && saved.length > 0)) && part.state === 'output-available'
+    (name === 'write' || name === 'edit' || name === 'write_document' || ((name === 'run_python' || name === 'run_command') && saved.length > 0)) &&
+    part.state === 'output-available'
   const replacements = input.edits ?? [input]
   // Changes report { message, added, removed }; chats from before that report plain text.
   const output =
@@ -268,7 +279,8 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
   const commandReach =
     (docker
       ? 'Runs in Docker: it can read and change this project, but not the rest of your computer. It has internet access.'
-      : "Runs on your computer as you, in this chat's folder, with internet access.") + " Undo can't put back what it changes."
+      : "Runs on your computer as you, in this chat's folder, with internet access.") +
+    ' Undo puts back files it changes in the project, except ones Git ignores, and nothing elsewhere.'
   const ruleReach =
     rule &&
     `Runs ${rule.wide ? `every command that starts with "${rule.command}"` : 'exactly this command'} in this project without asking${docker ? ', in Docker' : ''}`
@@ -306,7 +318,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
           </Tip>
         )}
         {changed && canUndo && !undone && (
-          <Tip label="Put the file back as it was before this change">
+          <Tip label={saved.length > 1 ? `Put ${saved.length} files back as they were before this` : 'Put the file back as it was before this change'}>
             <Button variant="ghost" size="xs" onClick={undo} className="text-muted-foreground">
               <Undo2Icon />
               Undo
@@ -316,7 +328,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
       </div>
       {undoError && <p className="mt-1 text-xs text-destructive">{undoError}</p>}
       <CollapsibleContent className="mt-2 space-y-3">
-        {connector && <Block label="Sends" text={JSON.stringify(part.input ?? {}, null, 2)} />}
+        {connector && <Block label="Sends" text={JSON.stringify(sent ?? {}, null, 2)} />}
         {connector && waiting && (
           <p className="text-sm text-muted-foreground">
             <span className="text-foreground">Always allow</span> runs this action in every chat without asking, whatever it sends.
@@ -417,6 +429,8 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
         ) : (
           part.state === 'output-available' && !planning && <Block label="Result" text={String(result ?? '')} />
         )}
+        {reported?.changed && reported.changed.length > 0 && <Block label="Changed files" text={reported.changed.join('\n')} />}
+        {reported?.notKept && <p className="text-xs text-muted-foreground">{reported.notKept}</p>}
         {part.state === 'output-error' && <Block label="Error" text={part.errorText} tone="bg-destructive/10 text-destructive" />}
       </CollapsibleContent>
     </Collapsible>
