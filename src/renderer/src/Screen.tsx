@@ -15,7 +15,8 @@ export function Screen({ open, children }: { open: boolean; children: React.Reac
 
 export const ScreenHeader = ({ children }: { children: React.ReactNode }) => <div className="grid gap-1">{children}</div>
 
-export const ScreenTitle = ({ children }: { children: React.ReactNode }) => <h1 className="text-xl font-semibold">{children}</h1>
+// As tall as a button, so a page with one beside its title does not sit lower than the others.
+export const ScreenTitle = ({ children }: { children: React.ReactNode }) => <h1 className="text-xl leading-8 font-semibold">{children}</h1>
 
 export const ScreenFooter = ({ className, children }: { className?: string; children: React.ReactNode }) => (
   <div className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}>{children}</div>

@@ -107,7 +107,7 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   return (
     <>
       <Screen open={open}>
-        <div className="flex min-h-8 items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <ScreenTitle>{section === 'start' ? 'Connect a model' : 'Models'}</ScreenTitle>
           {section === 'keys' && (
             <Button onClick={() => add(services[0].name)}>
