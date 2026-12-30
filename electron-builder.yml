@@ -58,3 +58,17 @@ nsis:
   perMachine: false
   deleteAppDataOnUninstall: false
   artifactName: Gareel-Setup-${version}.${ext}
+
+# The package for the Microsoft Store: npm run dist:store makes dist/Gareel-Store-<version>.appx.
+# Microsoft signs it, and the Store installs new versions. The names are those of the app in Partner Center.
+appx:
+  identityName: 9FJStudio.Gareel
+  publisher: CN=6659F467-2EC8-48E7-B196-3B1220FBFC5D
+  publisherDisplayName: 9FJ Studio
+  applicationId: Gareel
+  backgroundColor: transparent
+  minVersion: 10.0.19041.0
+  maxVersionTested: 10.0.26100.0
+  capabilities: [runFullTrust, unvirtualizedResources]
+  artifactName: Gareel-Store-${version}.${ext}
+appxManifestCreated: scripts/store-manifest.mjs

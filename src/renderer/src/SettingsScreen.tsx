@@ -54,6 +54,7 @@ type Props = {
 const updateText = ({ state, next }: Update): string =>
   ({
     off: 'Runs from source',
+    store: 'The Microsoft Store updates Gareel',
     latest: 'Up to date',
     checking: 'Checking...',
     downloading: `Downloading ${next}...`,
@@ -287,7 +288,8 @@ export function SettingsScreen({ open, appearance, onChange, settings, onSaved, 
               {update.state === 'ready' ? (
                 <Button onClick={() => void call('/update/restart', {})}>Restart to update</Button>
               ) : (
-                update.state !== 'off' && (
+                update.state !== 'off' &&
+                update.state !== 'store' && (
                   <Button variant="outline" disabled={update.state !== 'latest' && update.state !== 'failed'} onClick={() => void call('/update/check', {})}>
                     Check now
                   </Button>

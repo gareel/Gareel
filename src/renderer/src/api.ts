@@ -10,7 +10,7 @@ export type ProviderType = 'compatible' | 'anthropic' | 'ollama' | 'chatgpt'
 // One configured provider. The key itself never reaches the window, only whether one is saved.
 export type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; hasKey: boolean; shortlist?: string[]; account?: string }
 // Gareel's own version, and where a newer one is: see src/main/update.ts.
-export type Update = { current: string; state: 'off' | 'latest' | 'checking' | 'downloading' | 'ready' | 'failed'; next?: string }
+export type Update = { current: string; state: 'off' | 'store' | 'latest' | 'checking' | 'downloading' | 'ready' | 'failed'; next?: string }
 export type ResponseStyle = 'normal' | 'concise' | 'detailed'
 
 export type Settings = {

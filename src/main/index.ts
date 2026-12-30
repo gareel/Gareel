@@ -21,7 +21,8 @@ if (!first) app.quit()
 
 app.whenReady().then(async () => {
   if (!first) return
-  if (process.platform === 'win32') {
+  // The Store package has an id of its own.
+  if (process.platform === 'win32' && !process.windowsStore) {
     // Windows shows notifications only for an app it knows: the installed one by this id, a copy run from source by its program.
     app.setAppUserModelId(app.isPackaged ? 'dev.gareel.desktop' : process.execPath)
   }
