@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import App from './App'
 import { startAccent } from './api'
+import { ErrorBoundary } from './ErrorScreen'
 
 // Follow the system's light or dark setting.
 const dark = matchMedia('(prefers-color-scheme: dark)')
@@ -15,7 +16,9 @@ applyTheme()
 document.documentElement.dataset.accent = startAccent
 
 createRoot(document.getElementById('root')!).render(
-  <TooltipProvider>
-    <App />
-  </TooltipProvider>
+  <ErrorBoundary>
+    <TooltipProvider>
+      <App />
+    </TooltipProvider>
+  </ErrorBoundary>
 )

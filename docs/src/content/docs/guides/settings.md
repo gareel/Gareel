@@ -59,4 +59,6 @@ A copy that runs from the source code does not update itself.
 
 In a chat, `/feedback` with a few words after it does the same, but the AI writes it out for you, in English. For that, your model provider gets your words and the end of the chat, to see what you mean. The AI is told to leave out private details. Check the text in the window before you continue.
 
+If Gareel itself crashes, its window says **Something went wrong** and shows the error. **Reload** starts the window again; your chats are saved. **Report a problem** opens an issue with the error, without your chats.
+
 Issues are public, so leave out keys and private text. **Continue on GitHub** already sends the text to GitHub, to fill in the page; the issue is only made when you submit it.
