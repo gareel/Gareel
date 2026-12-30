@@ -10,7 +10,9 @@ import { stopAllConsoles } from './console'
 import { attachNotifications } from './notify'
 import { runningCount, stopAllRuns } from './runs'
 import { startServer } from './server'
+import { cleanSnapshots } from './snapshots'
 import { attachUpdates, isRestarting, keepRunning, quit } from './update'
+import { finishRemoving } from './worktrees'
 
 // One copy per data folder. Two copies at once can disagree on the key that protects
 // saved API keys, which leaves a saved key unreadable. A second start shows the first window.
@@ -51,6 +53,8 @@ app.whenReady().then(async () => {
   attachBrowser(window)
   attachNotifications(window)
   attachUpdates(window)
+  void cleanSnapshots()
+  void finishRemoving()
 
   // Closing the window quits, which stops the chats that are still working. So it asks first, and lets them save.
   let closing: 'no' | 'asking' | 'yes' = 'no'

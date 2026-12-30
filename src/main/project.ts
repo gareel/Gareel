@@ -5,6 +5,7 @@ import { shell } from 'electron'
 import { documentText, isDocument } from './documents'
 import { gitFiles } from './git'
 import { find } from './search'
+import { noteWrite } from './snapshots'
 import { inside } from './tools'
 import { IMAGES } from './vision'
 
@@ -123,6 +124,7 @@ function editable(path: string): string {
 export async function writeProjectFile(folder: string, path: string, text: string): Promise<void> {
   const file = await inside(folder, editable(path))
   await mkdir(dirname(file), { recursive: true })
+  noteWrite(file, text)
   await writeFile(file, text, 'utf8')
 }
 
@@ -158,5 +160,6 @@ export async function readForPane(folder: string, path: string): Promise<OpenedF
 export async function saveFromPane(folder: string, path: string, text: string): Promise<void> {
   const file = await inside(folder, path)
   if (!(await stat(file)).isFile()) throw new Error('This file no longer exists.')
+  noteWrite(file, text)
   await writeFile(file, text, 'utf8')
 }

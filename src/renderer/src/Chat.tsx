@@ -24,6 +24,7 @@ import {
   PaperclipIcon,
   PencilIcon,
   RotateCcwIcon,
+  Undo2Icon,
   FolderIcon,
   FolderOpenIcon,
   GlobeIcon,
@@ -92,6 +93,8 @@ type Props = {
   initialFolder: string | null
   initialApproval: Approval
   // Turned on with /plan: the agent only looks until the user starts its plan.
+  // When the folder is this chat's own copy of a project.
+  initialCopy: Copy | null
   initialPlan: boolean
   initialUndone: string[]
   // Earlier changes with no kept copy, so no Undo.
@@ -120,11 +123,12 @@ type Props = {
   // Project folders for the project menu of a new Code chat, most recent first.
   projects: string[]
   // The folder this chat works in, as it changes before the chat starts: the project panel shows it.
-  onFolderChange: (folder: string | null) => void
+  // project: what the folder is a copy of, or the folder itself.
+  onFolderChange: (folder: string | null, project: string | null) => void
   // Filled in by the chat: adds a file to its input box, as the attach button does.
   attachRef: MutableRefObject<((file: File) => void) | null>
-  // Filled in by the chat: undoes one of its changes, for the Changes tab. Kept copies are named by a cleaned-up tool call id.
-  undoRef: MutableRefObject<((toolCallId: string) => Promise<void>) | null>
+  // Filled in by the chat: undoes some of its changes, for the Changes tab. Kept copies are named by a cleaned-up tool call id.
+  undoRef: MutableRefObject<((toolCallIds: string[]) => Promise<void>) | null>
   // Whether commands run in Docker.
   docker: boolean
   // Shows the Browser tab of the control pane.
@@ -318,10 +322,14 @@ const changesIn = (messages: UIMessage[], undone: string[], noCopy: string[]): s
     .filter(
       (part: any) =>
         part.state === 'output-available' &&
-        (['tool-write', 'tool-edit', 'tool-write_document'].includes(part.type) || (part.type === 'tool-run_python' && part.output?.saved?.length))
+        (['tool-write', 'tool-edit', 'tool-write_document'].includes(part.type) ||
+          (part.type === 'tool-run_python' && part.output?.saved?.length) ||
+          (part.type === 'tool-run_command' && part.output?.changed?.length))
     )
     .map((part: any) => part.toolCallId as string)
     .filter((toolCallId) => !undone.includes(toolCallId) && !noCopy.includes(toolCallId))
+
+type Copy = { project: string; branch: string }
 
 // What runs without asking: nothing, file changes, or also the commands that a check finds safe.
 export type Approval = 'ask' | 'allow' | 'alone'
@@ -465,6 +473,7 @@ function CopyReply({ message }: { message: UIMessage }) {
 export function Chat({
   id,
   initialFolder,
+  initialCopy,
   initialApproval,
   initialPlan,
   initialUndone,
@@ -491,6 +500,9 @@ export function Chat({
   onShowBrowser
 }: Props) {
   const [folder, setFolder] = useState(initialFolder)
+  const [copy, setCopy] = useState(initialCopy)
+  // What the user knows the folder as, and what choices are kept for.
+  const project = copy?.project ?? folder
   // A chat opened in a folder (the + on a project) starts with the choice made for that folder before.
   const [approval, setApproval] = useState<Approval>(initialMessages.length ? initialApproval : (folder && remembered(folder)) || 'ask')
   const allowEdits = approval !== 'ask'
@@ -498,7 +510,7 @@ export function Chat({
   const folderRef = useRef(folder)
   folderRef.current = folder
   const needsFolder = mode === 'work' && !folder
-  useEffect(() => onFolderChange(folder), [folder, onFolderChange])
+  useEffect(() => onFolderChange(folder, project), [folder, project, onFolderChange])
   const approvalRef = useRef(approval)
   approvalRef.current = approval
   const [plan, setPlan] = useState(initialPlan)
@@ -555,6 +567,33 @@ export function Chat({
     void chat.stop()
   }
   const started = messages.length > 0
+  // Whether this new chat will work in its own copy of the project, made when its first message is sent.
+  const [canCopy, setCanCopy] = useState(false)
+  const [ownCopy, setOwnCopy] = useState(false)
+  const [copying, setCopying] = useState(false)
+  useEffect(() => {
+    if (started || !folder || copy) return
+    setCanCopy(false)
+    setOwnCopy(false)
+    let current = true
+    call<{ can: boolean }>('/worktrees/can', { folder }).then(
+      ({ can }) => current && setCanCopy(can),
+      () => {}
+    )
+    return () => void (current = false)
+  }, [folder, started, copy])
+  async function makeCopy(text: string) {
+    if (!folder) return
+    setCopying(true)
+    try {
+      const made = await call<{ folder: string; branch: string }>('/worktrees', { folder, text })
+      folderRef.current = made.folder
+      setCopy({ project: folder, branch: made.branch })
+      setFolder(made.folder)
+    } finally {
+      setCopying(false)
+    }
+  }
   const exitField = useRef<(() => void) | null>(null)
 
   // The main process saves what is sent and each reply. The window saves what the user changes besides that:
@@ -576,15 +615,15 @@ export function Chat({
     call<ChatSummary[]>(`/chats/${id}`, changed ? { ...settings, messages } : settings).then(onSaved)
   }, [busy, started, folder, approval, plan, undone, messages, id, onSaved])
 
-  async function undoChange(toolCallId: string) {
-    await call(`/chats/${id}/undo`, { toolCallId })
-    setUndone((list) => [...list, toolCallId])
+  // Latest first. All of them are undone, or none.
+  async function undoChanges(toolCallIds: string[]) {
+    await call(`/chats/${id}/undo`, { toolCallIds })
+    setUndone((list) => [...list, ...toolCallIds])
   }
   useEffect(() => {
-    undoRef.current = (copyId) => {
-      const part = messages.flatMap((message) => message.parts).find((item) => 'toolCallId' in item && item.toolCallId.replace(/[^\w-]/g, '_') === copyId) as
-        { toolCallId: string } | undefined
-      return undoChange(part?.toolCallId ?? copyId)
+    undoRef.current = (copyIds) => {
+      const known = messages.flatMap((message) => message.parts).flatMap((part) => ('toolCallId' in part ? [part.toolCallId] : []))
+      return undoChanges(copyIds.map((copyId) => known.find((item) => item.replace(/[^\w-]/g, '_') === copyId) ?? copyId))
     }
   })
 
@@ -625,6 +664,8 @@ export function Chat({
     putBack: (text) => setText.current((typed) => [text, typed].filter(Boolean).join('\n\n'))
   })
   const [rewindTo, setRewindTo] = useState<number | null>(null)
+  // The reply whose changes the user is about to undo.
+  const [undoing, setUndoing] = useState<UIMessage | null>(null)
   const [attachError, setAttachError] = useState('')
   const [rewindError, setRewindError] = useState('')
   const laterChanges = rewindTo === null ? [] : changesIn(messages.slice(rewindTo), undone, noCopy)
@@ -633,12 +674,10 @@ export function Chat({
     if (rewindTo === null) return
     setRewindError('')
     if (undoFiles) {
-      for (const toolCallId of [...laterChanges].reverse()) {
-        try {
-          await undoChange(toolCallId)
-        } catch (caught) {
-          return setRewindError(errorOf(caught))
-        }
+      try {
+        await undoChanges([...laterChanges].reverse())
+      } catch (caught) {
+        return setRewindError(errorOf(caught))
       }
     }
     const text = textOf(messages[rewindTo])
@@ -725,6 +764,7 @@ export function Chat({
     localStorage.setItem('lastFolder', next)
     folderRef.current = next
     setFolder(next)
+    setCopy(null)
     const before = remembered(next)
     approvalRef.current = before ?? 'ask'
     setApproval(before ?? 'ask')
@@ -739,7 +779,7 @@ export function Chat({
         <DropdownMenuTrigger asChild>
           <Button variant="outline" className="mb-4 h-11 w-72 max-w-full shrink-0 justify-start gap-3 px-4">
             <FolderIcon className="size-5" />
-            <span className="min-w-0 flex-1 truncate text-left">{folder ? folderName(folder) : 'Choose a project'}</span>
+            <span className="min-w-0 flex-1 truncate text-left">{project ? folderName(project) : 'Choose a project'}</span>
             <ChevronDownIcon className="text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>
@@ -748,7 +788,7 @@ export function Chat({
         {projects.length > 0 && (
           <>
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Recent projects</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={folder ?? ''} onValueChange={chooseFolder}>
+            <DropdownMenuRadioGroup value={project ?? ''} onValueChange={chooseFolder}>
               {projects.slice(0, 8).map((project) => (
                 <Tip key={project} label={project} side="right" delay={500}>
                   <DropdownMenuRadioItem value={project}>
@@ -770,7 +810,7 @@ export function Chat({
   )
 
   function decide(next: Approval) {
-    if (folder) localStorage.setItem(`allowEdits:${folder}`, String(APPROVALS.indexOf(next)))
+    if (project) localStorage.setItem(`allowEdits:${project}`, String(APPROVALS.indexOf(next)))
     approvalRef.current = next
     setApproval(next)
     setAsking(null)
@@ -848,7 +888,7 @@ export function Chat({
             }
             const command = commandIn(text)
             if (command && (!command.text || command.name === 'feedback')) return void runCommand(command.name, command.text)
-            if (compacting) throw new Error('Not now')
+            if (compacting || copying) throw new Error('Not now')
             // Without a model there is no reply: connect one first. The text waits in the box.
             if (!isComplete(provider)) {
               onOpenSettings()
@@ -869,6 +909,11 @@ export function Chat({
               text = command.text
             }
             if (busy) return addWaiting(text)
+            if (ownCopy && !started && !copy)
+              await makeCopy(text).catch((caught) => {
+                setAttachError(errorOf(caught))
+                throw caught
+              })
             clearError()
             exitField.current?.()
             closeWaiting()
@@ -893,6 +938,11 @@ export function Chat({
           </InputGroupAddon>
         </PromptInput>
       </div>
+      {copying && (
+        <Shimmer className="mt-1 text-xs" duration={1.5}>
+          Making a copy of the project…
+        </Shimmer>
+      )}
       {attachError && <p className="mt-1 text-xs text-destructive">{attachError}</p>}
     </PromptInputProvider>
   )
@@ -902,10 +952,10 @@ export function Chat({
     <div className="mt-1 flex flex-wrap items-center gap-1">
       {/* A started Code chat shows its folder; before it starts, the project menu above the question chooses it. */}
       {folder && started && (
-        <Tip label={folder} delay={500}>
+        <Tip label={copy ? `Its own copy of ${folderName(copy.project)}, on ${copy.branch}\n${folder}` : folder} delay={500}>
           <span className="flex items-center gap-1.5 px-2 text-sm text-muted-foreground [&_svg]:size-4">
-            <FolderIcon />
-            {folderName(folder)}
+            {copy ? <GitBranchIcon /> : <FolderIcon />}
+            {folderName(project!)}
           </span>
         </Tip>
       )}
@@ -933,7 +983,7 @@ export function Chat({
                 <ShieldOffIcon className="mt-0.5" />
                 <div>
                   <div>Allow changes</div>
-                  <div className="text-xs text-muted-foreground">Changes in {folderName(folder)} run without asking</div>
+                  <div className="text-xs text-muted-foreground">Changes in {folderName(project!)} run without asking</div>
                 </div>
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="alone" className="items-start">
@@ -952,7 +1002,22 @@ export function Chat({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {folder && <AllowedCommands folder={folder} docker={docker} open={showAllowed} onOpenChange={setShowAllowed} />}
+      {canCopy && !started && (
+        <Tip label="Gives this chat its own copy of the project, on its own branch, so chats do not get in each other's way. The copy starts from the last commit.">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Own copy"
+            aria-pressed={ownCopy}
+            className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary"
+            onClick={() => setOwnCopy(!ownCopy)}
+          >
+            <GitBranchIcon />
+            <span className="hidden sm:inline">Own copy</span>
+          </Button>
+        </Tip>
+      )}
+      {folder && <AllowedCommands folder={project!} docker={docker} open={showAllowed} onOpenChange={setShowAllowed} />}
       <ModelMenu providers={providers} provider={provider} onChange={onModelChange} onOpenSettings={onOpenSettings} />
       {latestUsage?.window && latestUsage.context ? (
         <Context
@@ -1065,7 +1130,7 @@ export function Chat({
                                 onDecision={(approvalId, approved) => answerCall(part, approvalId, approved)}
                                 undone={undone.includes(part.toolCallId)}
                                 canUndo={!noCopy.includes(part.toolCallId)}
-                                onUndo={undoChange}
+                                onUndo={(toolCallId) => undoChanges([toolCallId])}
                               />
                             )}
                           />
@@ -1107,6 +1172,16 @@ export function Chat({
                         >
                           <GitBranchIcon />
                         </MessageAction>
+                        {changesIn([message], undone, noCopy).length > 0 && (
+                          <MessageAction
+                            tooltip="Undo the changes of this reply"
+                            className="text-muted-foreground"
+                            disabled={busy}
+                            onClick={() => setUndoing(message)}
+                          >
+                            <Undo2Icon />
+                          </MessageAction>
+                        )}
                         {(message.metadata as { usage?: Usage } | undefined)?.usage && <UsageNote usage={(message.metadata as { usage: Usage }).usage} />}
                       </MessageActions>
                     ))}
@@ -1157,6 +1232,7 @@ export function Chat({
         {controls}
       </div>
       {permission}
+      <UndoReply message={undoing} changes={undoing ? changesIn([undoing], undone, noCopy) : []} onUndo={undoChanges} onClose={() => setUndoing(null)} />
       <Dialog open={rewindTo !== null} onOpenChange={(open) => !open && (setRewindTo(null), setRewindError(''))}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -1178,6 +1254,63 @@ export function Chat({
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+// Undoes everything one reply changed. It lists the files first, since there is no way to redo it.
+type UndoReplyProps = { message: UIMessage | null; changes: string[]; onUndo: (toolCallIds: string[]) => Promise<void>; onClose: () => void }
+function UndoReply({ message, changes, onUndo, onClose }: UndoReplyProps) {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => setError(''), [message])
+  const calls = (message?.parts ?? []) as {
+    toolCallId?: string
+    input?: { path?: string }
+    output?: { saved?: string[]; changed?: string[]; notKept?: string }
+  }[]
+  const files = [
+    ...new Set(
+      calls.filter((part) => changes.includes(part.toolCallId ?? '')).flatMap((part) => part.output?.changed ?? part.output?.saved ?? part.input?.path ?? [])
+    )
+  ]
+  const notKept = calls.filter((part) => part.output?.notKept).length
+  async function undo() {
+    setBusy(true)
+    setError('')
+    await onUndo([...changes].reverse())
+      .then(onClose, (caught) => setError(errorOf(caught)))
+      .finally(() => setBusy(false))
+  }
+  return (
+    <Dialog open={message !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Undo the changes of this reply?</DialogTitle>
+          <DialogDescription>
+            {files.length === 1 ? 'This file goes back to how it was' : `These ${files.length} files go back to how they were`} before it.
+          </DialogDescription>
+        </DialogHeader>
+        <ul className="max-h-48 overflow-auto font-mono text-xs break-all">
+          {files.map((file) => (
+            <li key={file}>{file}</li>
+          ))}
+        </ul>
+        {notKept > 0 && (
+          <p className="text-sm">
+            {notKept === 1 ? 'One command' : `${notKept} commands`} in this reply {notKept === 1 ? 'is' : 'are'} not fully covered. Open the step to see why.
+          </p>
+        )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={busy} onClick={() => void undo()}>
+            Undo
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

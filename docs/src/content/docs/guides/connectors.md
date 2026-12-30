@@ -18,6 +18,10 @@ The switch turns a connector off without removing it.
 
 A connector that cannot be reached shows why. The agent is told which connectors failed, so it can tell you.
 
+## Many actions
+
+Up to 10 actions, from all connectors together, go to the model in full with every message. With more, it gets only their names and looks an action up when it needs it. That uses fewer tokens, at the cost of an extra step. To keep the list short, turn off connectors you do not use.
+
 ## Approvals
 
 Every connector action waits for your approval, because it can read or change things in another service. The approval card shows what it sends. Gareel does ask each connector that is on for its list of actions without your approval, at the start of a reply and when you open **Connectors**.

@@ -51,6 +51,8 @@ const icons: Record<string, LucideIcon> = {
   skill: BookOpenIcon,
   remember: BookmarkIcon,
   search_chats: HistoryIcon,
+  find_connector_action: SearchIcon,
+  use_connector_action: PlugIcon,
   todo: TodoIcon,
   task: HelperIcon,
   web_fetch: GlobeIcon,

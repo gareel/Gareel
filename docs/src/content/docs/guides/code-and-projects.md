@@ -1,6 +1,6 @@
 ---
 title: Code and projects
-description: Working in a folder, the file panel, project instructions, undo, commands, the task list and helpers.
+description: Working in a folder, the file panel, project instructions, undo, a chat's own copy of a project, commands, the task list and helpers.
 sidebar:
   order: 2
 ---
@@ -45,19 +45,49 @@ Below the message box, the approval mode decides whether file changes wait for y
 - **Changes allowed**: the agent edits files without asking.
 - **Works on its own**: the agent also runs commands. Your model checks each new one first, and [risky ones ask you](/guides/approvals/#working-on-its-own).
 
-Each change has an **Undo** button that puts the file back. If the file changed again since, undo the later change first. In the first two modes, each new command asks, unless it only looks, such as `git status`, or you chose **Always allow** for it; see [Approvals and safety](/guides/approvals/).
+In the first two modes, each new command asks, unless it only looks, such as `git status`, or you chose **Always allow** for it; see [Approvals and safety](/guides/approvals/).
 
 The **Changes** tab of the control pane lists every file this chat changed, as one diff from before its first change to now. **Undo** there puts the file back as it was before the chat; when one step also changed other files, those go back too. **Open** shows the file in the File tab.
 
-### Planning first
+## Undo
+
+- **One step**: each step that changed files has an **Undo** button, also a command.
+- **A whole reply**: the undo button under the reply puts back every file it changed. It lists them first.
+- **One file**: **Undo** in the **Changes** tab puts it back as it was before the chat.
+
+If a file changed again since, nothing is put back, and Gareel says which file it is. Undo the later change first.
+
+For commands, Gareel compares the project folder before and after. It needs [Git](https://git-scm.com) on your computer for this, but the project does not have to be a Git repository. Undo does not cover:
+
+- files that Git ignores, `node_modules`, and repositories inside the project;
+- files over 5 MB that a command changes or deletes;
+- a command that changes more than 300 files, and very large projects. The step then says so;
+- what a server or another background command changes after its first output;
+- anything outside the project folder, and Git's own history, such as a commit.
+
+A file you change in another program while a command runs counts as changed by that command.
+
+## A chat's own copy
+
+Chats in one project work in the same folder, so two at once can get in each other's way. In a Git project with at least one commit, choose **Own copy** below the message box before you send the first message. The chat then works in a copy of the project (a Git worktree) on its own branch, and your project folder stays as it is. A branch icon marks the chat in the sidebar.
+
+- The copy starts from your last commit. What you have not committed is not in it, and neither are files Git ignores, such as installed packages and `.env`. The agent installs packages again when it needs them.
+- The Console, the file panel and the **Changes** tab show the copy. The approval mode and allowed commands are those of the project.
+- When the work is done, commit it in the **Changes** tab. **Merge into …** then brings the commits into the project folder, on the branch you have open there. If the same lines changed in both, nothing is merged, and you can ask the agent to solve it in the copy first. **Push** sends the copy's branch, for a pull request.
+- Deleting the chat deletes its copy too, including files that are not committed; Gareel asks first. A branch with commits you did not merge stays in the project.
+- With [commands in Docker](/guides/approvals/#running-commands-in-docker), Git commands of the agent do not work in a copy.
+
+Copies are kept in Gareel's data folder.
+
+## Planning first
 
 Type `/plan` in the message box, alone or with a task after it. The agent then only looks around and shows a plan. Nothing changes until you choose **Start**. The message box shows **Plan mode** meanwhile; click it, or type `/plan` again, to stop planning.
 
 While planning, the agent reads files, searches and reads web pages. Changing files, running commands, using connectors and clicking on web pages are blocked. To change the plan, type what should be different, or choose **Keep planning**. **Start** ends planning, and the approval mode applies again: **Asks first**, **Changes allowed** or **Works on its own**.
 
-### Git
+## Git
 
-When the project is a Git repository, the **Changes** tab also lists the other files that differ from the last commit, such as what a command changed. Undo does not cover those.
+When the project is a Git repository, the **Changes** tab also lists the other files that differ from the last commit, such as your own changes. Undo does not cover those.
 
 To commit, tick the files, type what changed and choose **Commit**. Files this chat changed are ticked to begin with; others are not, since they can be your own work. Only ticked files are committed, with your own Git name and settings. The agent's own Git commands ask first, as any command does.
 

@@ -134,6 +134,9 @@ export function dropRun(chatId: string): void {
   run.stop.abort()
 }
 
+// Waits, briefly, until a stopped reply does nothing more.
+export const endOfRun = (chatId: string): Promise<unknown> => Promise.race([runs.get(chatId)?.done, new Promise((resolve) => setTimeout(resolve, 5000))])
+
 // Before quitting: stops every reply and waits, briefly, until each is saved.
 export async function stopAllRuns(): Promise<void> {
   const working = [...runs.values()].filter((run) => !run.finished)

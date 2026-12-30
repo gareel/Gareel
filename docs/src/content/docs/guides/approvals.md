@@ -18,7 +18,7 @@ Gareel runs on your computer, so some actions wait for your approval.
 
 ## Commands
 
-Unless you choose [Docker](#running-commands-in-docker), commands run in the chat's folder, as you, with internet access. Undo cannot put back what they change, so the approval card shows the exact command.
+Unless you choose [Docker](#running-commands-in-docker), commands run in the chat's folder, as you, with internet access. [Undo](/guides/code-and-projects/#undo) puts back files they change in the project, but nothing elsewhere, so the approval card shows the exact command.
 
 **Always allow** on that card lets a command run without asking from then on, in every chat in this project. Point at the button to see what it covers:
 
@@ -44,7 +44,7 @@ Choose **Work on its own** in the approval menu below the message box to give th
 
 Everything else on this page stays the same: connectors, unknown page addresses and clicks in the browser still ask, and some commands never run.
 
-The check catches mistakes, but it is a model and can be wrong, a small one sooner. Undo cannot put back what a command changes. Commit your work first, and [run commands in Docker](#running-commands-in-docker) to keep them away from the rest of your computer. The check uses some extra tokens for each new command.
+The check catches mistakes, but it is a model and can be wrong, a small one sooner. [Undo](/guides/code-and-projects/#undo) puts back files a command changes in the project, but not what it does elsewhere, such as sending something. Commit your work first, and [run commands in Docker](#running-commands-in-docker) to keep them away from the rest of your computer. The check uses some extra tokens for each new command.
 
 ### Good to know
 

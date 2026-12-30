@@ -7,7 +7,7 @@ const { commandTools } = await import('../src/main/commands')
 
 test('a second server that fails on the same port leaves the first one open to the agent', async () => {
   const { run_command, stop_process } = commandTools(tmpdir(), [], null).tools as any
-  const start = (code: string) => run_command.execute({ command: `node -e "${code}"`, background: true, port: 4999 })
+  const start = (code: string) => run_command.execute({ command: `node -e "${code}"`, background: true, port: 4999 }, {})
   const first = await start('setTimeout(Date, 60000)')
   try {
     expect((await start('process.exit(1)')).message).toContain('exited with code 1')

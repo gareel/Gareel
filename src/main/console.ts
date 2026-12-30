@@ -64,6 +64,11 @@ export function sizeConsole({ folder, cols, rows }: { folder: string | null; col
   if (shell && cols > 0 && rows > 0 && (shell.cols !== cols || shell.rows !== rows)) shell.resize(cols, rows)
 }
 
+export const stopConsoleIn = (folder: string): void => {
+  const found = consoles.get(folder)
+  if (found) killTree(found.shell.pid, true)
+}
+
 // Not node-pty's own kill: that starts Gareel.exe as plain Node.js, which the installed app does not allow.
 export const stopAllConsoles = (): void => {
   for (const { shell } of consoles.values()) killTree(shell.pid, true)

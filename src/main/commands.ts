@@ -6,6 +6,8 @@ import { stripVTControlCharacters } from 'node:util'
 import { tool, type ModelMessage, type ToolApprovalStatus, type ToolSet } from 'ai'
 import { z } from 'zod'
 import { isAllowed } from './allowed'
+import { isSafe } from './safe'
+import type { KeepChanges } from './undo'
 import { allowLocalPort } from './browser'
 import { dockerOptions, dockerProblem, dockerRun, dockerState, hasImage } from './docker'
 
@@ -224,6 +226,10 @@ export function stopProcess(id: string): boolean {
   return true
 }
 
+export const stopProcessesIn = (folder: string): void => {
+  for (const run of processes.values()) if (run.folder === folder) stopTree(run, true)
+}
+
 export const stopAllProcesses = (): void => {
   for (const run of processes.values()) stopTree(run, true)
 }
@@ -250,7 +256,9 @@ export function commandTools(
   messages: any[],
   image: string | null,
   // Looks at a new command in the user's place (see review.ts): null when it may run, otherwise why the user has to decide.
-  review?: (command: string, messages: ModelMessage[]) => Promise<string | null>
+  review?: (command: string, messages: ModelMessage[]) => Promise<string | null>,
+  // Keeps what a command changes in the folder, for Undo.
+  keep?: KeepChanges
 ): { tools: ToolSet; approval: Record<string, (input: any, options: { toolCallId: string; messages: ModelMessage[] }) => Promise<ToolApprovalStatus>> } {
   const docker = image !== null
   // Commands the user already approved in this chat run again without asking, in the same place.
@@ -281,15 +289,20 @@ export function commandTools(
         port: z.number().int().min(1024).max(65535).optional().describe('The port a background web server listens on'),
         timeout: z.number().int().min(5).max(1800).optional().describe('Seconds before a command that is not in the background is stopped, default 120')
       }),
-      execute: async ({ command, background, port, timeout = 120 }: { command: string; background?: boolean; port?: number; timeout?: number }) => {
+      execute: async (
+        { command, background, port, timeout = 120 }: { command: string; background?: boolean; port?: number; timeout?: number },
+        { toolCallId }
+      ) => {
         const reason = blockedReason(command)
         if (reason) throw new Error(`Gareel never runs this command, because it ${reason}. Ask the user to run it themselves if it is really needed.`)
         const folder = await realpath(root)
         const open = background ? port : undefined
+        // One that only looks changes nothing.
+        const changes = isSafe(root, command) ? undefined : await keep?.(folder, toolCallId)
         const run = image ? await startInDocker(image, command, folder, open) : start(command, folder, open)
         if (background) {
           await settled(run)
-          return { message: `Process ${run.id}: ${status(run)}.\n\n${trim(run.output) || '(no output yet)'}`, id: run.id, docker }
+          return { message: `Process ${run.id}: ${status(run)}.\n\n${trim(run.output) || '(no output yet)'}`, id: run.id, docker, ...(await changes?.()) }
         }
         let timedOut = false
         const timer = setTimeout(() => {
@@ -299,7 +312,7 @@ export function commandTools(
         await run.done
         clearTimeout(timer)
         const end = timedOut ? `Stopped after ${timeout} seconds.` : `Exit code ${run.exitCode}.`
-        return { message: `${trim(run.output).trim() || '(no output)'}\n\n${end}`, id: run.id, docker }
+        return { message: `${trim(run.output).trim() || '(no output)'}\n\n${end}`, id: run.id, docker, ...(await changes?.()) }
       },
       toModelOutput: ({ output }) => ({ type: 'text', value: output.message })
     }),

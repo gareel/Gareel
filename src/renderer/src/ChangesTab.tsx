@@ -20,7 +20,7 @@ type FileChange = { file: string; before: string | null; now: string | null; bin
 type GitFile = { file: string; path: string; status: 'new' | 'changed' | 'deleted' | 'conflict' }
 // unsent: commits the remote does not have yet, or null when it does not have the branch.
 type GitPush = { remote: string; unsent: number | null; pullRequest: string | null }
-type GitState = { branch: string; files: GitFile[]; more: number; push: GitPush | null }
+type GitState = { branch: string; files: GitFile[]; more: number; push: GitPush | null; merge: { into: string; commits: number } | null }
 
 const sameFile = (a: string, b: string): boolean => a.replaceAll('\\', '/').toLowerCase() === b.replaceAll('\\', '/').toLowerCase()
 const MAX_LINES = 2000
@@ -42,7 +42,7 @@ export function ChangesTab({
 }: {
   chatId: string
   folder: string | null
-  onUndo: (toolCallId: string) => Promise<void>
+  onUndo: (toolCallIds: string[]) => Promise<void>
   onOpen: (path: string) => void
 }) {
   const [changes, setChanges] = useState<FileChange[] | null>(null)
@@ -87,7 +87,7 @@ export function ChangesTab({
     setUndoing(change.file)
     setError('')
     try {
-      for (const step of change.steps) await onUndo(step.toolCallId)
+      await onUndo(change.steps.map((step) => step.toolCallId))
     } catch (caught) {
       setError(errorOf(caught))
     } finally {
@@ -105,10 +105,11 @@ export function ChangesTab({
 
   const nothing = changes.length === 0 && others.length === 0
   const canPush = !!git?.push && (git.push.unsent !== 0 || !!git.push.pullRequest)
+  const canMerge = !!git?.merge?.commits
 
   return (
     <div className="min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
-      {git && folder && (git.files.length > 0 || canPush) && (
+      {git && folder && (git.files.length > 0 || canPush || canMerge) && (
         <CommitBar key={folder} folder={folder} git={git} paths={picked} onDone={() => (setTicked({}), setTick((n) => n + 1))} />
       )}
       {nothing && <p className="p-6 text-center text-sm text-muted-foreground">No changes in this chat yet. Files the agent creates or edits show here.</p>}
@@ -118,6 +119,7 @@ export function ChangesTab({
         <FileDiff
           key={change.file}
           change={change}
+          startOpen={changes.length <= 20}
           pick={((item) => item && pickOf(item))(inGit(change))}
           path={relativeTo(folder, change.file)}
           undoing={undoing === change.file}
@@ -128,7 +130,9 @@ export function ChangesTab({
       {others.length > 0 && (
         <>
           <SectionTitle>Other changes since the last commit</SectionTitle>
-          <p className="border-b px-3 pb-2 text-xs text-muted-foreground">Made by commands, by you or by another chat. Undo does not cover these.</p>
+          <p className="border-b px-3 pb-2 text-xs text-muted-foreground">
+            Made by you, by another chat, or by a command that Undo could not follow. Undo does not cover these.
+          </p>
           {others.map((item) => (
             <GitDiff key={item.path} folder={folder!} item={item} pick={pickOf(item)} onOpen={onOpen} />
           ))}
@@ -146,11 +150,11 @@ type Pick = { checked: boolean; onCheck: (checked: boolean) => void }
 // Commits the ticked files and pushes the branch, with the user's own Git settings and sign-in. The pull request itself
 // is made on GitHub's page. One button at a time: Push while there is something to send, then Create pull request.
 function CommitBar({ folder, git, paths, onDone }: { folder: string; git: GitState; paths: string[]; onDone: () => void }) {
-  const { branch, files, push } = git
+  const { branch, files, push, merge } = git
   const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState<'commit' | 'push' | null>(null)
+  const [busy, setBusy] = useState<'commit' | 'push' | 'merge' | null>(null)
   const [error, setError] = useState('')
-  async function run(what: 'commit' | 'push', body: object) {
+  async function run(what: 'commit' | 'push' | 'merge', body: object) {
     setBusy(what)
     setError('')
     try {
@@ -187,18 +191,26 @@ function CommitBar({ folder, git, paths, onDone }: { folder: string; git: GitSta
         <GitBranchIcon className="size-3.5 shrink-0" />
         <span className="truncate">{branch || 'No branch'}</span>
         {files.length > 0 && <span className="shrink-0">· {paths.length === 1 ? '1 file' : `${paths.length} files`} ticked</span>}
+        <span className="flex-1" />
+        {!!merge?.commits && (
+          <Tip label={`Bring ${merge.commits} commit${merge.commits === 1 ? '' : 's'} of this copy into the project's own folder`}>
+            <Button type="button" variant="outline" size="sm" className="text-foreground" disabled={!!busy} onClick={() => void run('merge', {})}>
+              {busy === 'merge' ? 'Merging…' : <span className="max-w-40 truncate">Merge into {merge.into}</span>}
+            </Button>
+          </Tip>
+        )}
         {push && push.unsent !== 0 ? (
           <Tip
             label={push.unsent === null ? `Send this branch to ${push.remote}` : `Send ${push.unsent} commit${push.unsent === 1 ? '' : 's'} to ${push.remote}`}
           >
-            <Button type="button" variant="outline" size="sm" className="ml-auto text-foreground" disabled={!!busy} onClick={() => void run('push', {})}>
+            <Button type="button" variant="outline" size="sm" className="text-foreground" disabled={!!busy} onClick={() => void run('push', {})}>
               {busy === 'push' ? 'Pushing…' : 'Push'}
             </Button>
           </Tip>
         ) : (
           push?.pullRequest && (
             <Tip label="Opens GitHub in your browser">
-              <Button asChild variant="outline" size="sm" className="ml-auto text-foreground">
+              <Button asChild variant="outline" size="sm" className="text-foreground">
                 <a href={push.pullRequest} target="_blank" rel="noreferrer">
                   Create pull request
                 </a>
@@ -264,6 +276,7 @@ function GitDiff({ folder, item, pick, onOpen }: { folder: string; item: GitFile
 
 function FileDiff({
   change,
+  startOpen,
   pick,
   path,
   undoing,
@@ -271,6 +284,7 @@ function FileDiff({
   onOpen
 }: {
   change: FileChange
+  startOpen: boolean
   // For a file that also differs from the last commit: whether to commit it.
   pick: Pick | undefined
   path: string | null
@@ -278,12 +292,13 @@ function FileDiff({
   onUndo: () => void
   onOpen: (path: string) => void
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(startOpen)
   const patch = change.binary ? null : structuredPatch('', '', change.before ?? '', change.now ?? '', '', '', { context: 3 })
   const lines = patch?.hunks.flatMap((hunk) => hunk.lines) ?? []
   const added = lines.filter((line) => line.startsWith('+')).length
   const removed = lines.filter((line) => line.startsWith('-')).length
   const others = [...new Set(change.steps.flatMap((step) => step.files))].filter((file) => file !== change.file).map(baseName)
+  const alsoBack = others.length > 5 ? `${others.slice(0, 5).join(', ')} and ${others.length - 5} more` : others.join(', ')
   const shown = path ?? change.file
   const status = change.before === null && !change.binary ? 'New' : change.now === null && !change.binary ? 'Deleted' : null
 
@@ -314,7 +329,7 @@ function FileDiff({
           <Tip
             label={
               others.length
-                ? `Put ${baseName(change.file)} back as it was before this chat. Also puts back ${others.join(', ')}, changed in the same step.`
+                ? `Put ${baseName(change.file)} back as it was before this chat. Also puts back ${alsoBack}, changed in the same step.`
                 : `Put ${baseName(change.file)} back as it was before this chat`
             }
           >

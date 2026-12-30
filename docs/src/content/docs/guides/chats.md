@@ -46,6 +46,7 @@ Click **Mark up** on an attached image to draw on it before sending.
 
 ## Rewind and branch
 
+- **Undo the changes of this reply**, under a reply, puts back all files that reply changed. See [Undo](/guides/code-and-projects/#undo).
 - **Rewind to here**, on one of your messages, removes that message and everything after it, and puts its text back in the message box. If the agent changed files after that point, you can undo those changes at the same time.
 - **Branch into a new chat from here**, on a reply, starts a new chat with the conversation up to that reply. The original chat stays as it was.
 
