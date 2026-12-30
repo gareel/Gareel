@@ -1,6 +1,8 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
+import http from 'node:http'
+import https from 'node:https'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { tool, type ModelMessage, type ToolApprovalStatus, type ToolSet } from 'ai'
@@ -22,6 +24,8 @@ import { dockerOptions, dockerProblem, dockerRun, dockerState, hasImage } from '
 
 const MAX_OUTPUT_CHARS = 20_000
 const KEEP_CHARS = 200_000
+// How long a started web server gets to answer.
+const SERVER_WAIT = 10_000
 const isWindows = process.platform === 'win32'
 
 // Checked on the command with escapes and extra spaces taken out, so `Clear``-Disk` or `^s^h^u^t^d^o^w^n` do not slip past.
@@ -250,6 +254,38 @@ async function settled(run: Running): Promise<void> {
   }
 }
 
+// Whether a web server answers on the port, with whatever page or error. A server for https hangs up on a request without it.
+const answers = async (port: number, timeout: number): Promise<boolean> => (await responds(http, port, timeout)) || (await responds(https, port, timeout))
+
+const responds = ({ get }: typeof http | typeof https, port: number, timeout: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    // Only looks whether there is an answer, so a certificate the developer made is fine.
+    const request = get({ host: 'localhost', port, timeout, rejectUnauthorized: false }, (response) => {
+      response.destroy()
+      resolve(true)
+    })
+    request.on('timeout', () => request.destroy())
+    request.on('error', () => resolve(false))
+  })
+
+// What a web server prints does not tell whether it can be reached: in Docker it often listens only inside its container.
+// Told when it can be, too: a model that checks with curl from another container finds nothing, and starts to repair what works.
+async function reachable(run: Running, port: number): Promise<string> {
+  const until = Date.now() + SERVER_WAIT
+  while (run.exitCode === null && Date.now() < until) {
+    if (await answers(port, until - Date.now()))
+      return `\n\nChecked: the server answers on port ${port} of the user's computer.${run.container ? ' Other commands run in containers of their own and cannot reach it at localhost; use browser_open to look at it.' : ''}`
+    await wait(250)
+  }
+  if (run.exitCode !== null) return ''
+  return (
+    `\n\nNothing answers at http://localhost:${port}, so the user cannot open it. ` +
+    (run.container
+      ? 'The server probably listens only inside its container, or on another port. Stop this process and start it again so that it listens on 0.0.0.0, for example with HOST=0.0.0.0 or --host 0.0.0.0.'
+      : 'It may still be starting, or listen on another port. Look with process_output and check the port before you say that it works.')
+  )
+}
+
 // image: the Docker image to run commands in, or null to run them on the computer itself.
 export function commandTools(
   root: string,
@@ -302,7 +338,13 @@ export function commandTools(
         const run = image ? await startInDocker(image, command, folder, open) : start(command, folder, open)
         if (background) {
           await settled(run)
-          return { message: `Process ${run.id}: ${status(run)}.\n\n${trim(run.output) || '(no output yet)'}`, id: run.id, docker, ...(await changes?.()) }
+          const check = open ? await reachable(run, open) : ''
+          return {
+            message: `Process ${run.id}: ${status(run)}.\n\n${trim(run.output) || '(no output yet)'}${check}`,
+            id: run.id,
+            docker,
+            ...(await changes?.())
+          }
         }
         let timedOut = false
         const timer = setTimeout(() => {

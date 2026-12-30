@@ -74,6 +74,7 @@ If you have [Docker](https://docs.docker.com/get-started/get-docker/), open **Se
 Good to know:
 
 - **Allowed commands** are kept apart: what you always allow in Docker still asks on this computer, and the other way round.
+- A web server has to listen on `0.0.0.0` in Docker, or your browser cannot open it. Gareel checks whether a server it started answers, and tells the agent when it does not.
 - When Docker is not running, commands fail with a message. They never run on your computer instead.
 - The image decides which programs there are. The standard one, `node:24`, has Node, Python and Git. The first command downloads it, about 400 MB. You can fill in another image.
 - Only what is in the project folder stays after a command.
