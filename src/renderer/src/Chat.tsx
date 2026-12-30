@@ -355,7 +355,7 @@ function ModelList({ provider, active, onPick }: { provider: Provider; active: b
   )
 }
 
-// The models to chat with. With several providers set up, each has its own submenu.
+// The models to chat with. With several providers set up, each has its own submenu, with API and local models apart.
 function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuProps) {
   const usable = providers.filter((item) => item.id === provider?.id || isReachable(item))
   // The button shows the model's name, which only the provider's list has.
@@ -368,6 +368,26 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
       )
   }, [provider?.id])
   const name = knownModels.get(provider?.id ?? '')?.find((item) => item.id === provider?.model)?.name ?? provider?.model
+
+  const groups = [
+    { name: 'API models', items: usable.filter((item) => item.type !== 'ollama') },
+    { name: 'Local models', items: usable.filter((item) => item.type === 'ollama') }
+  ].filter((group) => group.items.length)
+  const submenu = (item: Provider) => {
+    const { Icon } = types[item.type]
+    return (
+      <DropdownMenuSub key={item.id}>
+        <DropdownMenuSubTrigger>
+          <Icon />
+          <span className="truncate">{item.name}</span>
+          {item.id === provider?.id && <CheckIcon aria-label="In use" />}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="max-h-80 w-56 max-sm:w-44">
+          <ModelList provider={item} active={item.id === provider?.id} onPick={(model) => onChange(item.id, model)} />
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    )
+  }
 
   return (
     <DropdownMenu>
@@ -388,21 +408,12 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
           </>
         )}
         {usable.length > 1 &&
-          usable.map((item) => {
-            const { Icon } = types[item.type]
-            return (
-              <DropdownMenuSub key={item.id}>
-                <DropdownMenuSubTrigger>
-                  <Icon />
-                  <span className="truncate">{item.name}</span>
-                  {item.id === provider?.id && <CheckIcon aria-label="In use" />}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="max-h-80 w-56 max-sm:w-44">
-                  <ModelList provider={item} active={item.id === provider?.id} onPick={(model) => onChange(item.id, model)} />
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )
-          })}
+          groups.map(({ name, items }) => (
+            <div key={name} role="group" aria-label={name}>
+              {groups.length > 1 && <DropdownMenuLabel>{name}</DropdownMenuLabel>}
+              {items.map(submenu)}
+            </div>
+          ))}
         {usable.length > 0 && <DropdownMenuSeparator />}
         <DropdownMenuItem onSelect={onOpenSettings}>
           <SettingsIcon />
