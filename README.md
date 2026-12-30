@@ -24,7 +24,7 @@ Gareel is early. It is developed and tested on Windows.
 ## Principles
 
 1. **Lightweight.** A small codebase. No daemon, database, Docker or account.
-2. **Bring your own key.** Anthropic or any OpenAI-compatible endpoint, or a local model in Ollama without a key. Keys are stored encrypted by the operating system.
+2. **Bring your own key.** Anthropic or any OpenAI-compatible endpoint. Or go without a key: with your ChatGPT plan, or a local model in Ollama. Keys and sign-ins are stored encrypted by the operating system.
 3. **No server of ours.** Gareel connects only to the model, web search, pages and connectors you or the agent use, and to GitHub for updates and skills. [What goes online](docs/src/content/docs/guides/approvals.md#what-goes-online) lists it all.
 4. **Human in control.** Changes to files and commands wait for your approval unless you allow them for a folder.
 5. **Plain files.** Chats, settings and memory are readable files in the app's data folder.

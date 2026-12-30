@@ -1,5 +1,6 @@
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { chatgptChat, chatgptModels } from './chatgpt'
 import { ollamaChat, ollamaModels } from './ollama'
 import { ASSUMED_WINDOW, withRoom, type Limit } from './room'
 import { activeProvider, decrypt, loadSettings, type Provider, type ProviderInput, type Settings } from './settings'
@@ -45,6 +46,13 @@ export async function listModels(input: ProviderInput): Promise<Model[]> {
       sights.set(`ollama::${model.id}`, { sees: model.sees })
       return { id: model.id, name: model.id, noTools: !model.tools || undefined }
     })
+  if (type === 'chatgpt')
+    return (await chatgptModels(saved?.id ?? '')).map((model) => {
+      const key = `chatgpt::${model.slug}`
+      windows.set(key, windowOf(model))
+      if (Array.isArray(model.input_modalities)) sights.set(key, { sees: model.input_modalities.includes('image') })
+      return { id: model.slug, name: model.display_name ?? model.slug }
+    })
   const apiKey = input.apiKey || decrypt(saved?.key ?? '')
   if (!apiKey) throw new Error('Enter an API key first.')
   const anthropic = type === 'anthropic'
@@ -73,7 +81,7 @@ export async function listModels(input: ProviderInput): Promise<Model[]> {
 // The model in use, with what is known about it, for one chat.
 export async function modelFor(settings: Settings, chatId: string) {
   const provider = activeProvider(settings)
-  const complete = provider && provider.model && (provider.type === 'ollama' || (provider.key && (provider.type === 'anthropic' || provider.baseURL)))
+  const complete = provider && provider.model && (provider.type === 'ollama' || (provider.key && (provider.type !== 'compatible' || provider.baseURL)))
   if (!complete) throw new Error('Set up a model in Models first.')
   const { baseURL, model, key } = provider
 
@@ -90,7 +98,9 @@ export async function modelFor(settings: Settings, chatId: string) {
         ? createAnthropic({ apiKey: decrypt(key), baseURL: `${anthropicURL}/v1` })(model)
         : provider.type === 'ollama'
           ? ollamaChat(model, window)
-          : createOpenAICompatible({ name: 'custom', baseURL, apiKey: decrypt(key), includeUsage: true }).chatModel(model),
+          : provider.type === 'chatgpt'
+            ? chatgptChat(provider.id, model)
+            : createOpenAICompatible({ name: 'custom', baseURL, apiKey: decrypt(key), includeUsage: true }).chatModel(model),
       kept(sights, modelKey, {}),
       anthropic
     ),

@@ -1,15 +1,26 @@
 ---
 title: Models
-description: Adding API keys or local models, choosing a model and what each provider supports.
+description: Using a ChatGPT plan, API keys or local models, choosing a model and what each provider supports.
 sidebar:
   order: 4
 ---
 
-Gareel has no built-in model and no account. You bring a key from a model provider, and you pay that provider for what you use. Or you run a model on your own computer with [Ollama](#local-models), without a key.
+Gareel has no built-in model and no account of its own. You use [your ChatGPT plan](#use-your-chatgpt-plan), or bring a key from a model provider and pay that provider for what you use. Or you run a model on your own computer with [Ollama](#local-models), without a key.
+
+## Use your ChatGPT plan
+
+Open **Models > Accounts and keys** and choose **Continue with ChatGPT**. Sign in at OpenAI in your browser and allow Gareel to use your plan. This is OpenAI's own way for open-source apps; Gareel does not see your password or your chats in ChatGPT.
+
+- **Limits**: what Gareel uses counts toward your plan, together with other apps you allowed. **Manage usage**, in the model menu, opens ChatGPT's settings. There you see what is used and can set how much Gareel may use.
+- **Models**: OpenAI decides which models your account can use here.
+- **Signing out**: choose **Edit**, then **Sign out**. This also ends Gareel's access at OpenAI. If you were offline, remove Gareel in ChatGPT's settings as well.
+- **Not every account works**: a workspace or region can be excluded. Gareel then shows what OpenAI answered.
+
+The sign-in is stored encrypted, like a key. OpenAI ends it after 30 days without use; then choose **Edit** and **Sign in again**.
 
 ## Add an API key
 
-Open **Models > API keys** and choose **Add API key**:
+Open **Models > Accounts and keys** and choose **Add API key**:
 
 1. Choose the **Provider**: **Anthropic**, **OpenAI**, **OpenRouter** or **Other**. **Other** is for any other service with an OpenAI-compatible API: enter its **Endpoint URL**, such as `https://api.example.com/v1`.
 2. Paste the key. **Get a key** opens the provider's page where you create one.
@@ -37,7 +48,7 @@ Good to know:
 
 ## Choose a model
 
-The model menu below the message box shows the models that are switched on, and the one in use. With several providers, each has its own submenu, under **API models** or **Local models** when you use both.
+The model menu below the message box shows the models that are switched on, and the one in use. With several providers, each has its own submenu, under **Subscriptions**, **API models** or **Local models** when you use more than one kind.
 
 At first, the newest model of each Claude family is on. For other providers all models are on, or only the chosen one when there are more than ten. To change this, open **Models**, click the provider or Ollama and switch models on or off. **Reset** goes back to the automatic choice.
 

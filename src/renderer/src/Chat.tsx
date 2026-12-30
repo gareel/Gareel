@@ -59,6 +59,7 @@ import {
   usePromptInputController,
   useProviderAttachments
 } from '@/components/ai-elements/prompt-input'
+import { ChatGPTLogo, ManageUsage } from './ChatGPT'
 import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isComplete, isReachable, type Provider } from './api'
 import { ParticleField } from './ParticleField'
 import { PagesCard, ToolCall } from './ToolCall'
@@ -369,7 +370,7 @@ function ModelList({ provider, active, onPick }: { provider: Provider; active: b
   )
 }
 
-// The models to chat with. With several providers set up, each has its own submenu, with API and local models apart.
+// The models to chat with. With several providers set up, each has its own submenu, with subscriptions, API and local models apart.
 function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuProps) {
   const usable = providers.filter((item) => item.id === provider?.id || isReachable(item))
   // The button shows the model's name, which only the provider's list has.
@@ -384,7 +385,8 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
   const name = knownModels.get(provider?.id ?? '')?.find((item) => item.id === provider?.model)?.name ?? provider?.model
 
   const groups = [
-    { name: 'API models', items: usable.filter((item) => item.type !== 'ollama') },
+    { name: 'Subscriptions', items: usable.filter((item) => item.type === 'chatgpt') },
+    { name: 'API models', items: usable.filter((item) => item.type !== 'chatgpt' && item.type !== 'ollama') },
     { name: 'Local models', items: usable.filter((item) => item.type === 'ollama') }
   ].filter((group) => group.items.length)
   const submenu = (item: Provider) => {
@@ -429,6 +431,17 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
             </div>
           ))}
         {usable.length > 0 && <DropdownMenuSeparator />}
+        {provider?.type === 'chatgpt' && (
+          <>
+            <DropdownMenuLabel className="font-normal">Using ChatGPT plan</DropdownMenuLabel>
+            <DropdownMenuItem asChild>
+              <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+                <ChatGPTLogo />
+                Manage usage
+              </a>
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuItem onSelect={onOpenSettings}>
           <SettingsIcon />
           Models...
@@ -1340,7 +1353,8 @@ function unfinishedNote(last: UIMessage | undefined): { text: string; button: st
 }
 
 const ErrorNote = ({ error }: { error: Error }) => (
-  <p role="alert" className="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+  <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
     {errorText(error)}
-  </p>
+    {errorText(error).startsWith('Usage limit reached.') && <ManageUsage size="sm" className="text-foreground" />}
+  </div>
 )

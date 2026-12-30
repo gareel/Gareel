@@ -17,6 +17,15 @@ Gareel updates itself after that. Uninstalling keeps your chats and settings.
 
 Gareel needs an AI model to work with, and has none built in. The first time you start it, it asks which one. Later you find the same under **Models** in the sidebar.
 
+### Use my ChatGPT plan
+
+If you already pay for ChatGPT, Gareel can use that plan. You need no key.
+
+1. Choose **Continue with ChatGPT**. Your browser opens at OpenAI.
+2. Sign in there and allow Gareel to use your plan. Then go back to Gareel.
+
+What Gareel uses counts toward your plan's limits.
+
 ### Use an API key
 
 A key lets Gareel use a provider's models. You pay the provider for what you use, so you may need to buy credit there first.
