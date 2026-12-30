@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from 'ai'
 import { Tip } from '@/components/tip'
-import { ChevronRightIcon, Undo2Icon } from 'lucide-react'
+import { ChevronRightIcon, InfoIcon, Undo2Icon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Rule } from './AllowedCommands'
 import { call } from './api'
@@ -103,9 +103,9 @@ function BrowserAction({ name, input }: { name: string; input: Input }) {
   )
 }
 
-const Block = ({ label, text, tone = 'bg-muted' }: { label: string; text: string; tone?: string }) => (
+const Block = ({ label, text, tone = 'bg-muted' }: { label?: string; text: string; tone?: string }) => (
   <div>
-    <h4 className="mb-1 text-xs text-muted-foreground">{label}</h4>
+    {label && <h4 className="mb-1 text-xs text-muted-foreground">{label}</h4>}
     <pre className={`max-h-64 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-md p-2 font-mono text-xs ${tone}`}>{text}</pre>
   </div>
 )
@@ -154,6 +154,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
   const running = part.state === 'input-streaming' || part.state === 'input-available' || part.state === 'approval-responded'
   const [undoError, setUndoError] = useState('')
   const planning = name === 'propose_plan'
+  const page = name === 'web_fetch' || name === 'browser_open'
   const rule = useRule(waiting && name === 'run_command' && folder ? input.command : undefined)
   async function alwaysAllow(approvalId: string) {
     setUndoError('')
@@ -210,6 +211,14 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
     input.direction ??
     (name === 'run_python' ? (input.save?.length ? `saves ${input.save.join(', ')}` : input.files?.join(', ')) : undefined)
 
+  const commandReach =
+    (docker
+      ? 'Runs in Docker: it can read and change this project, but not the rest of your computer. It has internet access.'
+      : "Runs on your computer as you, in this chat's folder, with internet access.") + " Undo can't put back what it changes."
+  const ruleReach =
+    rule &&
+    `Runs ${rule.wide ? `every command that starts with "${rule.command}"` : 'exactly this command'} in this project without asking${docker ? ', in Docker' : ''}`
+
   const card = (
     <Collapsible open={open || waiting} onOpenChange={setOpen}>
       <div className="group/row flex max-w-full items-center gap-2">
@@ -221,7 +230,8 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
           ) : (
             <span className={waiting ? 'text-foreground' : ''}>{label}</span>
           )}
-          {summary && <span className="truncate font-mono text-xs">{summary}</span>}
+          {/* A waiting command or address is shown in full below. */}
+          {summary && !(waiting && (page || name === 'run_command')) && <span className="truncate font-mono text-xs">{summary}</span>}
           {input.note && <span className="truncate text-xs">{input.note}</span>}
           {writing && <span className="shrink-0 text-xs whitespace-nowrap tabular-nums">{writing === 1 ? '1 line' : `${writing} lines`}</span>}
           {lines && (
@@ -234,6 +244,13 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
             <ChevronRightIcon className="size-3.5 shrink-0 opacity-0 transition group-hover:opacity-100 group-data-[state=open]:rotate-90 group-data-[state=open]:opacity-100" />
           )}
         </CollapsibleTrigger>
+        {waiting && name === 'run_command' && (
+          <Tip label={commandReach}>
+            <Button variant="ghost" size="icon-xs" aria-label="What this command can reach" className="text-muted-foreground">
+              <InfoIcon />
+            </Button>
+          </Tip>
+        )}
         {changed && canUndo && !undone && (
           <Tip label="Put the file back as it was before this change">
             <Button variant="ghost" size="xs" onClick={undo} className="text-muted-foreground">
@@ -254,28 +271,10 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
         {name === 'write' && <Block label="New content" text={input.content ?? ''} tone="bg-green-500/10" />}
         {name === 'run_command' && (
           <>
-            <Block label="Command" text={input.command ?? ''} />
-            {waiting && (
-              <p className="text-sm text-foreground">
-                {docker
-                  ? 'This runs in Docker: it can read and change this project, but not the rest of your computer. It has internet access.'
-                  : "This runs on your computer as you, in this chat's folder, with internet access."}{' '}
-                Undo can't put back what it changes.
-                {input.background &&
-                  ` It keeps running in the background${input.port ? ` and serves localhost:${input.port}` : ''}; you can stop it above the message box.`}
-              </p>
-            )}
-            {rule && (
-              <p className="text-sm text-muted-foreground">
-                <span className="text-foreground">Always allow</span> runs{' '}
-                {rule.wide ? (
-                  <>
-                    every command that starts with <span className="font-mono text-xs text-foreground">{rule.command}</span>
-                  </>
-                ) : (
-                  'exactly this command'
-                )}{' '}
-                in this project without asking{docker && ', in Docker'}.
+            <Block label={waiting ? undefined : 'Command'} text={input.command ?? ''} />
+            {waiting && input.background && (
+              <p className="text-sm">
+                Keeps running in the background{input.port ? ` and serves localhost:${input.port}` : ''}. You can stop it above the message box.
               </p>
             )}
           </>
@@ -324,15 +323,14 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
             )
           })}
         {waiting && BROWSER_ACTIONS.includes(name) && <BrowserAction name={name} input={input} />}
-        {waiting && (name === 'web_fetch' || name === 'browser_open') && (
-          <p className="text-sm text-muted-foreground">
-            The agent wants to open <span className="break-all font-mono text-xs text-foreground">{input.url}</span>. The agent made up this address, so check
-            it does not carry your information.
+        {waiting && page && (
+          <p className="text-sm">
+            Open <span className="break-all font-mono text-xs">{input.url}</span>? This address didn't come from you or a search.
           </p>
         )}
         {part.state === 'output-denied' && (
           <p className="text-sm text-muted-foreground">
-            {name === 'web_fetch' || name === 'browser_open'
+            {page
               ? 'The page was not opened.'
               : BROWSER_ACTIONS.includes(name)
                 ? 'Nothing was done on the page.'
@@ -363,16 +361,21 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
   return (
     <Confirmation approval={part.approval} state={part.state} className="block space-y-3">
       {card}
-      <ConfirmationActions>
+      <ConfirmationActions className="flex-wrap justify-end">
         <ConfirmationAction variant="outline" onClick={() => onDecision(part.approval.id, false)}>
           {planning ? 'Keep planning' : 'Decline'}
         </ConfirmationAction>
         {(rule || connector) && (
-          <ConfirmationAction variant="outline" onClick={() => void alwaysAllow(part.approval.id)}>
-            Always allow
-          </ConfirmationAction>
+          <Tip label={ruleReach}>
+            <ConfirmationAction variant="outline" onClick={() => void alwaysAllow(part.approval.id)}>
+              Always allow
+              {rule?.wide && <span className="max-w-40 truncate font-mono text-xs">{rule.command}</span>}
+            </ConfirmationAction>
+          </Tip>
         )}
-        <ConfirmationAction onClick={() => onDecision(part.approval.id, true)}>{planning ? 'Start' : 'Approve'}</ConfirmationAction>
+        <Tip label={page && 'Also allows other short addresses on this site in this chat'}>
+          <ConfirmationAction onClick={() => onDecision(part.approval.id, true)}>{planning ? 'Start' : 'Approve'}</ConfirmationAction>
+        </Tip>
       </ConfirmationActions>
     </Confirmation>
   )

@@ -1,5 +1,5 @@
 import { lookup } from 'node:dns/promises'
-import { tool, type ModelMessage, type ToolSet } from 'ai'
+import { tool, type ModelMessage, type ToolApprovalStatus, type ToolSet } from 'ai'
 import ipaddr from 'ipaddr.js'
 import { z } from 'zod'
 import { sentMeanwhile } from './check'
@@ -125,6 +125,8 @@ async function searchWeb(query: string, { provider, key }: SearchSetup): Promise
 }
 
 const normal = (url: string): string => url.replace(/#.*$/, '').replace(/\/$/, '')
+// www.shop.com and shop.com are one site.
+const siteOf = (url: string): string => new URL(url).host.replace(/^www\./, '')
 const urlsIn = (text: string): string[] => text.match(/https?:\/\/[^\s<>"'`)\]]+/g) ?? []
 
 // An address with little room to carry data: no query, name, password or port, and not long.
@@ -142,13 +144,16 @@ const isOutside = (name: string, failed: boolean): boolean => !OWN_TOOLS.include
 // An address the agent makes up could carry the user's information to a site, if a text it read tells it to.
 // So a made-up one opens freely only when it is plain, and either nothing from outside is in the chat yet or
 // the user approved a page on the same site before. Any other needs approval.
+// Once the user declines a site, other made-up addresses on it are refused without asking, until the user's next message.
 // trusted: false in a project, whose own files and instructions can be written by others.
 // heard: what the user sends while the reply is written.
 export function webTools(messages: any[], search: SearchSetup, trusted: boolean, heard: string[] = []) {
   const known = new Set<string>()
   const approvedSites = new Set<string>()
+  const declinedSites = new Set<string>()
   let outside = !trusted
-  for (const message of messages)
+  for (const message of messages) {
+    if (message.role === 'user') declinedSites.clear()
     for (const part of message.parts ?? []) {
       if (message.role === 'user' && part.type === 'text') urlsIn(part.text).forEach((url) => known.add(normal(url)))
       urlsIn(sentMeanwhile(part)).forEach((url) => known.add(normal(url)))
@@ -158,9 +163,12 @@ export function webTools(messages: any[], search: SearchSetup, trusted: boolean,
       const name = part.type === 'dynamic-tool' ? part.toolName : part.type.startsWith('tool-') ? part.type.slice(5) : null
       if (!name) continue
       if ((part.state === 'output-available' || part.state === 'output-error') && isOutside(name, part.state === 'output-error')) outside = true
-      if ((name === 'web_fetch' || name === 'browser_open') && part.approval?.approved && URL.canParse(part.input?.url))
-        approvedSites.add(new URL(part.input.url).host)
+      if ((name === 'web_fetch' || name === 'browser_open') && URL.canParse(part.input?.url)) {
+        if (part.approval?.approved) approvedSites.add(siteOf(part.input.url))
+        if (part.approval?.approved === false) declinedSites.add(siteOf(part.input.url))
+      }
     }
+  }
 
   const pages = new Map<string, string>()
   const tools: ToolSet = {
@@ -196,15 +204,19 @@ export function webTools(messages: any[], search: SearchSetup, trusted: boolean,
   const opensFreely = (url: string, current: ModelMessage[]): boolean => {
     if (isKnown(url)) return true
     if (!isPlain(url)) return false
-    if (approvedSites.has(new URL(url).host)) return true
+    if (approvedSites.has(siteOf(url))) return true
     const readNow = current.some(
       (message) =>
         message.role === 'tool' && message.content.some((part) => part.type === 'tool-result' && isOutside(part.toolName, part.output.type.startsWith('error')))
     )
     return !outside && !readNow
   }
-  const approval = {
-    web_fetch: ({ url }: { url: string }, { messages }: { messages: ModelMessage[] }) => (opensFreely(url, messages) ? undefined : ('user-approval' as const))
+  const pageApproval = (url: string, current: ModelMessage[]): ToolApprovalStatus => {
+    if (opensFreely(url, current)) return undefined
+    if (URL.canParse(url) && declinedSites.has(siteOf(url)))
+      return { type: 'denied', reason: `The user declined ${siteOf(url)}. Do not try it again; use another source, or say what you could not check.` }
+    return 'user-approval'
   }
-  return { tools, approval, isKnown, opensFreely }
+  const approval = { web_fetch: ({ url }: { url: string }, { messages }: { messages: ModelMessage[] }) => pageApproval(url, messages) }
+  return { tools, approval, isKnown, pageApproval }
 }

@@ -61,8 +61,17 @@ test('a site the user approved stays open for plain addresses, that site only', 
   expect(asks([question, read, approved], 'https://www.ah.nl/folder')).toBe(false)
   expect(asks([question, read, approved], 'https://www.ah.nl/zoeken?q=secret')).toBe(true)
   expect(asks([question, read, approved], 'https://ah.nl.evil.test/folder')).toBe(true)
-  const declined = agent(used('web_fetch', 'output-denied', { input: { url: bonus }, approval: { id: '1', approved: false } }))
-  expect(asks([question, read, declined], bonus)).toBe(true)
+  expect(asks([question, read, approved], 'https://ah.nl/folder')).toBe(false) // The same site without www.
+})
+
+test('a site the user declined is refused without asking, until the next message', () => {
+  const declined = agent(used('web_fetch', 'approval-responded', { input: { url: bonus }, approval: { id: '1', approved: false } }))
+  const status = (messages: object[], url: string): any => webTools(messages, { provider: 'exa', key: '' }, false).approval.web_fetch({ url }, { messages: [] })
+  for (const url of [bonus, 'https://ah.nl/folder', 'https://www.ah.nl/x?q=1'])
+    expect(status([question, declined], url), url).toMatchObject({ type: 'denied', reason: expect.stringContaining('ah.nl') })
+  expect(status([question, declined], 'https://www.jumbo.com/')).toBe('user-approval')
+  expect(status([question, declined, user(text('try once more'))], bonus)).toBe('user-approval')
+  expect(status([user(text(`read ${bonus}`)), declined], bonus)).toBeUndefined() // The user gave this address.
 })
 
 test('addresses from the user, a search or a page open as before', () => {

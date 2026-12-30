@@ -20,7 +20,7 @@ Gareel runs on your computer, so some actions wait for your approval.
 
 Unless you choose [Docker](#running-commands-in-docker), commands run in the chat's folder, as you, with internet access. Undo cannot put back what they change, so the approval card shows the exact command.
 
-**Always allow** on that card lets a command run without asking from then on, in every chat in this project. The card says what it covers:
+**Always allow** on that card lets a command run without asking from then on, in every chat in this project. Point at the button to see what it covers:
 
 - For common commands that test, build or check a project, such as `npm test` or `git status`: everything that starts with it, so also `npm test -- login`. This includes every `npm run` script you allow, also one such as `npm run deploy`. Several allowed commands in a row are fine too. A command that contains anything else, such as a redirect or a second command you did not allow, still asks.
 - For every other command: exactly that command.
@@ -79,7 +79,7 @@ An address it made up opens without asking only when it is short and plain, so w
 - The assistant has not read anything from outside in this chat yet, such as a page, search results or a file. This does not apply in projects.
 - You approved a page on the same site earlier in this chat.
 
-Otherwise it asks, and the card shows the full address.
+Otherwise it asks, and the card shows the full address. If you decline, it cannot open other made-up addresses on that site either, until your next message. `www.` in front of a name does not make it another site.
 
 ## What goes online
 
