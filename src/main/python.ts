@@ -67,11 +67,12 @@ self.onmessage = async ({ data: job }) => {
     py.FS.chdir('/data')
     let error
     try {
-      await py.runPythonAsync(job.code)
+      // With a file name, an error shows the line of code it comes from.
+      await py.runPythonAsync(job.code, { filename: 'script.py' })
     } catch (caught) {
       // The traceback from the user's code on; Pyodide's own frames before it only add noise.
       const text = String(caught.message ?? caught)
-      const own = text.indexOf('  File "<exec>"')
+      const own = text.indexOf('  File "script.py"')
       error = own === -1 ? text : 'Traceback (most recent call last):\\n' + text.slice(own)
     }
     // Every file under /data that is new or changed.
