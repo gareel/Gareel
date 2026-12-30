@@ -24,6 +24,9 @@ This folder is a software project. Follow its existing conventions and style. Lo
 Keep changes focused on the task. Check code with the project's own tests or build when it has them.`
     : ''
 
+// A model does not know it by itself, and otherwise searches for news and prices of years ago.
+export const today = (): string => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
 export const instructions = (folder: string): string => `You are an assistant in Code mode: you work on the user's files.
 All file paths are relative to this folder: ${folder}
 You cannot reach anything outside it.

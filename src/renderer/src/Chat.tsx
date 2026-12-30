@@ -1172,8 +1172,9 @@ function unfinishedNote(last: UIMessage | undefined): { text: string; button: st
   if (!last) return null
   if (last.role === 'user') return { text: 'This message has no reply yet.', button: 'Try again' }
   if (last.parts.some((part) => 'state' in part && part.state === 'approval-requested')) return null
-  const state = (last.metadata as { state?: 'working' | 'done' | 'limit' } | undefined)?.state
+  const state = (last.metadata as { state?: 'working' | 'done' | 'limit' | 'full' } | undefined)?.state
   if (state === 'limit') return { text: 'Paused: this reply reached the limit of steps for one reply.', button: 'Continue' }
+  if (state === 'full') return { text: 'The model ran out of room before this reply was finished.', button: 'Continue' }
   if (state === 'working') return { text: 'This reply stopped before it was finished.', button: 'Continue' }
   return null
 }

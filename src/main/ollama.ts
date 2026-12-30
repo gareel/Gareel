@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { defaultSettingsMiddleware, wrapLanguageModel } from 'ai'
+import { net } from 'electron'
 import { createOllama } from 'ollama-ai-provider-v2'
 
 // Models that run on the user's own computer, in Ollama. No key: Ollama answers any program on this computer.
@@ -48,10 +49,13 @@ export async function ollamaModels(): Promise<OllamaModel[]> {
   return found.filter((model) => model !== null).sort((x, y) => x.id.localeCompare(y.id))
 }
 
+// Node's own fetch gives up after five minutes without a word, and a slow model can take longer to write a tool call.
+const patientFetch = ((url: string | URL, init?: RequestInit) => net.fetch(String(url), init)) as typeof fetch
+
 // The window goes with every request: Ollama loads a model again when it changes. Its OpenAI-compatible address cannot set it.
 export const ollamaChat = (id: string, window: number) =>
   wrapLanguageModel({
-    model: createOllama({ baseURL: `${ollamaURL()}/api` })(id),
+    model: createOllama({ baseURL: `${ollamaURL()}/api`, fetch: patientFetch })(id),
     middleware: defaultSettingsMiddleware({ settings: { providerOptions: { ollama: { options: { num_ctx: window } } } } })
   })
 

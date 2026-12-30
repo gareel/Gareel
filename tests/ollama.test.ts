@@ -1,5 +1,7 @@
-import { expect, test } from 'vitest'
-import { modelName, ollamaURL } from '../src/main/ollama'
+import { expect, test, vi } from 'vitest'
+
+vi.mock('electron', () => ({}))
+const { modelName, ollamaURL } = await import('../src/main/ollama')
 
 test('where Ollama listens, from its own OLLAMA_HOST setting', () => {
   const at = {

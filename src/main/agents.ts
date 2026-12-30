@@ -1,6 +1,7 @@
 import { isStepCount, tool, ToolLoopAgent, type LanguageModel, type ToolSet } from 'ai'
 import { z } from 'zod'
 import { errorOf } from './error'
+import { today } from './instructions'
 
 // Two tools for longer work: a task list the agent keeps up to date, and helpers it hands side jobs to.
 
@@ -67,7 +68,13 @@ export function helperTool(
       const release = await slot()
       try {
         const signal = AbortSignal.any([...(abortSignal ? [abortSignal] : []), AbortSignal.timeout(MAX_MINUTES * 60_000)])
-        const helper = new ToolLoopAgent({ model, instructions: helperInstructions, tools, stopWhen: isStepCount(MAX_STEPS), providerOptions })
+        const helper = new ToolLoopAgent({
+          model,
+          instructions: `${helperInstructions}\nToday's date: ${today()}`,
+          tools,
+          stopWhen: isStepCount(MAX_STEPS),
+          providerOptions
+        })
         const result = await helper.stream({ prompt, abortSignal: signal })
         for await (const part of result.fullStream) {
           if (part.type === 'tool-call') {

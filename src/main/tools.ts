@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { documentText, isDocument } from './documents'
 import { makeDocument, type DocumentType } from './output'
 import { runPython, type PythonFile } from './python'
-import { find, searchText, type Hit } from './search'
+import { find, findFolders, searchText, type Hit } from './search'
 import { asContent, IMAGES, openImage, type OpenedImage } from './vision'
 
 const MAX_LINES = 2000
@@ -93,6 +93,20 @@ const pythonPath = (path: string): string =>
     .replace(/^(\/data\/|\.\/)/, '')
     .replace(/^\/+/, '')
 
+// The files in the folder that Python code names in quotes, so they are there also when the model forgets to list them.
+async function filesNamedIn(root: string, code: string): Promise<string[]> {
+  const names = new Set([...code.matchAll(/(['"])([^'"\n]{1,300})\1/g)].map(([, , name]) => pythonPath(name)))
+  const found = await Promise.all(
+    [...names].map(async (name) => {
+      const info = await inside(root, name)
+        .then((file) => stat(file))
+        .catch(() => null)
+      return info?.isFile() && info.size <= MAX_PYTHON_INPUT_BYTES ? [name] : []
+    })
+  )
+  return found.flat()
+}
+
 export function fileTools(root: string, beforeChange: BeforeChange) {
   return {
     read: tool({
@@ -127,12 +141,18 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
       toModelOutput: ({ output }) => (typeof output === 'string' ? { type: 'text', value: output } : asContent(output.message, output.image))
     }),
     list: tool({
-      description: 'List files matching a glob pattern, for example "**/*.md" or "notes/*".',
+      description: 'List files and folders matching a glob pattern, for example "**/*.md" or "notes/*". Folders end in /. Use ** to look in all folders.',
       inputSchema: z.object({ pattern: z.string() }),
       execute: async ({ pattern }: { pattern: string }, { abortSignal }: { abortSignal?: AbortSignal }) => {
-        const paths = await find(root, pattern, abortSignal)
+        let paths = [...(await findFolders(root, pattern, abortSignal)), ...(await find(root, pattern, abortSignal))]
+        let where = ''
+        // A name without a folder is often a file whose place the model does not know.
+        if (!paths.length && !/[\\/]/.test(pattern)) {
+          paths = await find(root, `**/${pattern}`, abortSignal)
+          if (paths.length) where = 'Not directly in the folder, but deeper:\n'
+        }
         const more = paths.length > MAX_PATHS ? `\n[${paths.length - MAX_PATHS} more files, use a narrower pattern]` : ''
-        return paths.slice(0, MAX_PATHS).join('\n') + more || 'No files match'
+        return where + paths.slice(0, MAX_PATHS).join('\n') + more || 'No files match'
       }
     }),
     grep: tool({
@@ -245,7 +265,8 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
       ) => {
         const inputs: PythonFile[] = []
         let size = 0
-        for (const path of files) {
+        const listed = files.map(pythonPath)
+        for (const path of [...files, ...(await filesNamedIn(root, code)).filter((name) => !listed.includes(name))]) {
           const data = await readFile(await inside(root, path))
           size += data.length
           if (size > MAX_PYTHON_INPUT_BYTES) throw new Error('The files together are larger than 50 MB.')
@@ -261,6 +282,10 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
         const saved: string[] = []
         if (result.error) {
           lines.push(`Error:\n${result.error.slice(-4000)}`)
+          if (result.error.includes('FileNotFoundError'))
+            lines.push(
+              `Python sees only copies of these folder files: ${inputs.map((file) => file.path).join(', ') || 'none'}. List the ones it needs in files.`
+            )
           if (targets.length) lines.push('Nothing was saved, because the code failed.')
         } else {
           const missing: string[] = []

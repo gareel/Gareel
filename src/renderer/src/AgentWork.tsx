@@ -30,7 +30,7 @@ function latestTodos(messages: UIMessage[]): Todo[] | null {
       if (isToolUIPart(part) && getToolName(part) === 'todo' && part.input) {
         const state = (message.metadata as { state?: string } | undefined)?.state
         const waits = message.parts.some((item) => isToolUIPart(item) && (item.state === 'approval-requested' || item.state === 'approval-responded'))
-        if (state !== 'working' && state !== 'limit' && !waits) return null
+        if (state !== 'working' && state !== 'limit' && state !== 'full' && !waits) return null
         return (part.input as { items?: Todo[] }).items ?? null
       }
   return null
