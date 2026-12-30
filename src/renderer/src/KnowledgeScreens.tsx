@@ -428,22 +428,20 @@ function AddFromGitHub({ open, onClose, onAdded }: { open: boolean; onClose: () 
 
         {error && <p className="text-sm text-destructive">{error}</p>}
 
-        <DialogFooter>
-          {preview && (
+        {preview && (
+          <DialogFooter>
             <Button variant="outline" className="sm:mr-auto" onClick={() => (setPreview(null), setError(''))}>
               Back
             </Button>
-          )}
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          {preview && (
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
             <Button onClick={add} disabled={busy || preview.exists}>
               {busy && <Spinner />}
               Add skill
             </Button>
-          )}
-        </DialogFooter>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )

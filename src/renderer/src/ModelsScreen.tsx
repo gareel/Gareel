@@ -1,10 +1,11 @@
-import { ChevronRightIcon, CreditCardIcon, KeyRoundIcon, LaptopIcon, PlugIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { ChevronRightIcon, CreditCardIcon, EllipsisIcon, KeyRoundIcon, LaptopIcon, PlugIcon, PlusIcon } from 'lucide-react'
 import { Tip } from '@/components/tip'
 import { useEffect, useMemo, useState } from 'react'
 import { siAnthropic, siOllama, siOpenrouter } from 'simple-icons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
@@ -25,7 +26,7 @@ type Props = {
   onSaved: (settings: Settings) => void
 }
 
-export const AnthropicLogo = () => (
+const AnthropicLogo = () => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d={siAnthropic.path} />
   </svg>
@@ -49,8 +50,8 @@ export const types: Record<ProviderType, { name: string; Icon: React.ComponentTy
 }
 
 const sections = [
-  { value: 'keys', label: 'API keys', icon: KeyRoundIcon },
   { value: 'plans', label: 'Subscriptions', icon: CreditCardIcon },
+  { value: 'keys', label: 'API keys', icon: KeyRoundIcon },
   { value: 'local', label: 'Local models', icon: LaptopIcon }
 ] as const
 
@@ -106,7 +107,7 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   return (
     <>
       <Screen open={open}>
-        <div className="flex min-h-8 items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <ScreenTitle>{section === 'start' ? 'Connect a model' : 'Models'}</ScreenTitle>
           {section === 'keys' && (
             <Button onClick={() => add(services[0].name)}>
@@ -140,11 +141,8 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
                     provider={provider}
                     active={provider.id === settings?.active}
                     onSaved={onSaved}
-                    action={
-                      <Button size="sm" variant="ghost" onClick={() => (setEditing(provider.id), setError(''))}>
-                        Edit
-                      </Button>
-                    }
+                    onEdit={() => (setEditing(provider.id), setError(''))}
+                    onRemove={() => void remove(provider.id)}
                   />
                 ))}
               </div>
@@ -163,8 +161,6 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
                   setSaves(saves + 1)
                   setEditing(null)
                 }}
-                onCancel={() => setEditing(null)}
-                onDelete={() => void remove(editedAccount.id)}
               />
             )}
             {editing !== null && !editedAccount && (
@@ -178,7 +174,6 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
                   setEditing(null)
                 }}
                 onCancel={() => setEditing(null)}
-                onDelete={editing !== 'new' ? () => remove(editing) : undefined}
               />
             )}
           </DialogContent>
@@ -288,16 +283,11 @@ function LocalModels({ settings, onSaved, onRemove, adding, onAdding }: LocalPro
       setProblem(errorOf(caught))
     }
   }
-  const remove = provider && (
-    <Button size="sm" variant="ghost" onClick={() => onRemove(provider.id)}>
-      Remove
-    </Button>
-  )
 
   return (
     <div className="divide-y overflow-hidden rounded-md border">
       {provider && usable.length > 0 ? (
-        <ProviderModels provider={provider} active={provider.id === settings.active} onSaved={onSaved} action={remove} again={tries} />
+        <ProviderModels provider={provider} active={provider.id === settings.active} onSaved={onSaved} onRemove={() => onRemove(provider.id)} again={tries} />
       ) : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2 pr-2 pl-4 text-sm [&_svg]:size-4">
           <OllamaLogo />
@@ -318,7 +308,7 @@ function LocalModels({ settings, onSaved, onRemove, adding, onAdding }: LocalPro
                 Try again
               </Button>
             )}
-            {remove}
+            {provider && <ProviderMenu provider={provider} onRemove={() => onRemove(provider.id)} />}
             {!provider && usable.length > 0 && (
               <Button size="sm" onClick={() => void connect()}>
                 Connect
@@ -414,11 +404,30 @@ function AddModel({ onAdded, onCancel }: { onAdded: (downloads: Download[]) => v
   )
 }
 
+// What can be done with a provider, behind the three dots of its row.
+type ProviderMenuProps = { provider: Provider; onEdit?: () => void; onReset?: () => void; onRemove: () => void }
+const ProviderMenu = ({ provider, onEdit, onReset, onRemove }: ProviderMenuProps) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button size="icon-sm" variant="ghost" aria-label={`Options for ${provider.name}`}>
+        <EllipsisIcon />
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-auto">
+      {onEdit && <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>}
+      {onReset && <DropdownMenuItem onSelect={onReset}>Reset models</DropdownMenuItem>}
+      <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+        {provider.type === 'chatgpt' ? 'Sign out' : 'Remove'}
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+)
+
 // again: changes when the models or the shortlist changed elsewhere.
-type ProviderModelsProps = { provider: Provider; active: boolean; onSaved: (settings: Settings) => void; action: React.ReactNode; again?: number }
+type ProviderModelsProps = Omit<ProviderMenuProps, 'onReset'> & { active: boolean; onSaved: (settings: Settings) => void; again?: number }
 
 // One provider, as a row that opens to a switch per model, for the shortlist in the chat's model menu.
-function ProviderModels({ provider, active, onSaved, action, again }: ProviderModelsProps) {
+function ProviderModels({ provider, active, onSaved, onEdit, onRemove, again }: ProviderModelsProps) {
   const { Icon } = types[provider.type]
   const { models, note } = useModels(provider.id, again)
   // Kept here too, so quick clicks do not wait for each other. Undefined: the automatic shortlist.
@@ -432,8 +441,7 @@ function ProviderModels({ provider, active, onSaved, action, again }: ProviderMo
   // The ones that are on come first, as they were when the row opened: a model does not jump away when it is switched off.
   const sorted = useMemo(() => [...models].sort((x, y) => Number(on.includes(y.id)) - Number(on.includes(x.id))), [models, resets, open])
   const found = sorted.filter((model) => `${model.name} ${model.id}`.toLowerCase().includes(search.trim().toLowerCase()))
-  const usable = models.filter((model) => !model.noTools)
-  const count = usable.filter((model) => on.includes(model.id)).length
+  const count = models.filter((model) => !model.noTools && on.includes(model.id)).length
   const problem = isReachable(provider) ? note : 'The API key is missing.'
 
   async function save(next: string[] | undefined) {
@@ -481,16 +489,9 @@ function ProviderModels({ provider, active, onSaved, action, again }: ProviderMo
             <span className="max-w-1/2 shrink-0 truncate font-medium">{provider.name}</span>
           </Tip>
           {active && <Badge variant="secondary">In use</Badge>}
-          <span className="ml-auto truncate text-muted-foreground">{problem || `${count} of ${usable.length} models`}</span>
+          <span className="ml-auto truncate text-muted-foreground">{problem || `${count} model${count === 1 ? '' : 's'} enabled`}</span>
         </button>
-        {open && listed && (
-          <Tip label="Back to the automatic choice">
-            <Button size="sm" variant="ghost" onClick={() => (void save(undefined), setResets(resets + 1))}>
-              Reset
-            </Button>
-          </Tip>
-        )}
-        {action}
+        <ProviderMenu provider={provider} onEdit={onEdit} onReset={listed && (() => (void save(undefined), setResets(resets + 1)))} onRemove={onRemove} />
       </div>
       {error && <p className="px-4 pb-3 text-sm text-destructive">{error}</p>}
       {open && (
@@ -514,11 +515,10 @@ type FormProps = {
   service: string
   onSaved: (settings: Settings) => void
   onCancel: () => void
-  onDelete?: () => void
 }
 
 // Adds a provider, or edits one. The model list is asked from the provider once there is a key.
-function ProviderForm({ provider, service: firstService, onSaved, onCancel, onDelete }: FormProps) {
+function ProviderForm({ provider, service: firstService, onSaved, onCancel }: FormProps) {
   const [service, setService] = useState(services.find((item) => item.name === firstService)!)
   const type = provider?.type ?? service.type
   // Only a service Gareel does not know needs its address and a name.
@@ -680,23 +680,13 @@ function ProviderForm({ provider, service: firstService, onSaved, onCancel, onDe
           {error}
         </p>
       )}
-      <DialogFooter className="sm:justify-between">
-        {onDelete ? (
-          <Button type="button" variant="ghost" className="text-destructive" onClick={onDelete}>
-            <Trash2Icon />
-            Remove
-          </Button>
-        ) : (
-          <span />
-        )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={!complete}>
-            Save
-          </Button>
-        </div>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!complete}>
+          Save
+        </Button>
       </DialogFooter>
     </form>
   )

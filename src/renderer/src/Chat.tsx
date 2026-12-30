@@ -1,4 +1,4 @@
-import { AnthropicLogo, types } from './ModelsScreen'
+import { types } from './ModelsScreen'
 import { shortlist, split, type Model } from './shortlist'
 import { examples } from './start'
 import { askModels, knownModels, useModels } from './useModels'
@@ -403,11 +403,12 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
         () => undefined
       )
   }, [provider?.id])
+  const ProviderIcon = provider?.model ? types[provider.type].Icon : CpuIcon
   const name = knownModels.get(provider?.id ?? '')?.find((item) => item.id === provider?.model)?.name ?? provider?.model
 
   const groups = [
-    { name: 'API keys', items: usable.filter((item) => item.type !== 'chatgpt' && item.type !== 'ollama') },
     { name: 'Subscriptions', items: usable.filter((item) => item.type === 'chatgpt') },
+    { name: 'API keys', items: usable.filter((item) => item.type !== 'chatgpt' && item.type !== 'ollama') },
     { name: 'Local models', items: usable.filter((item) => item.type === 'ollama') }
   ].filter((group) => group.items.length)
   const submenu = (item: Provider) => {
@@ -431,7 +432,7 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
       <Tip label="Choose a model">
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm">
-            {provider?.type === 'anthropic' && name ? <AnthropicLogo /> : <CpuIcon />}
+            <ProviderIcon />
             <span className="max-w-48 truncate">{name || 'Set up a model'}</span>
             <ChevronDownIcon className="text-muted-foreground" />
           </Button>
