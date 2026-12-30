@@ -6,8 +6,8 @@ import { autoUpdater } from 'electron-updater'
 
 export type Update = {
   current: string
-  // off: run from the source code, which has no installer to update with.
-  state: 'off' | 'latest' | 'checking' | 'downloading' | 'ready' | 'failed'
+  // off: run from the source code, which has no installer to update with. store: the Microsoft Store does it.
+  state: 'off' | 'store' | 'latest' | 'checking' | 'downloading' | 'ready' | 'failed'
   next?: string
 }
 
@@ -16,7 +16,7 @@ const CHECK_EVERY = 4 * 60 * 60 * 1000
 
 let window: BrowserWindow | null = null
 let restarting = false
-const update: Update = { current: app.getVersion(), state: app.isPackaged ? 'latest' : 'off' }
+const update: Update = { current: app.getVersion(), state: process.windowsStore ? 'store' : app.isPackaged ? 'latest' : 'off' }
 
 export const updateState = (): Update => update
 
@@ -39,7 +39,7 @@ export async function checkForUpdate(): Promise<void> {
 
 export function attachUpdates(main: BrowserWindow): void {
   window = main
-  if (update.state === 'off') return
+  if (update.state === 'off' || update.state === 'store') return
   autoUpdater.logger = null
   // Without a listener an error would stop Gareel; checkForUpdate already handles it.
   autoUpdater.on('error', () => {})

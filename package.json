@@ -12,6 +12,7 @@
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",
     "dist": "npm run fetch-python && npm run build && node scripts/licenses.mjs && electron-builder --win --publish never",
+    "dist:store": "npm run fetch-python && npm run build && node scripts/licenses.mjs && electron-builder --win appx --publish never",
     "start": "electron-vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.node.json --composite false && tsc --noEmit -p tsconfig.web.json --composite false",
