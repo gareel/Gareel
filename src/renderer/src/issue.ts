@@ -14,3 +14,10 @@ export function feedbackLink(text: string, about: string): string | null {
   const link = `https://github.com/gareel/Gareel/issues/new?${new URLSearchParams({ title, body })}`
   return link.length <= MAX_LINK ? link : null
 }
+
+// What to report of a crash: the error and where in Gareel's code it came from, without the folders on this computer.
+export function crashReport(error: unknown): string {
+  const [message, ...where] = (error instanceof Error ? (error.stack ?? String(error)) : String(error)).split(/\n\s+at /)
+  const files = (text: string) => text.replace(/\b(file|https?):\/\/[^\s)]*\//g, '')
+  return ['Gareel crashed', files(message).slice(0, 200), where.slice(0, 5).map(files).join('\n').slice(0, 400)].filter(Boolean).join('\n\n')
+}
