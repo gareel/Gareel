@@ -370,7 +370,7 @@ function ModelList({ provider, active, onPick }: { provider: Provider; active: b
   )
 }
 
-// The models to chat with. With several providers set up, each has its own submenu, with subscriptions, API and local models apart.
+// The models to chat with. With several providers set up, each has its own submenu, with API models, subscriptions and local models apart.
 function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuProps) {
   const usable = providers.filter((item) => item.id === provider?.id || isReachable(item))
   // The button shows the model's name, which only the provider's list has.
@@ -385,8 +385,8 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
   const name = knownModels.get(provider?.id ?? '')?.find((item) => item.id === provider?.model)?.name ?? provider?.model
 
   const groups = [
-    { name: 'Subscriptions', items: usable.filter((item) => item.type === 'chatgpt') },
     { name: 'API models', items: usable.filter((item) => item.type !== 'chatgpt' && item.type !== 'ollama') },
+    { name: 'Subscriptions', items: usable.filter((item) => item.type === 'chatgpt') },
     { name: 'Local models', items: usable.filter((item) => item.type === 'ollama') }
   ].filter((group) => group.items.length)
   const submenu = (item: Provider) => {

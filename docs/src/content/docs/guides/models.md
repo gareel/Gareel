@@ -9,7 +9,7 @@ Gareel has no built-in model and no account of its own. You use [your ChatGPT pl
 
 ## Use your ChatGPT plan
 
-Open **Models > Accounts and keys** and choose **Continue with ChatGPT**. Sign in at OpenAI in your browser and allow Gareel to use your plan. This is OpenAI's own way for open-source apps; Gareel does not see your password or your chats in ChatGPT.
+Open **Models > Subscriptions** and choose **Continue with ChatGPT**. Sign in at OpenAI in your browser and allow Gareel to use your plan. This is OpenAI's own way for open-source apps; Gareel does not see your password or your chats in ChatGPT.
 
 - **Limits**: what Gareel uses counts toward your plan, together with other apps you allowed. **Manage usage**, in the model menu, opens ChatGPT's settings. There you see what is used and can set how much Gareel may use.
 - **Models**: OpenAI decides which models your account can use here.
@@ -20,7 +20,7 @@ The sign-in is stored encrypted, like a key. OpenAI ends it after 30 days withou
 
 ## Add an API key
 
-Open **Models > Accounts and keys** and choose **Add API key**:
+Open **Models > API keys** and choose **Add API key**:
 
 1. Choose the **Provider**: **Anthropic**, **OpenAI**, **OpenRouter** or **Other**. **Other** is for any other service with an OpenAI-compatible API: enter its **Endpoint URL**, such as `https://api.example.com/v1`.
 2. Paste the key. **Get a key** opens the provider's page where you create one.
@@ -48,7 +48,7 @@ Good to know:
 
 ## Choose a model
 
-The model menu below the message box shows the models that are switched on, and the one in use. With several providers, each has its own submenu, under **Subscriptions**, **API models** or **Local models** when you use more than one kind.
+The model menu below the message box shows the models that are switched on, and the one in use. With several providers, each has its own submenu, under **API models**, **Subscriptions** or **Local models** when you use more than one kind.
 
 At first, the newest model of each Claude family is on. For other providers all models are on, or only the chosen one when there are more than ten. To change this, open **Models**, click the provider or Ollama and switch models on or off. **Reset** goes back to the automatic choice.
 
