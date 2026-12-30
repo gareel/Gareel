@@ -1,4 +1,4 @@
-import { ChevronRightIcon, KeyRoundIcon, LaptopIcon, PlugIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { ChevronRightIcon, CreditCardIcon, KeyRoundIcon, LaptopIcon, PlugIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { Tip } from '@/components/tip'
 import { useEffect, useMemo, useState } from 'react'
 import { siAnthropic, siOllama, siOpenrouter } from 'simple-icons'
@@ -49,7 +49,8 @@ export const types: Record<ProviderType, { name: string; Icon: React.ComponentTy
 }
 
 const sections = [
-  { value: 'keys', label: 'Accounts and keys', icon: KeyRoundIcon },
+  { value: 'keys', label: 'API keys', icon: KeyRoundIcon },
+  { value: 'plans', label: 'Subscriptions', icon: CreditCardIcon },
   { value: 'local', label: 'Local models', icon: LaptopIcon }
 ] as const
 
@@ -68,7 +69,8 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   // 'start': nothing is connected yet, so the page asks which way the user wants to go.
   const [section, setSection] = useState<(typeof sections)[number]['value'] | 'start'>('keys')
   const [service, setService] = useState(services[0].name)
-  const keys = settings?.providers.filter((provider) => provider.type !== 'ollama') ?? []
+  const keys = settings?.providers.filter((provider) => provider.type !== 'ollama' && provider.type !== 'chatgpt') ?? []
+  const plans = settings?.providers.filter((provider) => provider.type === 'chatgpt') ?? []
   // null: no form. 'new': adding. Otherwise the id of the provider being edited.
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
@@ -80,13 +82,14 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
 
   // Opens at the section of the model in use.
   useEffect(() => {
-    if (open) setSection(!settings?.providers.length ? 'start' : activeProvider(settings)?.type === 'ollama' ? 'local' : 'keys')
+    const type = activeProvider(settings)?.type
+    if (open) setSection(!settings?.providers.length ? 'start' : type === 'ollama' ? 'local' : type === 'chatgpt' ? 'plans' : 'keys')
     setEditing(null)
     setAdding(false)
     setError('')
   }, [open, settings === null])
 
-  const editedAccount = keys.find((provider) => provider.id === editing && provider.type === 'chatgpt')
+  const editedAccount = plans.find((provider) => provider.id === editing)
   const signedIn = (next: Settings) => (onSaved(next), setWelcome(true))
   const add = (name: string) => (setService(name), setEditing('new'), setError(''))
   async function remove(id: string) {
@@ -122,15 +125,16 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
           <StartGuide onService={add} onLocal={() => setSection('local')} onSignedIn={signedIn} />
         ) : (
           <ScreenSections sections={sections} value={section} onChange={(next) => (setSection(next), setError(''))}>
-            {section === 'keys' && (
+            {section === 'keys' && keys.length === 0 && <p className="text-sm text-muted-foreground">No API keys yet.</p>}
+            {(section === 'plans' || (section === 'keys' && keys.length > 0)) && (
               <div className="divide-y overflow-hidden rounded-md border">
-                {!keys.some((provider) => provider.type === 'chatgpt') && (
+                {section === 'plans' && plans.length === 0 && (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2 pr-2 pl-4 text-sm">
                     <span className="mr-auto">Use your ChatGPT plan</span>
                     <ContinueWithChatGPT onSaved={signedIn} onError={setError} />
                   </div>
                 )}
-                {keys.map((provider) => (
+                {(section === 'plans' ? plans : keys).map((provider) => (
                   <ProviderModels
                     key={`${provider.id} ${saves}`}
                     provider={provider}
