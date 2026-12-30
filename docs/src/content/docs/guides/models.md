@@ -11,7 +11,7 @@ Gareel has no built-in model and no account of its own. You use [your ChatGPT pl
 
 Open **Models > Subscriptions** and choose **Continue with ChatGPT**. Sign in at OpenAI in your browser and allow Gareel to use your plan. This is OpenAI's own way for open-source apps; Gareel does not see your password or your chats in ChatGPT.
 
-- **Limits**: what Gareel uses counts toward your plan, together with other apps you allowed. **Manage usage**, in the model menu, opens ChatGPT's settings. There you see what is used and can set how much Gareel may use.
+- **Limits**: what Gareel uses counts toward your plan, together with other apps you allowed. **Manage usage**, below ChatGPT's models in the model menu, opens ChatGPT's settings. There you see what is used and can set how much Gareel may use.
 - **Models**: OpenAI decides which models your account can use here.
 - **Signing out**: choose **Edit**, then **Sign out**. This also ends Gareel's access at OpenAI. If you were offline, remove Gareel in ChatGPT's settings as well.
 - **Not every account works**: a workspace or region can be excluded. Gareel then shows what OpenAI answered.
@@ -48,7 +48,7 @@ Good to know:
 
 ## Choose a model
 
-The model menu below the message box shows the models that are switched on, and the one in use. With several providers, each has its own submenu, under **API models**, **Subscriptions** or **Local models** when you use more than one kind.
+The model menu below the message box shows the models that are switched on, and the one in use. With several providers, each has its own submenu, under **API keys**, **Subscriptions** or **Local models** when you use more than one kind. It shows five models at once; the others are under **More models**.
 
 At first, the newest model of each Claude family is on. For other providers all models are on, or only the chosen one when there are more than ten. To change this, open **Models**, click the provider or Ollama and switch models on or off. **Reset** goes back to the automatic choice.
 

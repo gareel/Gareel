@@ -1,5 +1,5 @@
 import { AnthropicLogo, types } from './ModelsScreen'
-import { shortlist } from './shortlist'
+import { shortlist, split, type Model } from './shortlist'
 import { examples } from './start'
 import { askModels, knownModels, useModels } from './useModels'
 import { Tip } from '@/components/tip'
@@ -356,21 +356,42 @@ function ModelList({ provider, active, onPick }: { provider: Provider; active: b
   // A model typed by hand, which the provider does not report, has no switch. Ollama reports all it has.
   if (model && !models.some((item) => item.id === model) && (active || provider.type !== 'ollama')) shown.unshift({ id: model, name: model })
   const text = note || (shown.length ? '' : 'No models switched on.')
+  const { first, more } = split(shown, active ? model : undefined)
+  const choices = (list: Model[]) => (
+    <DropdownMenuRadioGroup value={active ? model : ''} onValueChange={onPick}>
+      {list.map((item) => (
+        <DropdownMenuRadioItem key={item.id} value={item.id}>
+          <span className="truncate">{item.name}</span>
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  )
   return (
     <>
       {text && <p className="px-2 py-1 text-xs text-muted-foreground">{text}</p>}
-      <DropdownMenuRadioGroup value={active ? model : ''} onValueChange={onPick}>
-        {shown.map((item) => (
-          <DropdownMenuRadioItem key={item.id} value={item.id}>
-            <span className="truncate">{item.name}</span>
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
+      {choices(first)}
+      {more.length > 0 && (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>More models</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="max-h-80 w-56 max-sm:w-44">{choices(more)}</DropdownMenuSubContent>
+        </DropdownMenuSub>
+      )}
+      {provider.type === 'chatgpt' && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+              <ChatGPTLogo />
+              Manage usage
+            </a>
+          </DropdownMenuItem>
+        </>
+      )}
     </>
   )
 }
 
-// The models to chat with. With several providers set up, each has its own submenu, with API models, subscriptions and local models apart.
+// The models to chat with. With several providers set up, each has its own submenu, with API keys, subscriptions and local models apart.
 function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuProps) {
   const usable = providers.filter((item) => item.id === provider?.id || isReachable(item))
   // The button shows the model's name, which only the provider's list has.
@@ -385,7 +406,7 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
   const name = knownModels.get(provider?.id ?? '')?.find((item) => item.id === provider?.model)?.name ?? provider?.model
 
   const groups = [
-    { name: 'API models', items: usable.filter((item) => item.type !== 'chatgpt' && item.type !== 'ollama') },
+    { name: 'API keys', items: usable.filter((item) => item.type !== 'chatgpt' && item.type !== 'ollama') },
     { name: 'Subscriptions', items: usable.filter((item) => item.type === 'chatgpt') },
     { name: 'Local models', items: usable.filter((item) => item.type === 'ollama') }
   ].filter((group) => group.items.length)
@@ -431,17 +452,6 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
             </div>
           ))}
         {usable.length > 0 && <DropdownMenuSeparator />}
-        {provider?.type === 'chatgpt' && (
-          <>
-            <DropdownMenuLabel className="font-normal">Using ChatGPT plan</DropdownMenuLabel>
-            <DropdownMenuItem asChild>
-              <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
-                <ChatGPTLogo />
-                Manage usage
-              </a>
-            </DropdownMenuItem>
-          </>
-        )}
         <DropdownMenuItem onSelect={onOpenSettings}>
           <SettingsIcon />
           Models...
