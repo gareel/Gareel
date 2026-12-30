@@ -6,9 +6,9 @@ export const apiHeaders = { Authorization: `Bearer ${params.get('token')}` }
 // The saved accent colour at startup, so the first frame shows it.
 export const startAccent: 'amber' | 'blue' = params.get('accent') === 'blue' ? 'blue' : 'amber'
 
-export type ProviderType = 'compatible' | 'anthropic' | 'ollama'
+export type ProviderType = 'compatible' | 'anthropic' | 'ollama' | 'chatgpt'
 // One configured provider. The key itself never reaches the window, only whether one is saved.
-export type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; hasKey: boolean; shortlist?: string[] }
+export type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; hasKey: boolean; shortlist?: string[]; account?: string }
 // Gareel's own version, and where a newer one is: see src/main/update.ts.
 export type Update = { current: string; state: 'off' | 'latest' | 'checking' | 'downloading' | 'ready' | 'failed'; next?: string }
 export type ResponseStyle = 'normal' | 'concise' | 'detailed'
@@ -31,7 +31,7 @@ export const activeProvider = (settings: Settings | null): Provider | undefined 
 
 // True when a provider can be asked for its models, and when it has everything a chat needs.
 export const isReachable = (provider: Provider): boolean =>
-  provider.type === 'ollama' || (provider.hasKey && (provider.type === 'anthropic' || provider.baseURL !== ''))
+  provider.type === 'ollama' || (provider.hasKey && (provider.type !== 'compatible' || provider.baseURL !== ''))
 export const isComplete = (provider: Provider | undefined): boolean => !!provider && provider.model !== '' && isReachable(provider)
 export const isReady = (settings: Settings): boolean => isComplete(activeProvider(settings))
 // running: a reply is being written, also when the chat is not open. waiting: it needs an approval.

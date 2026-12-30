@@ -16,6 +16,7 @@ import { gitCommit, gitFile, gitPush, gitState } from './git'
 import { installSkill, previewSkill } from './github-skills'
 import { allSkills, deleteSkill, MEMORY_LIMIT, readMemory, readSkill, saveMemory, saveSkill, userSkills } from './knowledge'
 import { listModels } from './models'
+import { cancelSignIn, signInToChatGPT, signOutOfChatGPT } from './chatgpt'
 import { cancelDownload, downloadModel, ollamaDownloads } from './ollama'
 import { copyPinned, removePinned } from './pinned'
 import {
@@ -74,7 +75,13 @@ const routes: Record<string, Route> = {
 
   // Models
   'POST /providers': (input) => (saveProvider(input), publicSettings()),
-  'POST /providers/delete': (input) => (deleteProvider(text(input.id)), publicSettings()),
+  'POST /providers/delete': async (input) => {
+    await signOutOfChatGPT(text(input.id))
+    deleteProvider(text(input.id))
+    return publicSettings()
+  },
+  'POST /chatgpt/sign-in': async (input) => (await signInToChatGPT(input.id), publicSettings()),
+  'POST /chatgpt/cancel': cancelSignIn,
   'POST /models': listModels,
   'GET /ollama/downloads': ollamaDownloads,
   'POST /ollama/download': async (input) => {

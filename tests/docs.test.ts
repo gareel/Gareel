@@ -18,7 +18,7 @@ test('Getting started names every provider and example a new user can choose', (
 test('every button and field that Getting started names exists in the app', () => {
   const headings = [...guide.matchAll(/^##+ (?!Try an example)(.+)$/gm)].map((match) => match[1])
   const names = [...guide.matchAll(/\*\*(.+?)\*\*/g)].map((match) => match[1])
-  expect(headings).toHaveLength(3)
+  expect(headings).toHaveLength(4)
   expect(names.length).toBeGreaterThan(15)
   // As a whole text in the window's code, not as part of a longer word.
   const missing = [...headings, ...names].filter((name) => !new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(app))

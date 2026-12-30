@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { ChatGPTAccount, ChatGPTLogo, ContinueWithChatGPT, UsingYourPlan } from './ChatGPT'
 import { activeProvider, call, isReachable, type Provider, type ProviderType, type Settings } from './api'
 import { cn } from '@/lib/utils'
 import { LONG, shortlist, type Model } from './shortlist'
@@ -41,13 +42,14 @@ const OpenRouterLogo = () => (
 )
 const serviceIcon = (name: string) => (name === 'Anthropic' ? AnthropicLogo : name === 'OpenRouter' ? OpenRouterLogo : PlugIcon)
 export const types: Record<ProviderType, { name: string; Icon: React.ComponentType }> = {
+  chatgpt: { name: 'ChatGPT', Icon: ChatGPTLogo },
   compatible: { name: 'OpenAI-compatible endpoint', Icon: PlugIcon },
   anthropic: { name: 'Anthropic', Icon: AnthropicLogo },
   ollama: { name: 'Ollama', Icon: OllamaLogo }
 }
 
 const sections = [
-  { value: 'keys', label: 'API keys', icon: KeyRoundIcon },
+  { value: 'keys', label: 'Accounts and keys', icon: KeyRoundIcon },
   { value: 'local', label: 'Local models', icon: LaptopIcon }
 ] as const
 
@@ -70,6 +72,8 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   // null: no form. 'new': adding. Otherwise the id of the provider being edited.
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  // Just signed in to ChatGPT.
+  const [welcome, setWelcome] = useState(false)
   const [error, setError] = useState('')
   // Counts saved forms: a new key can list other models, so the lists are asked again.
   const [saves, setSaves] = useState(0)
@@ -82,6 +86,8 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
     setError('')
   }, [open, settings === null])
 
+  const editedAccount = keys.find((provider) => provider.id === editing && provider.type === 'chatgpt')
+  const signedIn = (next: Settings) => (onSaved(next), setWelcome(true))
   const add = (name: string) => (setService(name), setEditing('new'), setError(''))
   async function remove(id: string) {
     try {
@@ -95,72 +101,99 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   }
 
   return (
-    <Screen open={open}>
-      <div className="flex min-h-8 items-center justify-between gap-2">
-        <ScreenTitle>{section === 'start' ? 'Connect a model' : 'Models'}</ScreenTitle>
-        {section === 'keys' && (
-          <Button onClick={() => add(services[0].name)}>
-            <PlusIcon />
-            Add API key
-          </Button>
-        )}
-        {section === 'local' && (
-          <Button onClick={() => (setAdding(true), setError(''))}>
-            <PlusIcon />
-            Add model
-          </Button>
-        )}
-      </div>
-      {section === 'start' ? (
-        <StartGuide onService={add} onLocal={() => setSection('local')} />
-      ) : (
-        <ScreenSections sections={sections} value={section} onChange={(next) => (setSection(next), setError(''))}>
-          {section === 'keys' && keys.length === 0 && <p className="text-sm text-muted-foreground">No API keys yet.</p>}
-          {section === 'keys' && keys.length > 0 && (
-            <div className="divide-y overflow-hidden rounded-md border">
-              {keys.map((provider) => (
-                <ProviderModels
-                  key={`${provider.id} ${saves}`}
-                  provider={provider}
-                  active={provider.id === settings?.active}
-                  onSaved={onSaved}
-                  action={
-                    <Button size="sm" variant="ghost" onClick={() => (setEditing(provider.id), setError(''))}>
-                      Edit
-                    </Button>
-                  }
-                />
-              ))}
-            </div>
+    <>
+      <Screen open={open}>
+        <div className="flex min-h-8 items-center justify-between gap-2">
+          <ScreenTitle>{section === 'start' ? 'Connect a model' : 'Models'}</ScreenTitle>
+          {section === 'keys' && (
+            <Button onClick={() => add(services[0].name)}>
+              <PlusIcon />
+              Add API key
+            </Button>
           )}
-          {section === 'local' && settings && <LocalModels settings={settings} onSaved={onSaved} onRemove={remove} adding={adding} onAdding={setAdding} />}
-          {error && <p className="text-sm text-destructive">{error}</p>}
-        </ScreenSections>
-      )}
-      <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
+          {section === 'local' && (
+            <Button onClick={() => (setAdding(true), setError(''))}>
+              <PlusIcon />
+              Add model
+            </Button>
+          )}
+        </div>
+        {section === 'start' ? (
+          <StartGuide onService={add} onLocal={() => setSection('local')} onSignedIn={signedIn} />
+        ) : (
+          <ScreenSections sections={sections} value={section} onChange={(next) => (setSection(next), setError(''))}>
+            {section === 'keys' && (
+              <div className="divide-y overflow-hidden rounded-md border">
+                {!keys.some((provider) => provider.type === 'chatgpt') && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2 pr-2 pl-4 text-sm">
+                    <span className="mr-auto">Use your ChatGPT plan</span>
+                    <ContinueWithChatGPT onSaved={signedIn} onError={setError} />
+                  </div>
+                )}
+                {keys.map((provider) => (
+                  <ProviderModels
+                    key={`${provider.id} ${saves}`}
+                    provider={provider}
+                    active={provider.id === settings?.active}
+                    onSaved={onSaved}
+                    action={
+                      <Button size="sm" variant="ghost" onClick={() => (setEditing(provider.id), setError(''))}>
+                        Edit
+                      </Button>
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            {section === 'local' && settings && <LocalModels settings={settings} onSaved={onSaved} onRemove={remove} adding={adding} onAdding={setAdding} />}
+            {error && <p className="text-sm text-destructive">{error}</p>}
+          </ScreenSections>
+        )}
+        <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
+          <DialogContent>
+            {editedAccount && (
+              <ChatGPTAccount
+                provider={editedAccount}
+                onSaved={(next) => {
+                  onSaved(next)
+                  setSaves(saves + 1)
+                  setEditing(null)
+                }}
+                onCancel={() => setEditing(null)}
+                onDelete={() => void remove(editedAccount.id)}
+              />
+            )}
+            {editing !== null && !editedAccount && (
+              <ProviderForm
+                key={editing}
+                provider={keys.find((provider) => provider.id === editing)}
+                service={service}
+                onSaved={(next) => {
+                  onSaved(next)
+                  setSaves(saves + 1)
+                  setEditing(null)
+                }}
+                onCancel={() => setEditing(null)}
+                onDelete={editing !== 'new' ? () => remove(editing) : undefined}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
+      </Screen>
+      {/* Apart from the page: after a first sign-in the chat opens. */}
+      <Dialog open={welcome} onOpenChange={setWelcome}>
         <DialogContent>
-          {editing !== null && (
-            <ProviderForm
-              key={editing}
-              provider={keys.find((provider) => provider.id === editing)}
-              service={service}
-              onSaved={(next) => {
-                onSaved(next)
-                setSaves(saves + 1)
-                setEditing(null)
-              }}
-              onCancel={() => setEditing(null)}
-              onDelete={editing !== 'new' ? () => remove(editing) : undefined}
-            />
-          )}
+          <UsingYourPlan onClose={() => setWelcome(false)} />
         </DialogContent>
       </Dialog>
-    </Screen>
+    </>
   )
 }
 
 // The first screen of a new user: which model to work with. Once one is connected, the chat opens.
-function StartGuide({ onService, onLocal }: { onService: (name: string) => void; onLocal: () => void }) {
+type StartProps = { onService: (name: string) => void; onLocal: () => void; onSignedIn: (settings: Settings) => void }
+function StartGuide({ onService, onLocal, onSignedIn }: StartProps) {
+  const [error, setError] = useState('')
   const choice = (name: string, Icon: React.ComponentType, onClick: () => void, tip?: string) => (
     <Tip key={name} label={tip}>
       <button
@@ -177,8 +210,17 @@ function StartGuide({ onService, onLocal }: { onService: (name: string) => void;
   return (
     <div className="grid max-w-xl gap-6">
       <p className="text-sm text-muted-foreground">
-        Gareel needs an AI model to work with. Use one from a provider and pay them for what you use, or run one on this computer for free.
+        Gareel needs an AI model to work with. Use the ChatGPT plan you have, pay a provider for what you use, or run a model on this computer for free.
       </p>
+      <section className="grid justify-items-start gap-3">
+        <h2 className="text-base font-semibold">Use my ChatGPT plan</h2>
+        <ContinueWithChatGPT onSaved={onSignedIn} onError={setError} />
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </section>
       <section className="grid gap-3">
         <h2 className="text-base font-semibold">Use an API key</h2>
         <div className="divide-y overflow-hidden rounded-md border">
@@ -431,7 +473,7 @@ function ProviderModels({ provider, active, onSaved, action, again }: ProviderMo
         >
           <ChevronRightIcon className={cn('text-muted-foreground transition-transform', open && 'rotate-90', models.length === 0 && 'invisible')} />
           <Icon />
-          <Tip label={provider.type === 'compatible' ? hostOf(provider.baseURL) : undefined}>
+          <Tip label={provider.type === 'compatible' ? hostOf(provider.baseURL) : provider.account}>
             <span className="max-w-1/2 shrink-0 truncate font-medium">{provider.name}</span>
           </Tip>
           {active && <Badge variant="secondary">In use</Badge>}

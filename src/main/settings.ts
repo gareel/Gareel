@@ -8,9 +8,10 @@ import { writeSafely } from './save'
 
 // What the user set up: providers and their keys, web search, response style, notifications and Docker.
 
-type ProviderType = 'compatible' | 'anthropic' | 'ollama'
+type ProviderType = 'compatible' | 'anthropic' | 'ollama' | 'chatgpt'
+// key: for ChatGPT the sign-in, see chatgpt.ts. account: whose it is.
 // shortlist: the models the user wants in the chat's menu; without it the window picks them.
-export type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; key: string; shortlist?: string[] }
+export type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; key: string; shortlist?: string[]; account?: string }
 // active: the provider chats use. search: which service web search uses, with any model, and the
 // user's own key for each. Both work without a key too, up to a free limit.
 type SearchProvider = 'exa' | 'tavily'
@@ -21,7 +22,7 @@ type ResponseStyle = 'normal' | 'concise' | 'detailed'
 type Styles = { chat: ResponseStyle; work: ResponseStyle }
 // Whether commands run in Docker, and in which image.
 type DockerChoice = { on: boolean; image: string }
-export type Settings = { active: string; providers: Provider[]; search: Search; style: Styles; notifications: boolean; docker: DockerChoice }
+export type Settings = { active: string; providers: Provider[]; search: Search; style: Styles; notifications: boolean; docker: DockerChoice; host?: string }
 const dockerOf = (saved: any): DockerChoice => ({ on: saved?.on === true, image: isImage(String(saved?.image ?? '')) ? saved.image : DEFAULT_IMAGE })
 const styleOf = (saved: any): ResponseStyle => (saved === 'concise' || saved === 'detailed' ? saved : 'normal')
 export const styleText: Record<ResponseStyle, string> = {
@@ -58,7 +59,7 @@ const hostOf = (url: string): string => {
   }
 }
 const defaultName = (type: ProviderType, baseURL: string): string =>
-  type === 'anthropic' ? 'Anthropic' : type === 'ollama' ? 'Ollama' : hostOf(baseURL) || 'OpenAI-compatible'
+  type === 'anthropic' ? 'Anthropic' : type === 'ollama' ? 'Ollama' : type === 'chatgpt' ? 'ChatGPT' : hostOf(baseURL) || 'OpenAI-compatible'
 
 const searchOf = (saved: any): Search => ({
   provider: saved?.provider === 'tavily' ? 'tavily' : 'exa',
@@ -76,7 +77,8 @@ export function loadSettings(): Settings {
     search: searchOf(saved.search),
     style: { chat: styleOf(saved.style?.chat), work: styleOf(saved.style?.work) },
     notifications: saved.notifications !== false,
-    docker: dockerOf(saved.docker)
+    docker: dockerOf(saved.docker),
+    host: saved.host
   }
 }
 
@@ -108,7 +110,7 @@ export function saveProvider(input: ProviderInput): void {
   const settings = loadSettings()
   const existing = settings.providers.find((provider) => provider.id === input.id)
   const type = existing?.type ?? input.type
-  if (type !== 'compatible' && type !== 'anthropic' && type !== 'ollama') throw new Error('Choose a provider type.')
+  if (type !== 'compatible' && type !== 'anthropic' && type !== 'ollama' && type !== 'chatgpt') throw new Error('Choose a provider type.')
   const baseURL = type === 'compatible' ? (input.baseURL ?? existing?.baseURL ?? '').trim() : ''
   const provider: Provider = {
     id: existing?.id ?? randomUUID(),
@@ -117,11 +119,33 @@ export function saveProvider(input: ProviderInput): void {
     baseURL,
     model: (input.model ?? existing?.model ?? '').trim(),
     key: input.apiKey ? encrypt(input.apiKey) : (existing?.key ?? ''),
-    shortlist: input.shortlist === null ? undefined : (input.shortlist?.map(String) ?? existing?.shortlist)
+    shortlist: input.shortlist === null ? undefined : (input.shortlist?.map(String) ?? existing?.shortlist),
+    account: existing?.account
   }
   settings.providers = existing ? settings.providers.map((item) => (item.id === provider.id ? provider : item)) : [...settings.providers, provider]
   if (!activeProvider(settings)) settings.active = provider.id
   writeSettings(settings)
+}
+
+// A ChatGPT account just signed in to: the user wants to use it, so it becomes the one in use.
+export function addChatGPT(account: string, key: string, model: string): void {
+  const settings = loadSettings()
+  const provider: Provider = { id: randomUUID(), type: 'chatgpt', name: 'ChatGPT', baseURL: '', model, key: encrypt(key), account }
+  writeSettings({ ...settings, active: provider.id, providers: [...settings.providers, provider] })
+}
+export function saveKey(id: string, key: string): void {
+  const settings = loadSettings()
+  // It can have been removed meanwhile.
+  settings.providers = settings.providers.map((provider) => (provider.id === id ? { ...provider, key: encrypt(key) } : provider))
+  writeSettings(settings)
+}
+
+// Names this installation to OpenAI, as its sign-in requires. Random, and made at the first sign-in.
+export function hostId(): string {
+  const settings = loadSettings()
+  const host = settings.host ?? `urn:uuid:${randomUUID()}`
+  if (!settings.host) writeSettings({ ...settings, host })
+  return host
 }
 
 export function deleteProvider(id: string): void {
