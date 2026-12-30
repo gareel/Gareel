@@ -336,6 +336,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
         {name === 'run_command' && (
           <>
             <Block label={waiting ? undefined : 'Command'} text={input.command ?? ''} />
+            {waiting && part.approval?.requestReason && <p className="text-sm">Why it asks: {part.approval.requestReason}</p>}
             {waiting && input.background && (
               <p className="text-sm">
                 Keeps running in the background{input.port ? ` and serves localhost:${input.port}` : ''}. You can stop it above the message box.

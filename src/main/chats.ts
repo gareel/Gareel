@@ -10,6 +10,8 @@ export type Chat = {
   title: string
   folder: string | null
   allowEdits?: boolean
+  // Works on its own: also commands run without asking, unless a check finds them risky (see review.ts).
+  alone?: boolean
   // Plan first: nothing changes until the user approves a plan.
   plan?: boolean
   undone?: string[]
@@ -57,7 +59,10 @@ export const listChats = (): ChatSummary[] =>
   allChats().map((chat) => ({ id: chat.id, title: chat.title || 'New chat', folder: chat.folder, updatedAt: chat.updatedAt, waiting: isWaiting(chat) }))
 
 // Changes what is given and keeps the rest. A title, once set, stays: a rewound first message keeps the chat recognisable.
-export function saveChat(id: string, change: Partial<Pick<Chat, 'title' | 'folder' | 'allowEdits' | 'plan' | 'undone' | 'messages' | 'error'>>): void {
+export function saveChat(
+  id: string,
+  change: Partial<Pick<Chat, 'title' | 'folder' | 'allowEdits' | 'alone' | 'plan' | 'undone' | 'messages' | 'error'>>
+): void {
   const old = existsSync(chatFile(id)) ? readable(id) : undefined
   const messages = change.messages ?? old?.messages
   // Only settings, for a chat that has not started: nothing to keep yet.

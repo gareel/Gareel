@@ -160,12 +160,13 @@ const routes: Record<string, Route> = {
     const before = runMessages(id)
     return { ...chat, messages: before ?? chat.messages, running: before !== undefined, noCopy: noCopy(chat) }
   },
-  'POST /chats/:id': ({ branchOf, title, folder, allowEdits, plan, undone, messages }, id) => {
+  'POST /chats/:id': ({ branchOf, title, folder, allowEdits, alone, plan, undone, messages }, id) => {
     if (branchOf) copyPinned(text(branchOf), id)
     saveChat(id, {
       ...(title === undefined ? {} : { title }),
       folder: folder || null,
       allowEdits: allowEdits === true,
+      alone: alone === true,
       plan: plan === true,
       undone: undone ?? [],
       // A reply being written saves the messages itself.

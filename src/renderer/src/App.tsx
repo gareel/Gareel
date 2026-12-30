@@ -76,6 +76,7 @@ type OpenChat = {
   id: string
   folder: string | null
   allowEdits?: boolean
+  alone?: boolean
   plan?: boolean
   undone?: string[]
   noCopy?: string[]
@@ -681,7 +682,7 @@ export default function App() {
                 key={`${chat.id} ${cleared}`}
                 id={chat.id}
                 initialFolder={chat.folder}
-                initialAllowEdits={chat.allowEdits ?? false}
+                initialApproval={chat.alone ? 'alone' : chat.allowEdits ? 'allow' : 'ask'}
                 initialPlan={chat.plan ?? false}
                 initialUndone={chat.undone ?? []}
                 noCopy={chat.noCopy ?? []}

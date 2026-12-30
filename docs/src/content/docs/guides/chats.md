@@ -34,7 +34,7 @@ Gareel saves a reply after every step. Closing the window while a chat works ask
 
 ## Continue
 
-One reply can take up to 50 steps. After that it pauses, so an agent that is stuck does not run on unseen. Click **Continue** to let it go on. The same button appears on a reply that was stopped or cut off, and **Try again** on a message that got no reply.
+One reply can take up to 50 steps, or 200 when the agent [works on its own](/guides/approvals/#working-on-its-own). After that it pauses, so an agent that is stuck does not run on unseen. Click **Continue** to let it go on. The same button appears on a reply that was stopped or cut off, and **Try again** on a message that got no reply.
 
 ## Attachments
 
