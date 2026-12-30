@@ -79,7 +79,7 @@ An address it made up opens without asking only when it is short and plain, so w
 - The assistant has not read anything from outside in this chat yet, such as a page, search results or a file. This does not apply in projects.
 - You approved a page on the same site earlier in this chat.
 
-Otherwise it asks, and the card shows the full address. If you decline, it cannot open other made-up addresses on that site either, until your next message. `www.` in front of a name does not make it another site.
+Otherwise it asks, and the card shows the full address. Several pages at once share one card: approve or decline them all, or leave one out with the cross. If you decline, it cannot open other made-up addresses on that site either, until your next message. `www.` in front of a name does not make it another site.
 
 ## What goes online
 

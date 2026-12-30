@@ -59,7 +59,7 @@ import {
 } from '@/components/ai-elements/prompt-input'
 import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isComplete, isReachable, type Provider } from './api'
 import { ParticleField } from './ParticleField'
-import { ToolCall } from './ToolCall'
+import { PagesCard, ToolCall } from './ToolCall'
 import { Processes } from './Processes'
 import { isAnswer, isWork, LiveLine, sentMeanwhile, Steps } from './Steps'
 import { useStickToBottomContext } from 'use-stick-to-bottom'
@@ -1015,8 +1015,8 @@ export function Chat({
               {turns(message).map((turn, turnIndex, all) => (
                 <Message key={turnIndex} from={turn.from}>
                   {(() => {
-                    // A reply's work (thoughts, tool calls, notes between them) sits above it, out of the bubble;
-                    // the bubble holds only the answer: what comes after the last tool call or thought.
+                    // A reply's work (thoughts, tool calls, notes between them) sits above
+                    // the answer: what comes after the last tool call or thought.
                     const lastWork = turn.from === 'assistant' ? turn.parts.findLastIndex(isWork) : -1
                     const work = turn.parts.slice(0, lastWork + 1)
                     const answer = turn.parts.slice(lastWork + 1).filter((part) => part.type !== 'text' || part.text.trim())
@@ -1028,6 +1028,9 @@ export function Chat({
                             parts={work}
                             active={live}
                             answering={isAnswer(answer.map((part) => (part.type === 'text' ? part.text : '')).join(''))}
+                            pages={(parts) => (
+                              <PagesCard parts={parts} onDecision={(part, approved) => part.approval && answerCall(part, part.approval.id, approved)} />
+                            )}
                             tool={(part) => (
                               <ToolCall
                                 part={part}

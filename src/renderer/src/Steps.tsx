@@ -128,11 +128,17 @@ function summaryOf(tools: { name: string; path?: string }[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+const isWaitingPage = (part: Part): part is Tool =>
+  isToolUIPart(part) && part.state === 'approval-requested' && ['web_fetch', 'browser_open'].includes(getToolName(part))
+
 const pathOf = (part: Tool): string | undefined => (part.input as { path?: string } | undefined)?.path
 
 // Finished steps that follow each other become one row. What is going on now, notes and the plan keep their own.
 type Row = { key: string; parts: Part[]; folded: boolean }
-function rowsOf(parts: Part[], active: boolean): Row[] {
+function rowsOf(all: Part[], active: boolean): Row[] {
+  // Pages that wait for the user together are asked about on one card, in the place of the first.
+  const pages = all.filter(isWaitingPage)
+  const parts = all.filter((part) => !isWaitingPage(part) || part === pages[0])
   const rows: Row[] = []
   let run: { part: Part; key: string }[] = []
   const flush = () => {
@@ -150,7 +156,7 @@ function rowsOf(parts: Part[], active: boolean): Row[] {
       if (part.type !== 'reasoning' || part.text.trim() || active) run.push({ part, key })
     } else if (isToolUIPart(part) || part.type === 'reasoning' || (part.type === 'text' && part.text.trim()) || asksToCheck(part)) {
       flush()
-      rows.push({ key, parts: [part], folded: false })
+      rows.push({ key, parts: part === pages[0] ? pages : [part], folded: false })
     }
   })
   flush()
@@ -162,11 +168,13 @@ const asksToCheck = (part: Part): boolean => part.type === 'steering-message' &&
 function Folded({ parts, children }: { parts: Part[]; children: ReactNode }) {
   const tools = parts.filter(isToolUIPart)
   const failed = tools.filter((part) => part.state === 'output-error').length
+  const declined = tools.filter((part) => part.state === 'output-denied').length
   return (
     <Collapsible>
       <CollapsibleTrigger className="group flex max-w-full items-center gap-1.5 text-left text-sm text-muted-foreground hover:text-foreground">
         <span className="truncate">{summaryOf(tools.map((part) => ({ name: getToolName(part), path: pathOf(part) })))}</span>
         {failed > 0 && <span className="shrink-0">· {failed} failed</span>}
+        {declined > 0 && <span className="shrink-0">· {declined} declined</span>}
         <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-3 pt-3">{children}</CollapsibleContent>
@@ -201,10 +209,10 @@ export function LiveLine({ message }: { message?: UIMessage }) {
   )
 }
 
-type Props = { parts: Part[]; active: boolean; answering: boolean; tool: (part: Tool) => ReactNode }
+type Props = { parts: Part[]; active: boolean; answering: boolean; tool: (part: Tool) => ReactNode; pages: (parts: Tool[]) => ReactNode }
 
 // Open while the agent works or waits for an approval; folded into one line once it answers or is done.
-export function Steps({ parts, active, answering, tool }: Props) {
+export function Steps({ parts, active, answering, tool, pages }: Props) {
   // Just approved: the reply goes on in a moment, so the steps stay as they are.
   const asking = parts.some((part) => isToolUIPart(part) && (part.state === 'approval-requested' || part.state === 'approval-responded'))
   const unfolded = asking || (active && !answering)
@@ -233,6 +241,8 @@ export function Steps({ parts, active, answering, tool }: Props) {
                 </Folded>
               }
             />
+          ) : row.parts.length > 1 ? (
+            <ChainOfThoughtStep key={row.key} icon={GlobeIcon} status="active" label={pages(row.parts.filter(isWaitingPage))} />
           ) : (
             <Step key={row.key} part={row.parts[0]} tool={tool} />
           )

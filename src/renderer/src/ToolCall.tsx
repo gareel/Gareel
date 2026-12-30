@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from 'ai'
 import { Tip } from '@/components/tip'
-import { ChevronRightIcon, InfoIcon, Undo2Icon } from 'lucide-react'
+import { ChevronRightIcon, InfoIcon, Undo2Icon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Rule } from './AllowedCommands'
 import { call } from './api'
@@ -135,6 +135,40 @@ export function ToolCall(props: Props) {
   return <ToolCallCard {...props} />
 }
 
+// Pages that wait together: approved or declined at once, or one left out.
+export function PagesCard({ parts, onDecision }: { parts: Part[]; onDecision: (part: Part, approved: boolean) => void }) {
+  const decide = (approved: boolean) => parts.forEach((part) => onDecision(part, approved))
+  return (
+    <Confirmation approval={parts[0].approval} state={parts[0].state} className="block space-y-3">
+      <p className="text-sm">{parts.length} pages · needs your approval</p>
+      <p className="text-sm">Open these pages? Their addresses didn't come from you or a search.</p>
+      <ul className="text-sm">
+        {parts.map((part) => {
+          const { url } = part.input as Input
+          return (
+            <li key={part.toolCallId} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 break-all font-mono text-xs">{url}</span>
+              <Tip label="Decline only this page">
+                <Button variant="ghost" size="icon-xs" aria-label={`Decline ${url}`} className="text-muted-foreground" onClick={() => onDecision(part, false)}>
+                  <XIcon />
+                </Button>
+              </Tip>
+            </li>
+          )
+        })}
+      </ul>
+      <ConfirmationActions className="flex-wrap justify-end">
+        <ConfirmationAction variant="outline" onClick={() => decide(false)}>
+          Decline all
+        </ConfirmationAction>
+        <Tip label="Also allows other short addresses on these sites in this chat">
+          <ConfirmationAction onClick={() => decide(true)}>Approve all</ConfirmationAction>
+        </Tip>
+      </ConfirmationActions>
+    </Confirmation>
+  )
+}
+
 // What "Always allow" would cover for a waiting command, as the main process works it out.
 function useRule(command: string | undefined): Rule | null {
   const [rule, setRule] = useState<Rule | null>(null)
@@ -151,7 +185,9 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
   const waiting = part.state === 'approval-requested'
   const connector = name.includes('__')
   const [open, setOpen] = useState(false)
-  const running = part.state === 'input-streaming' || part.state === 'input-available' || part.state === 'approval-responded'
+  // Also while other steps still wait for an answer.
+  const declined = part.state === 'output-denied' || part.approval?.approved === false
+  const running = !declined && ['input-streaming', 'input-available', 'approval-responded'].includes(part.state)
   const [undoError, setUndoError] = useState('')
   const planning = name === 'propose_plan'
   const page = name === 'web_fetch' || name === 'browser_open'
@@ -189,7 +225,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
   const lines = changed && !undone && typeof output === 'object' && typeof output.added === 'number' ? output : undefined
   // A long file takes a while to write: the lines so far show that it goes on.
   const writing = running ? (input.content ?? input.markdown)?.split('\n').length : undefined
-  const note = part.state === 'output-error' ? 'failed' : part.state === 'output-denied' ? 'declined' : waiting ? 'needs your approval' : undone ? 'undone' : ''
+  const note = part.state === 'output-error' ? 'failed' : declined ? 'declined' : waiting ? 'needs your approval' : undone ? 'undone' : ''
 
   async function undo() {
     setUndoError('')
@@ -328,7 +364,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
             Open <span className="break-all font-mono text-xs">{input.url}</span>? This address didn't come from you or a search.
           </p>
         )}
-        {part.state === 'output-denied' && (
+        {declined && (
           <p className="text-sm text-muted-foreground">
             {page
               ? 'The page was not opened.'

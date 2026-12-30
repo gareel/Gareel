@@ -44,7 +44,7 @@ export const MessageContent = ({
     className={cn(
       "is-user:dark flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-sm",
       "group-[.is-user]:ml-auto group-[.is-user]:rounded-lg group-[.is-user]:bg-primary/12 group-[.is-user]:px-3 group-[.is-user]:py-1.5 group-[.is-user]:text-foreground",
-      "group-[.is-assistant]:w-full group-[.is-assistant]:rounded-lg group-[.is-assistant]:bg-primary/20 group-[.is-assistant]:px-3.5 group-[.is-assistant]:py-2.5 group-[.is-assistant]:text-foreground",
+      "group-[.is-assistant]:w-full group-[.is-assistant]:py-1 group-[.is-assistant]:text-foreground",
       className
     )}
     {...props}
