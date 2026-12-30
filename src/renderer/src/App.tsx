@@ -119,18 +119,7 @@ type ScreenId = 'models' | 'connectors' | 'skills' | 'memory' | 'settings'
 export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
   // A screen from the sidebar's footer shows in place of the chat; the chat stays loaded behind it.
-  const [screen, showScreen] = useState<ScreenId | null>(null)
-  // While a screen shows, the sidebar collapses to its icons; back at the chat it opens again, unless it was closed before.
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const openBeforeScreen = useRef(true)
-  function setScreen(next: ScreenId | null) {
-    if (next !== null && screen === null) {
-      openBeforeScreen.current = sidebarOpen
-      setSidebarOpen(false)
-    }
-    if (next === null && screen !== null) setSidebarOpen(openBeforeScreen.current)
-    showScreen(next)
-  }
+  const [screen, setScreen] = useState<ScreenId | null>(null)
   const [browser, setBrowser] = useBrowserState()
   // On a wide window the browser sits beside the chat, and the line between them can be dragged; the width is remembered.
   // On a phone-sized window it covers the chat instead.
@@ -512,7 +501,7 @@ export default function App() {
   )
 
   return (
-    <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>
+    <SidebarProvider>
       <Sidebar collapsible="icon">
         <SidebarHeader className="[-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]">
           {/* Chat: answers, no files. Code: the agent acts in a folder. Switching opens a new chat of that kind;
@@ -521,6 +510,8 @@ export default function App() {
             value={mode}
             activationMode="manual"
             onValueChange={(next) => switchMode(next as 'chat' | 'work')}
+            // The one already chosen goes back to the chat from a screen.
+            onClick={() => setScreen(null)}
             className="group-data-[collapsible=icon]:hidden"
           >
             <TabsList className="w-full">
