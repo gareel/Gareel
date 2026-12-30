@@ -2,6 +2,10 @@
 
 A small desktop AI agent for work on your own files. You bring the model: Gareel has no default provider, no account and no telemetry.
 
+**[gareel.dev](https://gareel.dev)**
+
+![A new chat in Gareel, using a local Ollama model](.github/screenshot.webp)
+
 **[Download Gareel for Windows](https://github.com/gareel/Gareel/releases/latest)**: under **Assets**, choose `Gareel-Setup-<version>.exe`. The installer is not signed yet, so Windows may warn about an unknown publisher: choose **More info > Run anyway**.
 
 Gareel is early. It is developed and tested on Windows.
