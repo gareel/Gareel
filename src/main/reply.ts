@@ -13,7 +13,7 @@ import { connectorTools } from './connectors'
 import { dockerGuidance } from './docker'
 import { withAttachedText } from './documents'
 import { errorOf } from './error'
-import { browserGuidance, instructions, plainInstructions } from './instructions'
+import { browserGuidance, instructions, plainInstructions, today } from './instructions'
 import { knowledge, rememberGuidance, skillGuidance } from './knowledge'
 import { modelFor, thinkingOptions } from './models'
 import { notifyEnded } from './notify'
@@ -233,6 +233,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       (summary ? `\n\nSummary of the earlier part of this conversation, which you no longer see:\n${summary}` : ''),
     context: {
       ...known.context,
+      "Today's date:": today(),
       // In the context, so a change reaches a running chat at its next message.
       'How to write your answers:': styleText[settings.style[body.folder ? 'work' : 'chat']],
       'Connectors that could not be reached:': connectors.problems,
@@ -301,7 +302,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     onError: errorOf,
     // Token use per assistant message. A reply that continues after an approval adds to what it had.
     // state: 'working' until the reply ends by itself, so one that was cut off can be told from a finished one;
-    // 'limit' when it ended because it ran out of steps.
+    // 'limit' when it ended because it ran out of steps, 'full' when the model ran out of tokens.
     messageMetadata: ({ part }) => {
       if (part.type === 'start') return { state: 'working', started: Date.now() }
       if (part.type === 'finish-step') {
@@ -320,7 +321,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       if (window) usage.window = window
       // A continued reply keeps a compaction it already had.
       const compaction = compacted ?? (last?.role === 'assistant' ? last.metadata?.compaction : undefined)
-      const state = steps >= MAX_STEPS && part.finishReason === 'tool-calls' ? 'limit' : 'done'
+      const state = part.finishReason === 'length' ? 'full' : steps >= MAX_STEPS && part.finishReason === 'tool-calls' ? 'limit' : 'done'
       return compaction ? { state, usage, compaction } : { state, usage }
     }
   })

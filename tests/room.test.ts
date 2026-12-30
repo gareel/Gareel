@@ -119,3 +119,10 @@ test('a chat is summarised at the learned limit, also when the provider never to
   expect(await compactIfFull(model, chat, '', 10_000)).toEqual({ summary: 'SUMMARY', from: '3' })
   expect(await compactIfFull(model, chat, '', 100_000)).toBeUndefined()
 })
+
+test('digits count for more, since many models read each as a token', () => {
+  const numbers = steps(4, 0)
+  for (const message of numbers.filter((item) => item.role === 'tool')) message.content[0].output.value = '1234567890'.repeat(400)
+  expect(lengths(fit(steps(4, 4000), 0, 10_000, new Map()))[0]).toBe(4000)
+  expect(lengths(fit(numbers, 0, 10_000, new Map()))[0]).toBeLessThan(600)
+})

@@ -50,7 +50,7 @@ test('nothing outside the folder shows, also not through a link', async () => {
 })
 
 test('a glob counts from the folder', async () => {
-  expect(await run('list', { pattern: '*.txt' })).toBe('No files match')
+  expect(await run('list', { pattern: '*.txt' })).toMatch(/^Not directly in the folder, but deeper:\nmany\/f000.txt\n/)
   for (const pattern of ['**/f650.txt', './many/f650.txt', 'many\\f650.txt', 'MANY/f650.*', '{many,other}/f65[0].txt'])
     expect(await run('list', { pattern }), pattern).toBe('many/f650.txt')
 })
@@ -76,4 +76,16 @@ test('grep stops at 200 matches, and leaves out binary files', async () => {
 
 test('Stop ends a search', async () => {
   await expect(run('grep', { pattern: 'needle' }, AbortSignal.abort())).rejects.toThrow()
+})
+
+test('list shows folders, and where a file is that is not at the top', async () => {
+  expect((await run('list', { pattern: '*' })).split('\n')).toEqual(expect.arrayContaining(['many/', 'big.csv']))
+  expect(await run('list', { pattern: '*' })).not.toMatch(/node_modules|link|secret/)
+  expect(await run('list', { pattern: 'many' })).toBe('many/')
+  expect(await run('list', { pattern: './many/' })).toBe('many/')
+  expect(await run('list', { pattern: 'f650.txt' })).toBe('Not directly in the folder, but deeper:\nmany/f650.txt')
+  expect(await run('list', { pattern: 'F65?.txt' })).toContain('many/f651.txt')
+  expect(await run('list', { pattern: 'secret.txt' })).toBe('No files match')
+  expect(await run('list', { pattern: '../*' })).not.toMatch(/outside|secret/)
+  expect(await run('list', { pattern: '**/*.csv' })).toBe('big.csv')
 })

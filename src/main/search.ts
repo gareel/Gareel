@@ -46,6 +46,15 @@ export async function find(root: string, pattern: string, signal?: AbortSignal):
   return paths.sort()
 }
 
+// The folders that match, as "docs/". ripgrep lists only files, so these come from the files in them.
+export async function findFolders(root: string, pattern: string, signal?: AbortSignal): Promise<string[]> {
+  const folder = pattern.replaceAll('\\', '/').replace(/^(\.?\/)+|\/+$/g, '')
+  if (!folder || folder.includes('**')) return []
+  const depth = folder.split('/').length
+  const files = await find(root, `${folder}/**`, signal)
+  return [...new Set(files.map((path) => `${path.split('/').slice(0, depth).join('/')}/`))]
+}
+
 const MANY = 5000
 export type Hit = { path: string; line: number; text: string }
 

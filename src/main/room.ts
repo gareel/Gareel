@@ -15,6 +15,8 @@ export type Limit = { tokens: number }
 export const ASSUMED_WINDOW = 128_000
 
 const CHARS_PER_TOKEN = 3 // On the low side, so a request is rather counted as too large.
+// Many models read each digit as a token of its own, so a table of numbers takes far more than its length says.
+const weight = (text: string): number => text.length + (CHARS_PER_TOKEN - 1) * (text.match(/\d/g)?.length ?? 0)
 const FULL = 0.75 // Leaves room for the answer.
 const AFTER = 0.5
 const RECENT = 0.2 // The newest results stay whole.
@@ -38,13 +40,16 @@ const outputText = (output: any): string =>
   typeof output.value === 'string' ? output.value : JSON.stringify(output.value ?? '', (key, value) => (key === 'data' ? undefined : value))
 
 function sizeOf(part: any): number {
-  if (part.type === 'text' || part.type === 'reasoning') return part.text.length
-  if (part.type === 'tool-call') return JSON.stringify(part.input ?? '').length
-  if (part.type === 'tool-result') return outputText(part.output).length + imageCount(part) * IMAGE_CHARS
+  if (part.type === 'text' || part.type === 'reasoning') return weight(part.text)
+  if (part.type === 'tool-call') return weight(JSON.stringify(part.input ?? ''))
+  if (part.type === 'tool-result') return weight(outputText(part.output)) + imageCount(part) * IMAGE_CHARS
   return part.type === 'file' ? IMAGE_CHARS : 0
 }
 const sizeOfPrompt = (prompt: Prompt): number =>
-  prompt.reduce((sum, { content }) => sum + (typeof content === 'string' ? content.length : (content as any[]).reduce((all, part) => all + sizeOf(part), 0)), 0)
+  prompt.reduce(
+    (sum, { content }) => sum + (typeof content === 'string' ? weight(content) : (content as any[]).reduce((all, part) => all + sizeOf(part), 0)),
+    0
+  )
 
 function shortPart(part: any, keep: number): any {
   if (part.type === 'tool-call') return { ...part, input: cutInput(part.input, keep) }
@@ -117,7 +122,7 @@ const TRIES = 5 // A model with a small window behind a provider that does not s
 
 export function withRoom(model: Model, limit: Limit, kept: Map<string, number>): Model {
   const send = async <T>(params: Request, call: (params: Request) => PromiseLike<T>): Promise<T> => {
-    const tools = JSON.stringify(params.tools ?? []).length
+    const tools = weight(JSON.stringify(params.tools ?? []))
     let prompt = fit(params.prompt, tools, limit.tokens, kept)
     for (let attempt = 1; ; attempt++) {
       try {
