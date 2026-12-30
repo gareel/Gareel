@@ -171,7 +171,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
   const { provider: searchProvider, exaKey, tavilyKey } = settings.search
   const searchKey = searchProvider === 'tavily' ? tavilyKey : exaKey
   const web = webTools(body.messages, { provider: searchProvider, key: searchKey ? decrypt(searchKey) : '' }, !body.folder, run.heard)
-  const browser = browserTools(body.id, isRunning, body.messages, web.opensFreely)
+  const browser = browserTools(body.id, isRunning, body.messages, web.pageApproval)
   const commands = body.folder ? commandTools(body.folder, body.messages, settings.docker.on ? settings.docker.image : null) : { tools: {}, approval: {} }
   const connectors = await connectorTools()
   run.after.push(() => connectors.close())

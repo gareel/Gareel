@@ -1,4 +1,4 @@
-import { tool, type ModelMessage, type ToolSet } from 'ai'
+import { tool, type ModelMessage, type ToolApprovalStatus, type ToolSet } from 'ai'
 import { BrowserWindow, WebContentsView, nativeImage, session } from 'electron'
 import { z } from 'zod'
 import { asContent, shrink, type OpenedImage } from './vision'
@@ -387,7 +387,7 @@ export function browserTools(
   chatId: string,
   isRunning: (chatId: string) => boolean,
   messages: any[],
-  opensFreely: (url: string, current: ModelMessage[]) => boolean
+  pageApproval: (url: string, current: ModelMessage[]) => ToolApprovalStatus
 ) {
   const allowedSites = new Set<string>()
   for (const message of messages)
@@ -476,7 +476,7 @@ export function browserTools(
   const perSite = () => (allowedSites.has(currentSite()) ? undefined : ('user-approval' as const))
   const approval = {
     browser_open: ({ url }: { url: string }, { messages: current }: { messages: ModelMessage[] }) =>
-      opensFreely(url, current) || (URL.canParse(url) && ownServer(new URL(url))) ? undefined : ('user-approval' as const),
+      URL.canParse(url) && ownServer(new URL(url)) ? undefined : pageApproval(url, current),
     browser_click: perSite,
     browser_type: perSite,
     browser_press: perSite
