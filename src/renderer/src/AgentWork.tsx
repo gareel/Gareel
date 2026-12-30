@@ -1,5 +1,5 @@
 import { getToolName, isToolUIPart, type DynamicToolUIPart, type ToolUIPart, type UIMessage } from 'ai'
-import { BotIcon, ChevronDownIcon, ListTodoIcon } from 'lucide-react'
+import { BotIcon, CheckIcon, ChevronDownIcon, ListTodoIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MessageResponse } from '@/components/ai-elements/message'
 import {
@@ -72,7 +72,13 @@ export function TodoList({ messages }: { messages: UIMessage[] }) {
           <QueueList className="mt-1">
             {todos.map((todo, index) => (
               <QueueItem key={index} className="flex-row items-center gap-2 px-1.5">
-                <QueueItemIndicator completed={todo.status === 'done'} className={cn('mt-0', todo.status === 'doing' && 'border-primary bg-primary')} />
+                <span className="flex size-3.5 shrink-0 items-center justify-center">
+                  {todo.status === 'done' ? (
+                    <CheckIcon aria-label="Done" className="size-3.5 text-primary/70" />
+                  ) : (
+                    <QueueItemIndicator className={cn('mt-0', todo.status === 'doing' && 'border-primary bg-primary')} />
+                  )}
+                </span>
                 <QueueItemContent completed={todo.status === 'done'} className={cn(todo.status === 'doing' && 'text-foreground')}>
                   {todo.text}
                 </QueueItemContent>

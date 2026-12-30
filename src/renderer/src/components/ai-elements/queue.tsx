@@ -55,7 +55,7 @@ export const QueueItemContent = ({
     className={cn(
       "line-clamp-1 grow break-words",
       completed
-        ? "text-muted-foreground/50 line-through"
+        ? "text-muted-foreground/70"
         : "text-muted-foreground",
       className
     )}

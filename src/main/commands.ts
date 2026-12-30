@@ -260,7 +260,9 @@ export function commandTools(
   const tools: ToolSet = {
     run_command: tool({
       description:
-        `Run a ${isWindows ? 'PowerShell' : 'shell'} command on the user's computer, in the chat folder. Use it to run programs, tests, builds and package managers. ` +
+        `Run a ${isWindows && !docker ? 'Windows PowerShell 5.1' : 'shell'} command on the user's computer. It starts in the chat folder, so leave out cd. ` +
+        (isWindows && !docker ? 'Separate commands with ; because && and || do not work here. ' : '') +
+        'Use it to run programs, tests, builds and package managers. ' +
         'It runs as the user, with the network, so the user approves each new command, except ones that only look, such as git status, git diff and ls. Commands cannot ask for input: pass flags such as -y. ' +
         'Set background for servers and other commands that keep running, with port for a web server; the result then shows the first output, ' +
         'and process_output reads more. A web server started this way can be opened with browser_open at http://localhost:<port>.',

@@ -1,9 +1,11 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from 'ai'
 import { Tip } from '@/components/tip'
+import { structuredPatch } from 'diff'
 import { ChevronRightIcon, InfoIcon, Undo2Icon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Rule } from './AllowedCommands'
 import { call } from './api'
+import { DiffLines } from './ChangesTab'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { MessageResponse } from '@/components/ai-elements/message'
@@ -179,6 +181,21 @@ function useRule(command: string | undefined): Rule | null {
   return rule
 }
 
+// What a waiting write would change in a text file that is already there. Nothing for a new file, or when comparing takes too long.
+function useOverwrite(folder: string | null, path: string | undefined, content = '') {
+  const [before, setBefore] = useState<string | null>(null)
+  useEffect(() => {
+    if (!folder || path === undefined) return
+    void call<{ kind: string; text?: string }>('/project/read', { folder, path }).then(
+      (file) => setBefore(file.kind === 'text' ? (file.text ?? null) : null),
+      () => setBefore(null)
+    )
+  }, [folder, path])
+  if (before === null) return null
+  const lines = (text: string) => text.replace(/\r\n/g, '\n')
+  return structuredPatch('', '', lines(before), lines(content), '', '', { context: 3, timeout: 500 })?.hunks
+}
+
 function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, canUndo, onUndo }: Props) {
   const name = getToolName(part)
   const input = (part.input ?? {}) as Input
@@ -192,6 +209,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
   const planning = name === 'propose_plan'
   const page = name === 'web_fetch' || name === 'browser_open'
   const rule = useRule(waiting && name === 'run_command' && folder ? input.command : undefined)
+  const overwrite = useOverwrite(folder, waiting && name === 'write' ? input.path : undefined, input.content)
   async function alwaysAllow(approvalId: string) {
     setUndoError('')
     try {
@@ -304,7 +322,17 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
             <span className="text-foreground">Always allow</span> runs this action in every chat without asking, whatever it sends.
           </p>
         )}
-        {name === 'write' && <Block label="New content" text={input.content ?? ''} tone="bg-green-500/10" />}
+        {name === 'write' &&
+          (waiting && overwrite?.length ? (
+            <div>
+              <h4 className="mb-1 text-xs text-muted-foreground">Changes to the existing file</h4>
+              <div className="max-h-64 overflow-auto rounded-md border">
+                <DiffLines hunks={overwrite} max={Infinity} />
+              </div>
+            </div>
+          ) : (
+            <Block label="New content" text={input.content ?? ''} tone="bg-green-500/10" />
+          ))}
         {name === 'run_command' && (
           <>
             <Block label={waiting ? undefined : 'Command'} text={input.command ?? ''} />

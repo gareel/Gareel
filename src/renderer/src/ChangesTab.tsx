@@ -341,7 +341,7 @@ function FileDiff({
 type Hunk = ReturnType<typeof structuredPatch>['hunks'][number]
 
 // Lines with their old and new numbers, as in a code review. A gap between parts of the file shows as a thin row.
-function DiffLines({ hunks }: { hunks: Hunk[] }) {
+export function DiffLines({ hunks, max = MAX_LINES }: { hunks: Hunk[]; max?: number }) {
   let count = 0
   return (
     <div className="overflow-x-auto pb-2 font-mono text-xs leading-5">
@@ -353,8 +353,8 @@ function DiffLines({ hunks }: { hunks: Hunk[] }) {
             {index > 0 && <div className="h-5 bg-muted/50 px-3 text-muted-foreground">⋯</div>}
             {hunk.lines.map((line, lineIndex) => {
               if (line.startsWith('\\')) return null
-              if (++count > MAX_LINES)
-                return count === MAX_LINES + 1 ? (
+              if (++count > max)
+                return count === max + 1 ? (
                   <p key={lineIndex} className="px-3 py-1 font-sans text-muted-foreground">
                     More changes not shown.
                   </p>
