@@ -13,10 +13,10 @@ Open **Models > Subscriptions** and choose **Continue with ChatGPT**. Sign in at
 
 - **Limits**: what Gareel uses counts toward your plan, together with other apps you allowed. **Manage usage**, below ChatGPT's models in the model menu, opens ChatGPT's settings. There you see what is used and can set how much Gareel may use.
 - **Models**: OpenAI decides which models your account can use here.
-- **Signing out**: choose **Edit**, then **Sign out**. This also ends Gareel's access at OpenAI. If you were offline, remove Gareel in ChatGPT's settings as well.
+- **Signing out**: open the **⋯** menu next to ChatGPT and choose **Sign out**. This also ends Gareel's access at OpenAI. If you were offline, remove Gareel in ChatGPT's settings as well.
 - **Not every account works**: a workspace or region can be excluded. Gareel then shows what OpenAI answered.
 
-The sign-in is stored encrypted, like a key. OpenAI ends it after 30 days without use; then choose **Edit** and **Sign in again**.
+The sign-in is stored encrypted, like a key. OpenAI ends it after 30 days without use; then choose **⋯ > Edit** and **Sign in again**.
 
 ## Add an API key
 
@@ -26,7 +26,7 @@ Open **Models > API keys** and choose **Add API key**:
 2. Paste the key. **Get a key** opens the provider's page where you create one.
 3. Choose a **Model** from the list, then **Save**. If a provider gives no list, type the model's name.
 
-You can add several providers. **Edit** changes a provider's name or key, and **Remove** in there deletes it.
+You can add several providers. The **⋯** menu next to a provider has **Edit**, to change its name or key, and **Remove**.
 
 ## Local models
 
@@ -48,9 +48,9 @@ Good to know:
 
 ## Choose a model
 
-The model menu below the message box shows the models that are switched on, and the one in use. With several providers, each has its own submenu, under **API keys**, **Subscriptions** or **Local models** when you use more than one kind. It shows five models at once; the others are under **More models**.
+The model menu below the message box shows the models that are switched on, and the one in use. With several providers, each has its own submenu, under **Subscriptions**, **API keys** or **Local models** when you use more than one kind. It shows five models at once; the others are under **More models**.
 
-At first, the newest model of each Claude family is on. For other providers all models are on, or only the chosen one when there are more than ten. To change this, open **Models**, click the provider or Ollama and switch models on or off. **Reset** goes back to the automatic choice.
+At first, the newest model of each Claude family is on. For other providers all models are on, or only the chosen one when there are more than ten. To change this, open **Models**, click the provider or Ollama and switch models on or off. **⋯ > Reset models** goes back to the automatic choice.
 
 Keys are stored encrypted with your operating system's key store and only sent to the provider they belong to.
 

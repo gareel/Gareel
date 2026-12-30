@@ -76,8 +76,8 @@ export const UsingYourPlan = ({ onClose }: { onClose: () => void }) => (
 )
 
 // In place of the form for an API key.
-type AccountProps = { provider: Provider; onSaved: (settings: Settings) => void; onCancel: () => void; onDelete: () => void }
-export function ChatGPTAccount({ provider, onSaved, onCancel, onDelete }: AccountProps) {
+type AccountProps = { provider: Provider; onSaved: (settings: Settings) => void }
+export function ChatGPTAccount({ provider, onSaved }: AccountProps) {
   const [error, setError] = useState('')
   return (
     <div className="grid gap-4">
@@ -94,14 +94,6 @@ export function ChatGPTAccount({ provider, onSaved, onCancel, onDelete }: Accoun
           {error}
         </p>
       )}
-      <DialogFooter>
-        <Button type="button" variant="ghost" className="mr-auto text-destructive" onClick={onDelete}>
-          Sign out
-        </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Close
-        </Button>
-      </DialogFooter>
     </div>
   )
 }
