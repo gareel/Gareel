@@ -14,7 +14,7 @@ Gareel runs on your computer, so some actions wait for your approval.
 | Opening a page whose address the assistant made up | When the address could carry your information, see [Web pages](#web-pages). Addresses from you, search results or pages it read open freely. |
 | Using a connector | Every time, unless you chose **Always allow** for that action. |
 | Clicking, typing or pressing keys in the browser pane | The first time on each site in a chat. |
-| Running a command | Every new command, also in **Changes allowed** mode, unless it [only looks](#commands-that-only-look) or you chose **Always allow** for it. |
+| Running a command | Every new command, also in **Changes allowed** mode, unless it [only looks](#commands-that-only-look) or you chose **Always allow** for it. In **Works on its own** mode, only [risky ones](#working-on-its-own). |
 
 ## Commands
 
@@ -34,6 +34,17 @@ These run without asking, in every project:
 - `node`, `npm`, `python`, `py` and `git` with `--version`.
 
 Only in a plain form: with common options and paths inside the project, without quotes, variables, pipes or redirects. Anything else asks as before. The Git ones also ask when the project's own Git settings name a program to run, because Git would start it.
+
+### Working on its own
+
+Choose **Work on its own** in the approval menu below the message box to give the agent a task and leave. Files change without asking, and before each new command your model gets a separate question: is this ordinary work in the project? If so, it runs. If not, the command waits for you, and the card says why.
+
+- **Runs**: installing the project's packages, building, testing, starting a local server, committing on this computer.
+- **Asks**: deleting your own files, throwing away Git changes, pushing or publishing, sending data away, reading passwords or keys, installing for the whole computer, and anything outside the project. The best-known of these always ask, whatever the model thinks. If the check fails or is unsure, the command asks too.
+
+Everything else on this page stays the same: connectors, unknown page addresses and clicks in the browser still ask, and some commands never run.
+
+The check catches mistakes, but it is a model and can be wrong, a small one sooner. Undo cannot put back what a command changes. Commit your work first, and [run commands in Docker](#running-commands-in-docker) to keep them away from the rest of your computer. The check uses some extra tokens for each new command.
 
 ### Good to know
 
@@ -57,7 +68,7 @@ If you have [Docker](https://docs.docker.com/get-started/get-docker/), open **Se
 | --- | --- | --- |
 | Files it can reach | Everything you can | Only the project folder |
 | Internet | Yes | Yes |
-| Asks first | Every new command, unless it only looks | The same |
+| Asks first | Every new command, unless it only looks or the agent [works on its own](#working-on-its-own) | The same |
 | Runs in | PowerShell | Linux (`sh`) |
 
 Good to know:

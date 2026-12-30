@@ -29,6 +29,7 @@ import {
   GlobeIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  ShieldEllipsisIcon,
   ShieldOffIcon,
   SquareTerminalIcon,
   XIcon,
@@ -89,7 +90,7 @@ import { errorOf, folderName } from './text'
 type Props = {
   id: string
   initialFolder: string | null
-  initialAllowEdits: boolean
+  initialApproval: Approval
   // Turned on with /plan: the agent only looks until the user starts its plan.
   initialPlan: boolean
   initialUndone: string[]
@@ -322,7 +323,12 @@ const changesIn = (messages: UIMessage[], undone: string[], noCopy: string[]): s
     .map((part: any) => part.toolCallId as string)
     .filter((toolCallId) => !undone.includes(toolCallId) && !noCopy.includes(toolCallId))
 
-const rememberedAllow = (folder: string): boolean => localStorage.getItem(`allowEdits:${folder}`) === '1'
+// What runs without asking: nothing, file changes, or also the commands that a check finds safe.
+export type Approval = 'ask' | 'allow' | 'alone'
+const APPROVALS: Approval[] = ['ask', 'allow', 'alone']
+const settingsOf = (approval: Approval) => ({ allowEdits: approval !== 'ask', alone: approval === 'alone' })
+// The choice made for a folder before, kept as a number.
+const remembered = (folder: string): Approval | undefined => APPROVALS[Number(localStorage.getItem(`allowEdits:${folder}`) ?? -1)]
 
 type ModelMenuProps = {
   providers: Provider[]
@@ -459,7 +465,7 @@ function CopyReply({ message }: { message: UIMessage }) {
 export function Chat({
   id,
   initialFolder,
-  initialAllowEdits,
+  initialApproval,
   initialPlan,
   initialUndone,
   noCopy,
@@ -486,14 +492,15 @@ export function Chat({
 }: Props) {
   const [folder, setFolder] = useState(initialFolder)
   // A chat opened in a folder (the + on a project) starts with the choice made for that folder before.
-  const [allowEdits, setAllowEdits] = useState(initialMessages.length ? initialAllowEdits : !!folder && rememberedAllow(folder))
+  const [approval, setApproval] = useState<Approval>(initialMessages.length ? initialApproval : (folder && remembered(folder)) || 'ask')
+  const allowEdits = approval !== 'ask'
   const [asking, setAsking] = useState<string | null>(null)
   const folderRef = useRef(folder)
   folderRef.current = folder
   const needsFolder = mode === 'work' && !folder
   useEffect(() => onFolderChange(folder), [folder, onFolderChange])
-  const allowRef = useRef(allowEdits)
-  allowRef.current = allowEdits
+  const approvalRef = useRef(approval)
+  approvalRef.current = approval
   const [plan, setPlan] = useState(initialPlan)
   const planRef = useRef(plan)
   planRef.current = plan
@@ -510,7 +517,7 @@ export function Chat({
         // A reply that goes on after an approval adds to its message. A replay would clear that message first;
         // this keeps it. A new reply has its own message, so it starts empty either way.
         resumeStreamIsReplay: false,
-        body: () => ({ folder: folderRef.current, allowEdits: allowRef.current, plan: planRef.current, undone: undoneRef.current })
+        body: () => ({ folder: folderRef.current, ...settingsOf(approvalRef.current), plan: planRef.current, undone: undoneRef.current })
       }),
     []
   )
@@ -553,21 +560,21 @@ export function Chat({
   // The main process saves what is sent and each reply. The window saves what the user changes besides that:
   // the approval choice, an undone change, an answered approval, a rewind. Only when something changed,
   // so opening a chat does not move it to the top of the list.
-  const savedSettings = useRef(JSON.stringify({ folder, allowEdits, plan, undone }))
+  const savedSettings = useRef(JSON.stringify({ folder, ...settingsOf(approval), plan, undone }))
   const savedMessages = useRef(messages)
   const wasBusy = useRef(busy)
   useEffect(() => {
     // Also at the moment a reply ends: after Stop, the main process can have more of it than the window does.
     if (busy || wasBusy.current) savedMessages.current = messages
     wasBusy.current = busy
-    const settings = { folder, allowEdits, plan, undone }
+    const settings = { folder, ...settingsOf(approval), plan, undone }
     const text = JSON.stringify(settings)
     const changed = messages !== savedMessages.current
     if (!changed && (text === savedSettings.current || !started)) return
     savedSettings.current = text
     savedMessages.current = messages
     call<ChatSummary[]>(`/chats/${id}`, changed ? { ...settings, messages } : settings).then(onSaved)
-  }, [busy, started, folder, allowEdits, plan, undone, messages, id, onSaved])
+  }, [busy, started, folder, approval, plan, undone, messages, id, onSaved])
 
   async function undoChange(toolCallId: string) {
     await call(`/chats/${id}/undo`, { toolCallId })
@@ -644,7 +651,17 @@ export function Chat({
   async function branch(index: number) {
     const branchId = crypto.randomUUID()
     const title = `${textOf(messages[0]).slice(0, 70)} (branch)`
-    onSaved(await call<ChatSummary[]>(`/chats/${branchId}`, { title, folder, allowEdits, plan, undone, branchOf: id, messages: messages.slice(0, index + 1) }))
+    onSaved(
+      await call<ChatSummary[]>(`/chats/${branchId}`, {
+        title,
+        folder,
+        ...settingsOf(approval),
+        plan,
+        undone,
+        branchOf: id,
+        messages: messages.slice(0, index + 1)
+      })
+    )
     onOpenChat(branchId)
   }
 
@@ -708,10 +725,10 @@ export function Chat({
     localStorage.setItem('lastFolder', next)
     folderRef.current = next
     setFolder(next)
-    const remembered = localStorage.getItem(`allowEdits:${next}`)
-    allowRef.current = remembered === '1'
-    setAllowEdits(remembered === '1')
-    if (remembered === null) setAsking(next)
+    const before = remembered(next)
+    approvalRef.current = before ?? 'ask'
+    setApproval(before ?? 'ask')
+    if (!before) setAsking(next)
   }
 
   // Above the question of a new Code chat: which project it works in. Recent projects, or another folder.
@@ -752,10 +769,10 @@ export function Chat({
     </DropdownMenu>
   )
 
-  function decide(allow: boolean) {
-    if (folder) localStorage.setItem(`allowEdits:${folder}`, allow ? '1' : '0')
-    allowRef.current = allow
-    setAllowEdits(allow)
+  function decide(next: Approval) {
+    if (folder) localStorage.setItem(`allowEdits:${folder}`, String(APPROVALS.indexOf(next)))
+    approvalRef.current = next
+    setApproval(next)
     setAsking(null)
   }
 
@@ -894,17 +911,17 @@ export function Chat({
       )}
       {folder && (
         <DropdownMenu>
-          <Tip label="When changes need your approval">
+          <Tip label="What needs your approval">
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm">
-                {allowEdits ? <ShieldOffIcon /> : <ShieldCheckIcon />}
-                <span className="hidden sm:inline">{allowEdits ? 'Changes allowed' : 'Asks first'}</span>
+                {approval === 'ask' ? <ShieldCheckIcon /> : approval === 'allow' ? <ShieldOffIcon /> : <ShieldEllipsisIcon />}
+                <span className="hidden sm:inline">{approval === 'ask' ? 'Asks first' : approval === 'allow' ? 'Changes allowed' : 'Works on its own'}</span>
                 <ChevronDownIcon className="text-muted-foreground" />
               </Button>
             </DropdownMenuTrigger>
           </Tip>
           <DropdownMenuContent align="start" className="w-72">
-            <DropdownMenuRadioGroup value={allowEdits ? 'allow' : 'ask'} onValueChange={(next) => decide(next === 'allow')}>
+            <DropdownMenuRadioGroup value={approval} onValueChange={(next) => decide(next as Approval)}>
               <DropdownMenuRadioItem value="ask" className="items-start">
                 <ShieldCheckIcon className="mt-0.5" />
                 <div>
@@ -917,6 +934,13 @@ export function Chat({
                 <div>
                   <div>Allow changes</div>
                   <div className="text-xs text-muted-foreground">Changes in {folderName(folder)} run without asking</div>
+                </div>
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="alone" className="items-start">
+                <ShieldEllipsisIcon className="mt-0.5" />
+                <div>
+                  <div>Work on its own</div>
+                  <div className="text-xs text-muted-foreground">Also runs commands; risky ones ask you</div>
                 </div>
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
@@ -958,7 +982,7 @@ export function Chat({
 
   // Asked once when a folder is chosen. Closing the dialog keeps the safe choice.
   const permission = (
-    <Dialog open={asking !== null} onOpenChange={(open) => !open && decide(false)}>
+    <Dialog open={asking !== null} onOpenChange={(open) => !open && decide('ask')}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Allow changes in {asking && folderName(asking)}?</DialogTitle>
@@ -968,10 +992,10 @@ export function Chat({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => decide(false)}>
+          <Button variant="outline" onClick={() => decide('ask')}>
             Ask before each change
           </Button>
-          <Button onClick={() => decide(true)}>Allow changes</Button>
+          <Button onClick={() => decide('allow')}>Allow changes</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

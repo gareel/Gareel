@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, rmSync } from 'node:fs'
-import { createAgentUIStream, generateText, isStepCount, tool, ToolLoopAgent, type LanguageModel, type Tool, type UIMessageChunk } from 'ai'
+import { createAgentUIStream, generateText, isStepCount, tool, ToolLoopAgent, type LanguageModel, type ModelMessage, type Tool, type UIMessageChunk } from 'ai'
 import { shell } from 'electron'
 import { z } from 'zod'
 import { helperTool, todoTool } from './agents'
@@ -19,6 +19,7 @@ import { modelFor, thinkingOptions } from './models'
 import { notifyEnded } from './notify'
 import { pin, removePinned, sections } from './pinned'
 import { lookOnly, lookOnlyApproval, PLAN_TOOL, planGuidance, planTool } from './plan'
+import { reviewCommand } from './review'
 import { chatsChanged, isRunning, readyForRun, startRun, type Run } from './runs'
 import { decrypt, loadSettings, styleText } from './settings'
 import { fileTools } from './tools'
@@ -44,8 +45,12 @@ function undoneNote(messages: any[], undone: string[]): string {
 
 // Steps in one reply before it pauses and the chat offers Continue, so a stuck agent cannot run on unseen.
 const MAX_STEPS = 50
+// The user is away on purpose, so there is more time to finish.
+const MAX_STEPS_ALONE = 200
 
-type ChatRequest = { id: string; messages: any[]; folder?: string | null; allowEdits?: boolean; plan?: boolean; undone?: string[] }
+const userText = (message: any): string => (message.parts ?? []).flatMap((part: any) => (part.type === 'text' ? [part.text] : [])).join('\n')
+
+type ChatRequest = { id: string; messages: any[]; folder?: string | null; allowEdits?: boolean; alone?: boolean; plan?: boolean; undone?: string[] }
 
 // Saves the user's message and starts the reply. Everything that goes wrong from here is part of the reply,
 // so it reaches the chat also when the user has gone elsewhere.
@@ -56,6 +61,7 @@ export async function startReply(input: ChatRequest): Promise<void> {
   saveChat(body.id, {
     folder: body.folder || null,
     allowEdits: body.allowEdits === true,
+    alone: body.alone === true,
     plan: body.plan === true,
     undone: body.undone ?? [],
     messages: body.messages,
@@ -118,11 +124,11 @@ export async function compactChat(id: string): Promise<any[]> {
 // /clear: empties a chat, which keeps its place, folder and approval choice. As with a deleted chat, the old one goes to the Recycle Bin.
 export async function clearChat(id: string): Promise<void> {
   if (isRunning(id)) throw new Error('Wait until the reply is done, then clear the chat.')
-  const { folder, allowEdits, plan } = loadChat(id)
+  const { folder, allowEdits, alone, plan } = loadChat(id)
   await shell.trashItem(chatFile(id))
   rmSync(undoDir(id), { recursive: true, force: true })
   removePinned(id)
-  saveChat(id, { title: '', folder, allowEdits, plan, messages: [] })
+  saveChat(id, { title: '', folder, allowEdits, alone, plan, messages: [] })
 }
 
 // /feedback: writes the user's words out as an issue about Gareel. The window shows it before anything leaves this computer.
@@ -172,7 +178,26 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
   const searchKey = searchProvider === 'tavily' ? tavilyKey : exaKey
   const web = webTools(body.messages, { provider: searchProvider, key: searchKey ? decrypt(searchKey) : '' }, !body.folder, run.heard)
   const browser = browserTools(body.id, isRunning, body.messages, web.pageApproval)
-  const commands = body.folder ? commandTools(body.folder, body.messages, settings.docker.on ? settings.docker.image : null) : { tools: {}, approval: {} }
+  // Tokens of the helpers and of the check on commands count toward the reply's use.
+  const helperUsage = { input: 0, output: 0, cached: 0 }
+  const review = (command: string, messages: ModelMessage[]): Promise<string | null> =>
+    reviewCommand(
+      {
+        model: languageModel,
+        folder: body.folder!,
+        asked: [...body.messages.filter((message) => message.role === 'user').map(userText), ...run.heard],
+        signal: run.signal,
+        onUsage: (usage) => {
+          helperUsage.input += usage.inputTokens ?? 0
+          helperUsage.output += usage.outputTokens ?? 0
+        }
+      },
+      command,
+      messages
+    )
+  const commands = body.folder
+    ? commandTools(body.folder, body.messages, settings.docker.on ? settings.docker.image : null, body.alone ? review : undefined)
+    : { tools: {}, approval: {} }
   const connectors = await connectorTools()
   run.after.push(() => connectors.close())
   const searchChatsTool = tool({
@@ -196,13 +221,12 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     web_fetch: helperFetch,
     search_chats: searchChatsTool
   }
-  // Helper tokens count toward the reply's use.
-  const helperUsage = { input: 0, output: 0, cached: 0 }
   const task = helperTool(languageModel, helperTools, providerOptions, (input, output, cached) => {
     helperUsage.input += input
     helperUsage.output += output
     helperUsage.cached += cached
   })
+  const maxSteps = body.folder && body.alone ? MAX_STEPS_ALONE : MAX_STEPS
   const planning = !!body.folder && body.plan === true
   // The plan tool stays once the chat has used it, to carry on after the approval.
   const planned = body.messages.some((message) => message.parts?.some((part: any) => part.type === `tool-${PLAN_TOOL}`))
@@ -261,13 +285,14 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
           }),
       ...web.approval,
       ...browser.approval,
-      // Commands always ask, also when changes are allowed: they run outside Undo, and as the user or in Docker.
+      // Commands also ask when changes are allowed: they run outside Undo, and as the user or in Docker.
+      // When the agent works on its own, a check decides which ones ask.
       ...commands.approval,
       ...connectors.approval,
       ...(planning ? lookOnlyApproval(allTools) : {}),
       [PLAN_TOOL]: 'user-approval'
     },
-    stopWhen: isStepCount(MAX_STEPS),
+    stopWhen: isStepCount(maxSteps),
     providerOptions
   })
   // The chat as saved, with the reply so far. The model's view of it (notes, summary, document text) is not saved.
@@ -321,7 +346,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       if (window) usage.window = window
       // A continued reply keeps a compaction it already had.
       const compaction = compacted ?? (last?.role === 'assistant' ? last.metadata?.compaction : undefined)
-      const state = part.finishReason === 'length' ? 'full' : steps >= MAX_STEPS && part.finishReason === 'tool-calls' ? 'limit' : 'done'
+      const state = part.finishReason === 'length' ? 'full' : steps >= maxSteps && part.finishReason === 'tool-calls' ? 'limit' : 'done'
       return compaction ? { state, usage, compaction } : { state, usage }
     }
   })

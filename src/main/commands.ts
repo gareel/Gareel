@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { tool, type ToolSet } from 'ai'
+import { tool, type ModelMessage, type ToolApprovalStatus, type ToolSet } from 'ai'
 import { z } from 'zod'
 import { isAllowed } from './allowed'
 import { allowLocalPort } from './browser'
@@ -248,14 +248,23 @@ async function settled(run: Running): Promise<void> {
 export function commandTools(
   root: string,
   messages: any[],
-  image: string | null
-): { tools: ToolSet; approval: Record<string, (input: any) => 'user-approval' | 'not-applicable'> } {
+  image: string | null,
+  // Looks at a new command in the user's place (see review.ts): null when it may run, otherwise why the user has to decide.
+  review?: (command: string, messages: ModelMessage[]) => Promise<string | null>
+): { tools: ToolSet; approval: Record<string, (input: any, options: { toolCallId: string; messages: ModelMessage[] }) => Promise<ToolApprovalStatus>> } {
   const docker = image !== null
   // Commands the user already approved in this chat run again without asking, in the same place.
+  // Not one that only the review let through: the user never saw it.
   const approved = new Set<string>()
+  const answered = new Set<string>()
   for (const message of messages)
-    for (const part of message.parts ?? [])
-      if (part.type === 'tool-run_command' && part.state === 'output-available' && (part.output?.docker === true) === docker) approved.add(part.input?.command)
+    for (const part of message.parts ?? []) {
+      if (part.type !== 'tool-run_command' || !part.approval?.approved) continue
+      answered.add(part.toolCallId)
+      if (part.state === 'output-available' && (part.output?.docker === true) === docker) approved.add(part.input?.command)
+    }
+  // What the review let through in this reply.
+  const reviewed = new Set<string>()
 
   const tools: ToolSet = {
     run_command: tool({
@@ -321,7 +330,15 @@ export function commandTools(
     tools,
     // Blocked commands skip the approval card: they fail with the reason instead.
     approval: {
-      run_command: ({ command }) => (blockedReason(command) || approved.has(command) || isAllowed(root, command, docker) ? 'not-applicable' : 'user-approval')
+      run_command: async ({ command }, { toolCallId, messages }) => {
+        if (blockedReason(command) || approved.has(command) || reviewed.has(command) || isAllowed(root, command, docker)) return 'not-applicable'
+        // Asked again as the reply goes on after the user's answer.
+        if (!review || answered.has(toolCallId)) return 'user-approval'
+        const reason = await review(command, messages)
+        if (reason !== null) return { type: 'user-approval', reason }
+        reviewed.add(command)
+        return 'not-applicable'
+      }
     }
   }
 }

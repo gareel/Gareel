@@ -43,8 +43,9 @@ Below the message box, the approval mode decides whether file changes wait for y
 
 - **Asks first**: every change shows what it will do, with **Approve** and **Decline**.
 - **Changes allowed**: the agent edits files without asking.
+- **Works on its own**: the agent also runs commands. Your model checks each new one first, and [risky ones ask you](/guides/approvals/#working-on-its-own).
 
-Each change has an **Undo** button that puts the file back. If the file changed again since, undo the later change first. Each new command asks, unless it only looks, such as `git status`, or you chose **Always allow** for it; see [Approvals and safety](/guides/approvals/).
+Each change has an **Undo** button that puts the file back. If the file changed again since, undo the later change first. In the first two modes, each new command asks, unless it only looks, such as `git status`, or you chose **Always allow** for it; see [Approvals and safety](/guides/approvals/).
 
 The **Changes** tab of the control pane lists every file this chat changed, as one diff from before its first change to now. **Undo** there puts the file back as it was before the chat; when one step also changed other files, those go back too. **Open** shows the file in the File tab.
 
@@ -52,7 +53,7 @@ The **Changes** tab of the control pane lists every file this chat changed, as o
 
 Type `/plan` in the message box, alone or with a task after it. The agent then only looks around and shows a plan. Nothing changes until you choose **Start**. The message box shows **Plan mode** meanwhile; click it, or type `/plan` again, to stop planning.
 
-While planning, the agent reads files, searches and reads web pages. Changing files, running commands, using connectors and clicking on web pages are blocked. To change the plan, type what should be different, or choose **Keep planning**. **Start** ends planning, and the approval mode applies again: **Asks first** or **Changes allowed**.
+While planning, the agent reads files, searches and reads web pages. Changing files, running commands, using connectors and clicking on web pages are blocked. To change the plan, type what should be different, or choose **Keep planning**. **Start** ends planning, and the approval mode applies again: **Asks first**, **Changes allowed** or **Works on its own**.
 
 ### Git
 
