@@ -95,6 +95,7 @@ async function nameChat(id: string, model: LanguageModel, firstText: string): Pr
   const before = loadChat(id).title
   const { text } = await generateText({
     model,
+    reasoning: 'provider-default',
     prompt: `Write a title of 2 to 5 words for a chat that starts with the message below. Use plain words with spaces, in the language of the message. Reply with the title only.\n\nThe message:\n${firstText.slice(0, 2000)}`,
     // A local model may have to load first.
     abortSignal: AbortSignal.timeout(120_000)
@@ -152,6 +153,7 @@ export async function writeFeedback(chatId: string, note: string): Promise<strin
     .slice(-10_000)
   const { text } = await generateText({
     model: languageModel,
+    reasoning: 'provider-default',
     system: `You write out a user's feedback about Gareel, a desktop app in which an AI agent chats and works in the user's folders, as an issue for its developers.
 Write plain text in English. The first line is a title of at most 70 characters. Then an empty line, then at most 80 words: what happened, and what the user expected or suggests.
 Say only what the user says. Use the chat only to see what they mean, such as which step or which error message. Do not guess at causes, and do not add ideas of your own.

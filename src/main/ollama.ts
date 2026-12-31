@@ -34,12 +34,18 @@ const isInstalled = (): boolean =>
     (folder) => folder && (existsSync(join(folder, 'ollama.exe')) || existsSync(join(folder, 'ollama')))
   )
 
-export type OllamaModel = { id: string; tools: boolean; sees: boolean; window: number }
+export type OllamaModel = { id: string; tools: boolean; sees: boolean; thinks: boolean; window: number }
 
 async function ollamaModel(id: string): Promise<OllamaModel> {
   const { capabilities = [], model_info: info = {} } = await ask('/api/show', { model: id })
   const most = Number(info[`${info['general.architecture']}.context_length`]) || WINDOW
-  return { id, tools: capabilities.includes('tools'), sees: capabilities.includes('vision'), window: Math.min(WINDOW, most) }
+  return {
+    id,
+    tools: capabilities.includes('tools'),
+    sees: capabilities.includes('vision'),
+    thinks: capabilities.includes('thinking'),
+    window: Math.min(WINDOW, most)
+  }
 }
 
 // The models downloaded in Ollama. One it cannot describe is left out.
@@ -52,11 +58,43 @@ export async function ollamaModels(): Promise<OllamaModel[]> {
 // Node's own fetch gives up after five minutes without a word, and a slow model can take longer to write a tool call.
 const patientFetch = ((url: string | URL, init?: RequestInit) => net.fetch(String(url), init)) as typeof fetch
 
+// Ollama's first pieces of an answer are empty while the model still thinks. The library starts the text there, so the
+// thinking would come after the answer and stay open until the end. Here the text starts with its first word.
+export function thinkingFirst(): TransformStream<any, any> {
+  let start: unknown
+  let thinking: string | undefined
+  return new TransformStream({
+    transform(part, controller) {
+      if (part.type === 'text-start') return void (start = part)
+      if (part.type === 'reasoning-start') thinking = part.id
+      else if (part.type.startsWith('reasoning-') && !thinking) return // Closed below.
+      if (part.type === 'reasoning-end') thinking = undefined
+      if (start && part.type === 'text-end') return void (start = undefined) // There was no text.
+      if (start && part.type === 'text-delta') {
+        if (!part.delta) return
+        if (thinking) controller.enqueue({ type: 'reasoning-end', id: thinking })
+        thinking = undefined
+        controller.enqueue(start)
+        start = undefined
+      }
+      controller.enqueue(part)
+    }
+  })
+}
+
 // The window goes with every request: Ollama loads a model again when it changes. Its OpenAI-compatible address cannot set it.
 export const ollamaChat = (id: string, window: number) =>
   wrapLanguageModel({
     model: createOllama({ baseURL: `${ollamaURL()}/api`, fetch: patientFetch })(id),
-    middleware: defaultSettingsMiddleware({ settings: { providerOptions: { ollama: { options: { num_ctx: window } } } } })
+    middleware: [
+      defaultSettingsMiddleware({ settings: { providerOptions: { ollama: { options: { num_ctx: window } } } } }),
+      {
+        wrapStream: async ({ doStream }) => {
+          const { stream, ...rest } = await doStream()
+          return { stream: stream.pipeThrough(thinkingFirst()), ...rest }
+        }
+      }
+    ]
   })
 
 // Models being downloaded, by name. They go on while the window shows something else, until Gareel closes.

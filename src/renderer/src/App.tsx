@@ -40,7 +40,7 @@ import {
   SidebarSeparator,
   SidebarTrigger
 } from '@/components/ui/sidebar'
-import { activeProvider, call, isReady, startAccent, type Appearance, type ChatSummary, type Settings, type Update } from './api'
+import { activeProvider, call, isReady, startAccent, type Appearance, type ChatSummary, type Level, type Settings, type Update } from './api'
 import { MemoryScreen, SkillsScreen } from './KnowledgeScreens'
 import { ConnectorsScreen } from './ConnectorsScreen'
 import { Chat } from './Chat'
@@ -183,6 +183,12 @@ export default function App() {
   async function changeModel(id: string, model: string) {
     await call('/providers', { id, model })
     setSettings(await call<Settings>('/settings', { active: id }))
+  }
+
+  // Kept for this model, so another model has its own.
+  async function changeThinking(level: Level | null) {
+    const provider = activeProvider(settings)
+    if (provider) setSettings(await call<Settings>('/providers', { id: provider.id, thinking: { model: provider.model, level } }))
   }
 
   // Shift+click selects from the open chat to the clicked one, Ctrl+click adds or removes one.
@@ -744,6 +750,7 @@ export default function App() {
                 provider={activeProvider(settings)}
                 onOpenSettings={() => setScreen('models')}
                 onModelChange={changeModel}
+                onThinkingChange={changeThinking}
                 examples={chatsLoaded && chats.length === 0}
                 onWork={() => setMode('work')}
                 onSaved={setChats}

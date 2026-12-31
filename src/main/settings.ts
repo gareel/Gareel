@@ -5,13 +5,26 @@ import { join } from 'node:path'
 import { app, safeStorage } from 'electron'
 import { DEFAULT_IMAGE, isImage } from './docker'
 import { writeSafely } from './save'
+import { LEVELS, type Level } from './thinking'
 
 // What the user set up: providers and their keys, web search, response style, notifications and Docker.
 
 type ProviderType = 'compatible' | 'anthropic' | 'ollama' | 'chatgpt'
 // key: for ChatGPT the sign-in, see chatgpt.ts. account: whose it is.
 // shortlist: the models the user wants in the chat's menu; without it the window picks them.
-export type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; key: string; shortlist?: string[]; account?: string }
+// thinking: how much each model thinks, where the user chose that.
+type Thinking = Record<string, Level>
+export type Provider = {
+  id: string
+  type: ProviderType
+  name: string
+  baseURL: string
+  model: string
+  key: string
+  shortlist?: string[]
+  account?: string
+  thinking?: Thinking
+}
 // active: the provider chats use. search: which service web search uses, with any model, and the
 // user's own key for each. Both work without a key too, up to a free limit.
 type SearchProvider = 'exa' | 'tavily'
@@ -30,7 +43,7 @@ export const styleText: Record<ResponseStyle, string> = {
   concise: 'Answer as briefly as the question allows: the point first, no filler, no repeating the question, no closing offers. Use lists only for real lists.',
   detailed: 'Answer thoroughly: explain your reasoning, give context and examples, and cover the main alternatives and caveats.'
 }
-// A shortlist of null goes back to the automatic one.
+// A shortlist of null goes back to the automatic one, a level of null to the provider's own.
 export type ProviderInput = {
   id?: string
   type?: ProviderType
@@ -39,6 +52,7 @@ export type ProviderInput = {
   model?: string
   apiKey?: string
   shortlist?: string[] | null
+  thinking?: { model: string; level: Level | null }
 }
 type SettingsInput = {
   active?: string
@@ -105,6 +119,14 @@ export function saveSettings(input: SettingsInput): void {
   writeSettings(settings)
 }
 
+function thinkingOf(before: Thinking | undefined, change: ProviderInput['thinking']): Thinking | undefined {
+  if (!change) return before
+  const { [change.model]: _, ...others } = before ?? {}
+  if (change.level === null) return others
+  if (!LEVELS.includes(change.level)) throw new Error('Choose how much the model thinks.')
+  return { ...others, [change.model]: change.level }
+}
+
 // Adds a provider, or changes the fields given of one. The first provider becomes the one in use.
 export function saveProvider(input: ProviderInput): void {
   const settings = loadSettings()
@@ -120,7 +142,8 @@ export function saveProvider(input: ProviderInput): void {
     model: (input.model ?? existing?.model ?? '').trim(),
     key: input.apiKey ? encrypt(input.apiKey) : (existing?.key ?? ''),
     shortlist: input.shortlist === null ? undefined : (input.shortlist?.map(String) ?? existing?.shortlist),
-    account: existing?.account
+    account: existing?.account,
+    thinking: thinkingOf(existing?.thinking, input.thinking)
   }
   settings.providers = existing ? settings.providers.map((item) => (item.id === provider.id ? provider : item)) : [...settings.providers, provider]
   if (!activeProvider(settings)) settings.active = provider.id

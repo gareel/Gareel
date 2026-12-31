@@ -7,8 +7,21 @@ export const apiHeaders = { Authorization: `Bearer ${params.get('token')}` }
 export const startAccent: 'amber' | 'blue' = params.get('accent') === 'blue' ? 'blue' : 'amber'
 
 export type ProviderType = 'compatible' | 'anthropic' | 'ollama' | 'chatgpt'
+// How much a model thinks before it answers.
+export type Level = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 // One configured provider. The key itself never reaches the window, only whether one is saved.
-export type Provider = { id: string; type: ProviderType; name: string; baseURL: string; model: string; hasKey: boolean; shortlist?: string[]; account?: string }
+export type Provider = {
+  id: string
+  type: ProviderType
+  name: string
+  baseURL: string
+  model: string
+  hasKey: boolean
+  shortlist?: string[]
+  account?: string
+  // For each model where the user chose it.
+  thinking?: Record<string, Level>
+}
 // Gareel's own version, and where a newer one is: see src/main/update.ts.
 export type Update = { current: string; state: 'off' | 'store' | 'latest' | 'checking' | 'downloading' | 'ready' | 'failed'; next?: string }
 export type ResponseStyle = 'normal' | 'concise' | 'detailed'

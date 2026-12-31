@@ -21,6 +21,7 @@ import {
   CpuIcon,
   FileTextIcon,
   GitBranchIcon,
+  LightbulbIcon,
   PaperclipIcon,
   PencilIcon,
   RotateCcwIcon,
@@ -60,7 +61,7 @@ import {
   useProviderAttachments
 } from '@/components/ai-elements/prompt-input'
 import { ChatGPTLogo, ManageUsage } from './ChatGPT'
-import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isComplete, isReachable, type Provider } from './api'
+import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isComplete, isReachable, type Level, type Provider } from './api'
 import { ParticleField } from './ParticleField'
 import { PagesCard, ToolCall } from './ToolCall'
 import { Processes } from './Processes'
@@ -109,6 +110,7 @@ type Props = {
   provider: Provider | undefined
   onOpenSettings: () => void
   onModelChange: (providerId: string, model: string) => void
+  onThinkingChange: (level: Level | null) => void
   // Whether to show example tasks: there are no chats yet.
   examples: boolean
   // Turns this new chat into Code, for an example that needs a folder.
@@ -462,6 +464,54 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
   )
 }
 
+const levelNames: Record<Level, string> = { none: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' }
+
+// How much the model in use thinks. Only there when the model has a choice.
+function ThinkingMenu({ provider, busy, onChange }: { provider: Provider | undefined; busy: boolean; onChange: (level: Level | null) => void }) {
+  const [levels, setLevels] = useState<Level[]>([])
+  // Also after a reply: a model can have refused the level.
+  useEffect(() => {
+    if (!provider?.model) return setLevels([])
+    let live = true
+    call<Level[]>('/thinking', { id: provider.id }).then(
+      (found) => live && setLevels(found),
+      () => live && setLevels([])
+    )
+    return () => void (live = false)
+  }, [provider?.id, provider?.model, provider?.baseURL, busy])
+  if (!provider || !levels.length) return null
+
+  // Ollama only has on and off, and it is off until the user turns it on.
+  const local = provider.type === 'ollama'
+  const nameOf = (level: Level) => (local && level !== 'none' ? 'On' : levelNames[level])
+  const chosen = provider.thinking?.[provider.model]
+  const now = chosen && levels.includes(chosen) ? chosen : local ? 'none' : undefined
+  return (
+    <DropdownMenu>
+      <Tip label="How much the model thinks. More takes longer and uses more tokens.">
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" aria-label={`Thinking: ${now ? nameOf(now) : 'Default'}`}>
+            <LightbulbIcon />
+            <span className="hidden sm:inline">{now ? nameOf(now) : 'Default'}</span>
+            <ChevronDownIcon className="text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+      </Tip>
+      <DropdownMenuContent align="start">
+        <DropdownMenuLabel>Thinking</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={now ?? ''} onValueChange={(level) => onChange((level || null) as Level | null)}>
+          {!local && <DropdownMenuRadioItem value="">Default</DropdownMenuRadioItem>}
+          {levels.map((level) => (
+            <DropdownMenuRadioItem key={level} value={level}>
+              {nameOf(level)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 type Usage = { input: number; output: number; cached?: number; context?: number; window?: number }
 
 const tokens = (count: number): string => (count < 1000 ? String(count) : `${(count / 1000).toFixed(1)}k`)
@@ -509,6 +559,7 @@ export function Chat({
   provider,
   onOpenSettings,
   onModelChange,
+  onThinkingChange,
   examples: showExamples,
   onWork,
   onSaved,
@@ -1043,6 +1094,7 @@ export function Chat({
       )}
       {folder && <AllowedCommands folder={project!} docker={docker} open={showAllowed} onOpenChange={setShowAllowed} />}
       <ModelMenu providers={providers} provider={provider} onChange={onModelChange} onOpenSettings={onOpenSettings} />
+      <ThinkingMenu provider={provider} busy={busy} onChange={onThinkingChange} />
       {latestUsage?.window && latestUsage.context ? (
         <Context
           usedTokens={latestUsage.context}

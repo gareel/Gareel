@@ -1,9 +1,12 @@
 import { createAnthropic } from '@ai-sdk/anthropic'
+import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { defaultSettingsMiddleware, wrapLanguageModel } from 'ai'
 import { chatgptChat, chatgptModels } from './chatgpt'
 import { ollamaChat, ollamaModels } from './ollama'
 import { ASSUMED_WINDOW, withRoom, type Limit } from './room'
 import { activeProvider, decrypt, loadSettings, type Provider, type ProviderInput, type Settings } from './settings'
+import { levelsOf, reportedLevels, withThinking, type Level, type Refused, type Reported } from './thinking'
 import { withSight, type Sight } from './vision'
 
 // Fixed, so an ANTHROPIC_BASE_URL in the environment cannot send the key somewhere else.
@@ -14,6 +17,9 @@ const anthropicURL = 'https://api.anthropic.com'
 const windows = new Map<string, number>()
 // Whether each model can see images, as reported or found out.
 const sights = new Map<string, Sight>()
+// How much each model can be told to think, as reported, and what it refused.
+const thinks = new Map<string, Reported>()
+const refusals = new Map<string, Refused>()
 
 // OpenAI-compatible servers name this field differently, and many leave it out.
 const windowOf = (model: any): number =>
@@ -21,7 +27,7 @@ const windowOf = (model: any): number =>
 
 // The window size of the model in use, asking the provider once per model.
 async function contextWindow(provider: Provider): Promise<number> {
-  const key = `${provider.type}:${provider.baseURL}:${provider.model}`
+  const key = keyOf(provider)
   if (!windows.has(key)) await listModels({ id: provider.id }).catch(() => undefined)
   if (!windows.has(key)) windows.set(key, 0)
   return windows.get(key) ?? 0
@@ -35,6 +41,17 @@ function kept<T>(map: Map<string, T>, key: string, start: T): T {
   return map.get(key)!
 }
 
+const keyOf = ({ type, baseURL, model }: Provider): string => `${type}:${baseURL}:${model}`
+
+// The levels of thinking to choose from for a provider's model in use.
+export async function thinkingLevels(id: string): Promise<Level[]> {
+  const provider = loadSettings().providers.find((item) => item.id === id)
+  if (!provider?.model) return []
+  await contextWindow(provider)
+  const key = keyOf(provider)
+  return levelsOf(thinks.get(key) ?? {}, kept(refusals, key, { levels: new Set() }))
+}
+
 // Uses what is being typed in the provider form, or else what is saved for that provider.
 type Model = { id: string; name: string; noTools?: boolean }
 export async function listModels(input: ProviderInput): Promise<Model[]> {
@@ -44,12 +61,15 @@ export async function listModels(input: ProviderInput): Promise<Model[]> {
     return (await ollamaModels()).map((model) => {
       windows.set(`ollama::${model.id}`, model.window)
       sights.set(`ollama::${model.id}`, { sees: model.sees })
+      // Ollama knows on and off, and Gareel leaves it off until the user turns it on.
+      thinks.set(`ollama::${model.id}`, { levels: model.thinks ? ['none', 'high'] : [] })
       return { id: model.id, name: model.id, noTools: !model.tools || undefined }
     })
   if (type === 'chatgpt')
     return (await chatgptModels(saved?.id ?? '')).map((model) => {
       const key = `chatgpt::${model.slug}`
       windows.set(key, windowOf(model))
+      thinks.set(key, reportedLevels(model))
       if (Array.isArray(model.input_modalities)) sights.set(key, { sees: model.input_modalities.includes('image') })
       return { id: model.slug, name: model.display_name ?? model.slug }
     })
@@ -69,6 +89,7 @@ export async function listModels(input: ProviderInput): Promise<Model[]> {
   const models = ((await response.json()).data ?? []).map((model: any) => {
     const key = `${type}:${baseURL}:${model.id}`
     windows.set(key, windowOf(model))
+    thinks.set(key, reportedLevels(model))
     const takes = model.architecture?.input_modalities // OpenRouter
     const sees = anthropic ? model.capabilities?.image_input?.supported : Array.isArray(takes) ? takes.includes('image') : undefined
     if (sees !== undefined) sights.set(key, { sees })
@@ -77,6 +98,16 @@ export async function listModels(input: ProviderInput): Promise<Model[]> {
   // Anthropic lists the newest first.
   return anthropic ? models : models.sort((x: Model, y: Model) => x.id.localeCompare(y.id))
 }
+
+// OpenAI's own API. Its newest models only think and use tools together at its newer address, which other services
+// often lack. There OpenAI would keep each answer for a month, unless told not to.
+const isOpenAI = (baseURL: string): boolean => /^https:\/\/api\.openai\.com(\/|$)/i.test(baseURL)
+const openaiChat = (baseURL: string, apiKey: string, model: string) =>
+  wrapLanguageModel({
+    model: createOpenAI({ baseURL, apiKey }).responses(model),
+    // OpenAI gives summaries of the thinking only to organizations it has verified, and refuses the others.
+    middleware: defaultSettingsMiddleware({ settings: { providerOptions: { openai: { store: false, reasoningSummary: null } } } })
+  })
 
 // The model in use, with what is known about it, for one chat.
 export async function modelFor(settings: Settings, chatId: string) {
@@ -89,18 +120,24 @@ export async function modelFor(settings: Settings, chatId: string) {
   if (provider.type === 'ollama' && !(await listModels({ id: provider.id })).some((item) => item.id === model))
     throw new Error(`Ollama no longer has the model ${model}. Choose another one below the message box.`)
   const window = await contextWindow(provider)
-  const modelKey = `${provider.type}:${baseURL}:${model}`
+  const modelKey = keyOf(provider)
   const limit = kept(limits, modelKey, { tokens: window || ASSUMED_WINDOW })
   const anthropic = provider.type === 'anthropic'
+  const openai = provider.type === 'compatible' && isOpenAI(baseURL)
+  const base = anthropic
+    ? createAnthropic({ apiKey: decrypt(key), baseURL: `${anthropicURL}/v1` })(model)
+    : provider.type === 'ollama'
+      ? ollamaChat(model, window)
+      : provider.type === 'chatgpt'
+        ? chatgptChat(provider.id, model)
+        : openai
+          ? openaiChat(baseURL, decrypt(key), model)
+          : createOpenAICompatible({ name: 'custom', baseURL, apiKey: decrypt(key), includeUsage: true }).chatModel(model)
+  const options = provider.type === 'chatgpt' || openai ? 'openai' : provider.type === 'compatible' ? 'custom' : undefined
+  const refused = kept(refusals, modelKey, { levels: new Set<Level>() })
   const languageModel = withRoom(
     withSight(
-      anthropic
-        ? createAnthropic({ apiKey: decrypt(key), baseURL: `${anthropicURL}/v1` })(model)
-        : provider.type === 'ollama'
-          ? ollamaChat(model, window)
-          : provider.type === 'chatgpt'
-            ? chatgptChat(provider.id, model)
-            : createOpenAICompatible({ name: 'custom', baseURL, apiKey: decrypt(key), includeUsage: true }).chatModel(model),
+      withThinking(base, { level: provider.thinking?.[model], nested: thinks.get(modelKey)?.nested, cacheKey: chatId, options }, refused),
       kept(sights, modelKey, {}),
       anthropic
     ),
