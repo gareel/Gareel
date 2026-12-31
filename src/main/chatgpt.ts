@@ -260,7 +260,13 @@ export function chatgptChat(id: string, model: string) {
         ),
         providerOptions: {
           ...params.providerOptions,
-          openai: { store: false, forceReasoning: true, reasoningSummary: 'auto', systemMessageMode: 'developer' }
+          openai: {
+            store: false,
+            forceReasoning: true,
+            reasoningSummary: 'auto',
+            systemMessageMode: 'developer',
+            promptCacheKey: params.providerOptions?.openai?.promptCacheKey
+          }
         }
       }),
       wrapGenerate: async ({ doGenerate }) => {

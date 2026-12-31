@@ -88,6 +88,7 @@ export async function reviewCommand(
   try {
     const { text, usage } = await generateText({
       model,
+      reasoning: 'provider-default',
       system,
       prompt: [
         `Project folder: ${folder}`,

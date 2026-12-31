@@ -52,6 +52,15 @@ The model menu below the message box shows the models that are switched on, and 
 
 At first, the newest model of each Claude family is on. For other providers all models are on, or only the chosen one when there are more than ten. To change this, open **Models**, click the provider or Ollama and switch models on or off. **⋯ > Reset models** goes back to the automatic choice.
 
+## Choose how much the model thinks
+
+The menu with the light bulb, next to the model menu, sets how much the model thinks before it answers. **Low** is quick and fits small jobs. **High** and up fit hard problems, but take longer and use more tokens. **Default** leaves it to the provider.
+
+- The levels differ per model, and the menu is not there for models without them. Gareel uses what the provider says about each model.
+- If a provider says nothing about it, the menu has **Low**, **Medium** and **High**. If the model turns out to refuse a level, Gareel asks again without it and takes the level out of the menu until you restart.
+- Models in Ollama only have **Off** and **On**.
+- Gareel remembers your choice for each model. You can change it during a chat; it counts from your next message.
+
 Keys are stored encrypted with your operating system's key store and only sent to the provider they belong to.
 
 ## Prompt caching
@@ -59,6 +68,6 @@ Keys are stored encrypted with your operating system's key store and only sent t
 Providers charge less for input they have seen before. Gareel keeps the start of each chat the same from message to message, so providers can reuse it:
 
 - Anthropic: Gareel turns caching on for every chat.
-- OpenAI, DeepSeek, Gemini and most others cache on their own.
+- OpenAI, DeepSeek, Gemini and most others cache on their own. Gareel sends them a random number for each chat, which helps some of them find what they cached.
 
 The token count under a reply shows how much input was cached.
