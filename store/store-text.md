@@ -36,6 +36,17 @@ A small AI agent for work on your own files. Bring your own model: your ChatGPT 
 
 AI agent, AI assistant, chat, coding agent, local AI, bring your own key, open source
 
+## Pictures
+
+Upload them in this order, each with its caption. They show example data.
+
+1. `1-approve.png`: See each change before it happens, and approve or decline it.
+2. `2-chart.png`: Turn a spreadsheet into a chart and a short explanation.
+3. `3-document.png`: Ask about a document and get the points that matter.
+4. `4-changes.png`: See what changed in a folder, and undo it.
+
+Use `logo-300.png` as the app tile icon.
+
 ## Other fields
 
 - Category: Productivity
