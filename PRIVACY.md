@@ -8,7 +8,7 @@ For Gareel, the desktop app by 9FJ Studio. Last changed: 31 December 2026.
 
 Gareel keeps this in its data folder, `%APPDATA%\gareel`:
 
-- your chats, with what you attached and what the agent read for them;
+- your chats, with what you attached, what the agent read for them and the files it made in Chat;
 - your settings, memory and skills;
 - copies of files the agent changed, so you can undo it, and of project files, to see what a command changed;
 - the keys you enter and your sign-ins to connectors and ChatGPT, encrypted with Windows. For ChatGPT that includes your name and email address;
@@ -47,7 +47,7 @@ When you download Gareel, Microsoft or GitHub handles that under its own privacy
 ## Your choices
 
 - **See your data:** open the data folder. Chats, settings and memory are readable files; keys and sign-ins are encrypted.
-- **Delete a chat:** right-click it and choose **Delete**. It goes to the Recycle Bin, and its undo copies are deleted.
+- **Delete a chat:** right-click it and choose **Delete**. It goes to the Recycle Bin with the files made in it, and its undo copies are deleted.
 - **Remove a key or sign-in:** remove the provider under **Models**, or the connector under **Connectors**.
 - **Delete everything:** quit Gareel and delete the data folder. Uninstalling does not delete it.
 - **Data at a service:** ask that service.

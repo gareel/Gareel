@@ -58,13 +58,25 @@ export async function withAttachedText(messages: any[]): Promise<any[]> {
   )
 }
 
-async function pdfText(data: Buffer): Promise<string> {
+// The text of each page; '' for one without, such as a scan.
+export async function pdfPages(data: Buffer): Promise<string[]> {
   const { extractText, getDocumentProxy } = await import('unpdf')
-  const { text: pages } = await extractText(await getDocumentProxy(new Uint8Array(data)), { mergePages: false })
-  if (pages.every((page) => !page.trim()))
-    return `[This PDF has ${pages.length} ${pages.length === 1 ? 'page' : 'pages'} but no text layer. It is probably scanned, so its text cannot be read.]`
+  const { text } = await extractText(await getDocumentProxy(new Uint8Array(data)), { mergePages: false })
+  return text.map((page) => page.trim())
+}
+
+// Pages that go to the model as images in one go, so a long scan does not fill its context window.
+export const PAGES_AT_ONCE = 4
+
+async function pdfText(data: Buffer): Promise<string> {
+  const pages = await pdfPages(data)
+  if (!pages.some(Boolean))
+    return `[This PDF has ${pages.length} ${pages.length === 1 ? 'page' : 'pages'} without text, so it is probably scanned. Look at the pages as images: use read with pages, such as "1${pages.length > 1 ? `-${Math.min(PAGES_AT_ONCE, pages.length)}` : ''}". If you cannot see images, tell the user to choose a model that can, in the menu below the message box.]`
   return pages
-    .map((page, index) => `--- Page ${index + 1} of ${pages.length} ---\n${page.trim() || '[No text on this page. It is probably a scanned image.]'}`)
+    .map(
+      (page, index) =>
+        `--- Page ${index + 1} of ${pages.length} ---\n${page || `[No text on this page, so it is probably scanned. To look at it, use read with pages "${index + 1}".]`}`
+    )
     .join('\n\n')
 }
 
@@ -77,13 +89,29 @@ async function wordText(data: Buffer): Promise<string> {
   turndown.addRule('image', { filter: 'img', replacement: () => '[image]' })
   // Markdown has no tables without a header row, so tables stay HTML, which keeps rows and columns.
   turndown.keep(['table'])
-  return turndown.turndown(html)
+  const { edgeText } = await import('./office')
+  const edges = edgeText(data)
+  return turndown.turndown(html) + (edges.length ? `\n\n--- Headers and footers ---\n${edges.join('\n')}` : '')
 }
 
 async function spreadsheetText(data: Buffer): Promise<string> {
   const XLSX = await import('xlsx')
-  const book = XLSX.read(data, { type: 'buffer', cellDates: true })
-  return book.SheetNames.map((name) => `## Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false }).trim() || '[empty]'}`).join(
-    '\n\n'
+  const book = XLSX.read(data, { type: 'buffer', cellDates: true, sheetStubs: true })
+  return book.SheetNames.map((name) => `## Sheet: ${name}\n${sheetText(XLSX, book.Sheets[name]) || '[empty]'}`).join('\n\n')
+}
+
+// CSV with the column letters above it and the row numbers before it, so a cell can be named. The formulas follow.
+const MOST_FORMULAS = 200
+function sheetText(XLSX: typeof import('xlsx'), sheet: import('xlsx').WorkSheet): string {
+  const rows = XLSX.utils.sheet_to_json<Record<string, string> & { __rowNum__: number }>(sheet, { header: 'A', raw: false, blankrows: false })
+  if (!rows.length) return ''
+  const last = Math.max(...rows.map((row) => Math.max(...Object.keys(row).map(XLSX.utils.decode_col))))
+  const columns = Array.from({ length: last + 1 }, (_, index) => XLSX.utils.encode_col(index))
+  const quoted = (value = ''): string => (/[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value)
+  const lines = [['', ...columns], ...rows.map((row) => [String(row.__rowNum__ + 1), ...columns.map((column) => quoted(row[column]))])]
+  const formulas = Object.entries(sheet).flatMap(([cell, item]) =>
+    cell[0] !== '!' && item.f ? [`${cell} =${item.f}${item.t === 'z' ? ' (no result until Excel opens the file)' : ''}`] : []
   )
+  const shown = formulas.slice(0, MOST_FORMULAS).join('; ') + (formulas.length > MOST_FORMULAS ? `; and ${formulas.length - MOST_FORMULAS} more` : '')
+  return lines.map((line) => line.join(',')).join('\n') + (shown ? `\nFormulas: ${shown}` : '')
 }

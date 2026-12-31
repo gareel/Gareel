@@ -15,6 +15,7 @@ import { HelperStep, TodoStep } from './AgentWork'
 import { errorOf } from './text'
 
 type Part = ToolUIPart | DynamicToolUIPart
+type Picture = { mediaType: string; data: string }
 type Replacement = { oldText?: string; newText?: string }
 // edits is a list; chats from before that have a single oldText and newText.
 type Input = {
@@ -27,6 +28,8 @@ type Input = {
   files?: string[]
   save?: string[]
   edits?: Replacement[]
+  cells?: { sheet?: string; cell?: string; value?: string | number | boolean | null }[]
+  pages?: string
   name?: string
   note?: string
   url?: string
@@ -56,6 +59,7 @@ const labels: Record<string, string> = {
   grep: 'Search',
   write: 'Write',
   edit: 'Edit',
+  edit_cells: 'Edit cells',
   write_document: 'Document',
   run_python: 'Python',
   run_command: 'Command',
@@ -125,6 +129,7 @@ const Block = ({ label, text, tone = 'bg-muted' }: { label?: string; text: strin
 // a call that waits on the user is a Confirmation card with Approve and Decline.
 type Props = {
   part: Part
+  chatId: string
   // The project folder, for "Always allow", and whether file changes there wait for approval.
   folder: string | null
   allowEdits: boolean
@@ -205,7 +210,67 @@ function useOverwrite(folder: string | null, path: string | undefined, content =
   return structuredPatch('', '', lines(before), lines(content), '', '', { context: 3, timeout: 500 })?.hunks
 }
 
-function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, canUndo, onUndo }: Props) {
+type CellChange = { sheet: string; cell: string; before: string; after: string }
+type CellChanges = { changes: CellChange[]; notes: string[] }
+
+// What a waiting edit of an Excel file would change, with the values the cells have now, or why it cannot be made.
+function useCells(chatId: string, input: Input | undefined): CellChanges | string | null {
+  const [found, setFound] = useState<CellChanges | string | null>(null)
+  const sent = input && JSON.stringify({ path: input.path, cells: input.cells })
+  useEffect(() => {
+    if (!sent) return
+    void call<CellChanges>(`/chats/${chatId}/cells`, JSON.parse(sent)).then(setFound, (caught) => setFound(errorOf(caught)))
+  }, [chatId, sent])
+  return found
+}
+
+function Cells({ found, cells = [] }: { found: CellChanges | string | null; cells?: Input['cells'] }) {
+  const problem = typeof found === 'string' ? found : ''
+  // Before the old values are known, and when the edit cannot be made: what the agent asked for.
+  const changes: Partial<CellChange>[] =
+    found && typeof found === 'object' ? found.changes : cells.map(({ sheet, cell, value }) => ({ sheet, cell, after: value == null ? '' : String(value) }))
+  const sheets = new Set(changes.map((change) => change.sheet))
+  return (
+    <div className="space-y-2">
+      <div className="max-h-64 overflow-auto rounded-md border">
+        <table className="w-full text-left font-mono text-xs">
+          <thead className="sticky top-0 bg-muted font-sans text-muted-foreground">
+            <tr>
+              {['Cell', 'Old', 'New'].map((name) => (
+                <th key={name} className="px-2 py-1 font-normal">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {changes.map(({ sheet, cell, before, after }, index) => (
+              <tr key={index} className="border-t align-top [overflow-wrap:anywhere]">
+                <td className="px-2 py-1 text-muted-foreground">
+                  {sheets.size > 1 && `${sheet}!`}
+                  {cell}
+                </td>
+                <td className={`px-2 py-1 whitespace-pre-wrap ${before ? 'bg-red-500/10' : ''}`}>{before}</td>
+                <td className={`px-2 py-1 whitespace-pre-wrap ${after ? 'bg-green-500/10' : ''}`}>{after}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {sheets.size === 1 && changes[0].sheet && <p className="text-xs text-muted-foreground">Sheet: {changes[0].sheet}</p>}
+      {problem && <p className="text-sm text-destructive">This change cannot be made. {problem}</p>}
+      {found &&
+        typeof found === 'object' &&
+        found.notes.map((note) => (
+          <p key={note} className="text-sm">
+            {note}
+          </p>
+        ))}
+    </div>
+  )
+}
+
+function ToolCallCard({ part, chatId, folder, allowEdits, docker, onDecision, undone, canUndo, onUndo }: Props) {
   const { name, sent } = actionOf(part)
   const input = (sent ?? {}) as Input
   const waiting = part.state === 'approval-requested'
@@ -219,6 +284,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
   const page = name === 'web_fetch' || name === 'browser_open'
   const rule = useRule(waiting && name === 'run_command' && folder ? input.command : undefined)
   const overwrite = useOverwrite(folder, waiting && name === 'write' ? input.path : undefined, input.content)
+  const cells = useCells(chatId, waiting && name === 'edit_cells' ? input : undefined)
   async function alwaysAllow(approvalId: string) {
     setUndoError('')
     try {
@@ -233,16 +299,20 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
   const reported = part.state === 'output-available' ? (part.output as { saved?: string[]; changed?: string[]; notKept?: string } | undefined) : undefined
   const saved = reported?.saved ?? reported?.changed ?? []
   const changed =
-    (name === 'write' || name === 'edit' || name === 'write_document' || ((name === 'run_python' || name === 'run_command') && saved.length > 0)) &&
+    (name === 'write' ||
+      name === 'edit' ||
+      name === 'edit_cells' ||
+      name === 'write_document' ||
+      ((name === 'run_python' || name === 'run_command') && saved.length > 0)) &&
     part.state === 'output-available'
   const replacements = input.edits ?? [input]
   // Changes report { message, added, removed }; chats from before that report plain text.
   const output =
     part.state === 'output-available'
-      ? (part.output as { message?: string; added?: number; removed?: number; image?: { mediaType: string; data: string } } | string)
+      ? (part.output as { message?: string; added?: number; removed?: number; image?: Picture; images?: Picture[] } | string)
       : undefined
-  // An image the agent looked at.
-  const image = (name === 'read' || name === 'browser_screenshot') && typeof output === 'object' ? output.image : undefined
+  // What the agent looked at: an image, or pages of a scanned PDF.
+  const images = (name === 'read' || name === 'browser_screenshot') && typeof output === 'object' ? (output.images ?? (output.image ? [output.image] : [])) : []
   // Connector results are MCP content: show their text parts.
   const mcp = output as { content?: { type: string; text?: string }[] } | undefined
   const result = Array.isArray(mcp?.content)
@@ -298,6 +368,7 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
           )}
           {/* A waiting command or address is shown in full below. */}
           {summary && !(waiting && (page || name === 'run_command')) && <span className="truncate font-mono text-xs">{summary}</span>}
+          {input.pages && <span className="shrink-0 text-xs">pages {input.pages}</span>}
           {input.note && <span className="truncate text-xs">{input.note}</span>}
           {writing && <span className="shrink-0 text-xs whitespace-nowrap tabular-nums">{writing === 1 ? '1 line' : `${writing} lines`}</span>}
           {lines && (
@@ -399,6 +470,9 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
               </div>
             )
           })}
+        {name === 'edit_cells' && (
+          <Cells found={waiting ? cells : part.state === 'output-available' ? (part.output as CellChanges) : null} cells={input.cells} />
+        )}
         {waiting && BROWSER_ACTIONS.includes(name) && <BrowserAction name={name} input={input} />}
         {waiting && page && (
           <p className="text-sm">
@@ -420,15 +494,15 @@ function ToolCallCard({ part, folder, allowEdits, docker, onDecision, undone, ca
                       : 'Nothing was changed.'}
           </p>
         )}
-        {image ? (
+        {images.map((image, index) => (
           <img
+            key={index}
             src={`data:${image.mediaType};base64,${image.data}`}
             alt={input.path ?? 'The page in the browser pane'}
             className="max-h-96 max-w-full rounded-md border"
           />
-        ) : (
-          part.state === 'output-available' && !planning && <Block label="Result" text={String(result ?? '')} />
-        )}
+        ))}
+        {!images.length && name !== 'edit_cells' && part.state === 'output-available' && !planning && <Block label="Result" text={String(result ?? '')} />}
         {reported?.changed && reported.changed.length > 0 && <Block label="Changed files" text={reported.changed.join('\n')} />}
         {reported?.notKept && <p className="text-xs text-muted-foreground">{reported.notKept}</p>}
         {part.state === 'output-error' && <Block label="Error" text={part.errorText} tone="bg-destructive/10 text-destructive" />}

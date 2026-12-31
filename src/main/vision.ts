@@ -50,12 +50,12 @@ export function shrink(image: NativeImage, asPng: boolean): OpenedImage {
   return { mediaType: 'image/jpeg', data: small.toJPEG(85).toString('base64') }
 }
 
-// What the model gets of an image a tool opened: the words, and the image itself.
-export const asContent = (message: string, { mediaType, data }: OpenedImage) => ({
+// What the model gets of images a tool opened: the words, and the images themselves.
+export const asContent = (message: string, images: OpenedImage | OpenedImage[]) => ({
   type: 'content' as const,
   value: [
     { type: 'text' as const, text: message },
-    { type: 'file' as const, mediaType, data: { type: 'data' as const, data } }
+    ...[images].flat().map(({ mediaType, data }) => ({ type: 'file' as const, mediaType, data: { type: 'data' as const, data } }))
   ]
 })
 
@@ -71,7 +71,8 @@ const imagesIn = (part: any): any[] => (part.type === 'tool-result' && part.outp
 const hasImages = (prompt: Prompt): boolean =>
   prompt.some(({ content }) => typeof content !== 'string' && (content as any[]).some((part) => isImage(part) || imagesIn(part).length))
 
-const UNSEEN = '[An image was left out here, because this model cannot see images. Tell the user that, and go on without it.]'
+const UNSEEN =
+  '[An image was left out here, because this model cannot see images. Tell the user: "This model cannot see images. To use them, choose a model that can in the menu below the message box." Then go on without it.]'
 
 const withText = (part: any, text: string): any => ({
   ...part,

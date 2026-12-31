@@ -42,6 +42,7 @@ const icons: Record<string, LucideIcon> = {
   grep: SearchIcon,
   write: FilePlusIcon,
   edit: PencilIcon,
+  edit_cells: PencilIcon,
   write_document: FileDownIcon,
   run_python: SquareTerminalIcon,
   run_command: SquareTerminalIcon,
@@ -110,7 +111,7 @@ export const isAnswer = (text: string): boolean => text.length > 240 || text.tri
 const times = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`
 const KINDS: { tools: RegExp; say: (n: number) => string }[] = [
   { tools: /^(write|write_document)$/, say: (n) => `wrote ${times(n, 'file', 'files')}` },
-  { tools: /^edit$/, say: (n) => `edited ${times(n, 'file', 'files')}` },
+  { tools: /^(edit|edit_cells)$/, say: (n) => `edited ${times(n, 'file', 'files')}` },
   { tools: /^read$/, say: (n) => `read ${times(n, 'file', 'files')}` },
   { tools: /^(list|grep|search_chats)$/, say: (n) => `searched ${times(n, 'time', 'times')}` },
   { tools: /^(run_command|run_python)$/, say: (n) => `ran ${times(n, 'command', 'commands')}` },

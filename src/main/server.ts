@@ -18,6 +18,8 @@ import { allSkills, deleteSkill, MEMORY_LIMIT, readMemory, readSkill, saveMemory
 import { listModels, thinkingLevels } from './models'
 import { cancelSignIn, signInToChatGPT, signOutOfChatGPT } from './chatgpt'
 import { cancelDownload, downloadModel, ollamaDownloads } from './ollama'
+import { copyFiles, fileInfo, openMade, saveMade, trashFiles } from './files'
+import { previewCells } from './preview'
 import { copyPinned, removePinned } from './pinned'
 import {
   createEntry,
@@ -181,6 +183,7 @@ const routes: Record<string, Route> = {
       folders.push(loadChat(id).folder)
       dropRun(id)
       await shell.trashItem(chatFile(id))
+      await trashFiles(id)
       rmSync(undoDir(id), { recursive: true, force: true })
       removePinned(id)
     }
@@ -195,7 +198,10 @@ const routes: Record<string, Route> = {
     return { ...chat, ...placeOf(chat.folder), messages: before ?? chat.messages, running: before !== undefined, noCopy: noCopy(chat) }
   },
   'POST /chats/:id': ({ branchOf, title, folder, allowEdits, alone, plan, undone, messages }, id) => {
-    if (branchOf) copyPinned(text(branchOf), id)
+    if (branchOf) {
+      copyPinned(text(branchOf), id)
+      copyFiles(text(branchOf), id)
+    }
     saveChat(id, {
       ...(title === undefined ? {} : { title }),
       folder: folder || null,
@@ -211,6 +217,12 @@ const routes: Record<string, Route> = {
   'POST /chats/:id/clear': async (_, id) => (await clearChat(id), chatList()),
   'POST /chats/:id/compact': (_, id) => compactChat(id),
   'POST /chats/:id/changes': (_, id) => chatChanges(id),
+  // A file the agent made in Chat.
+  'POST /chats/:id/file': (input, id) => fileInfo(id, text(input.path)),
+  'POST /chats/:id/file/open': (input, id) => openMade(id, text(input.path)),
+  'POST /chats/:id/file/save': (input, id) => saveMade(id, text(input.path)),
+  // What a waiting edit of an Excel file would change.
+  'POST /chats/:id/cells': (input, id) => previewCells(id, text(input.path), input.cells),
   'POST /chats/:id/show': (_, id) => (shell.showItemInFolder(chatFile(id)), chatList()),
   'POST /chats/:id/undo': (input, id) => (undo(id, input.toolCallIds.map(String)), chatList()),
 

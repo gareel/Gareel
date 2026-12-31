@@ -107,9 +107,19 @@ The agent can run commands in the project folder, such as installing packages, r
 
 They run on your computer, or [in Docker](/guides/approvals/#running-commands-in-docker) if you choose that.
 
-## Word and PDF files
+## Word, Excel and PDF files
 
 The agent can read Word, PDF and spreadsheet files in the project folder, and write new Word (.docx) and PDF files with headings, lists, tables and links, but without images.
+
+It can also change text in a Word file (.docx) and cells in an Excel file (.xlsx, .xlsm). Only that text or those cells change: styles, images, headers, tables, formulas, charts and other sheets stay. You see the old and new text or values before you approve, and in the **Changes** tab. Undo puts the exact file back.
+
+- Word changes are made directly, not as tracked changes.
+- Formulas that use a changed cell are worked out again. For some, Excel does this when you open the file; Gareel then says so.
+- When a change would break something, Gareel refuses it and says why, before the file changes. Examples are a protected or signed file, part of a merged cell, and the column names of a table.
+- Close the file in Word or Excel first, since they lock it.
+- `.doc`, `.xls` and `.ods` files cannot be changed in place. Save them as `.docx` or `.xlsx` first.
+
+In a scanned PDF, the agent looks at the pages as images, four at a time. In a PDF with both, only the pages without text come as images. This needs a model that can [see images](#images).
 
 ## Python
 

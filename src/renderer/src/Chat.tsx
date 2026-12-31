@@ -63,6 +63,7 @@ import {
 import { ChatGPTLogo, ManageUsage } from './ChatGPT'
 import { apiHeaders, apiUrl, call, errorText, type ChatSummary, isComplete, isReachable, type Level, type Provider } from './api'
 import { ParticleField } from './ParticleField'
+import { MadeFile, madeIn } from './MadeFiles'
 import { PagesCard, ToolCall } from './ToolCall'
 import { Processes } from './Processes'
 import { isAnswer, isWork, LiveLine, sentMeanwhile, Steps } from './Steps'
@@ -318,14 +319,14 @@ function PendingFiles() {
 
 const textOf = (message: UIMessage): string => message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
 
-// File changes in these messages that can still be undone, latest last.
-const changesIn = (messages: UIMessage[], undone: string[], noCopy: string[]): string[] =>
-  messages
+// File changes in these messages that can still be undone, latest last. In Chat the agent only makes files of its own.
+const changesIn = (folder: string | null, messages: UIMessage[], undone: string[], noCopy: string[]): string[] =>
+  (folder ? messages : [])
     .flatMap((message) => message.parts)
     .filter(
       (part: any) =>
         part.state === 'output-available' &&
-        (['tool-write', 'tool-edit', 'tool-write_document'].includes(part.type) ||
+        (['tool-write', 'tool-edit', 'tool-edit_cells', 'tool-write_document'].includes(part.type) ||
           (part.type === 'tool-run_python' && part.output?.saved?.length) ||
           (part.type === 'tool-run_command' && part.output?.changed?.length))
     )
@@ -743,7 +744,7 @@ export function Chat({
   const [undoing, setUndoing] = useState<UIMessage | null>(null)
   const [attachError, setAttachError] = useState('')
   const [rewindError, setRewindError] = useState('')
-  const laterChanges = rewindTo === null ? [] : changesIn(messages.slice(rewindTo), undone, noCopy)
+  const laterChanges = rewindTo === null ? [] : changesIn(folder, messages.slice(rewindTo), undone, noCopy)
 
   async function rewind(undoFiles: boolean) {
     if (rewindTo === null) return
@@ -1200,12 +1201,13 @@ export function Chat({
                               <ToolCall
                                 part={part}
                                 live={live}
+                                chatId={id}
                                 folder={folder}
                                 allowEdits={allowEdits}
                                 docker={docker}
                                 onDecision={(approvalId, approved) => answerCall(part, approvalId, approved)}
                                 undone={undone.includes(part.toolCallId)}
-                                canUndo={!noCopy.includes(part.toolCallId)}
+                                canUndo={!!folder && !noCopy.includes(part.toolCallId)}
                                 onUndo={(toolCallId) => undoChanges([toolCallId])}
                               />
                             )}
@@ -1229,6 +1231,7 @@ export function Chat({
                             })}
                           </MessageContent>
                         )}
+                        {!folder && turn.from === 'assistant' && !live && madeIn(work).map((path) => <MadeFile key={path} chatId={id} path={path} />)}
                       </>
                     )
                   })()}
@@ -1248,7 +1251,7 @@ export function Chat({
                         >
                           <GitBranchIcon />
                         </MessageAction>
-                        {changesIn([message], undone, noCopy).length > 0 && (
+                        {changesIn(folder, [message], undone, noCopy).length > 0 && (
                           <MessageAction
                             tooltip="Undo the changes of this reply"
                             className="text-muted-foreground"
@@ -1308,7 +1311,12 @@ export function Chat({
         {controls}
       </div>
       {permission}
-      <UndoReply message={undoing} changes={undoing ? changesIn([undoing], undone, noCopy) : []} onUndo={undoChanges} onClose={() => setUndoing(null)} />
+      <UndoReply
+        message={undoing}
+        changes={undoing ? changesIn(folder, [undoing], undone, noCopy) : []}
+        onUndo={undoChanges}
+        onClose={() => setUndoing(null)}
+      />
       <Dialog open={rewindTo !== null} onOpenChange={(open) => !open && (setRewindTo(null), setRewindError(''))}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

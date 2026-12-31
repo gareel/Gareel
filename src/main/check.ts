@@ -5,7 +5,7 @@ import type { StepResult } from 'ai'
 
 type Call = { name: string; input: any; saved?: string[] }
 
-const WRITES = ['write', 'edit', 'write_document']
+const WRITES = ['write', 'edit', 'edit_cells', 'write_document']
 const CHECKS = ['run_command', 'process_output', 'run_python', 'grep']
 // Nothing to check: the file holds exactly what was written.
 const PLAIN = /\.(md|txt)$/i

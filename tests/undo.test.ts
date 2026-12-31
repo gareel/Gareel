@@ -45,7 +45,7 @@ test('puts back what a command changed, made and deleted, byte for byte', async 
   })
   expect(run.changed.sort()).toEqual(['out/new [1].bin', 'src/a.txt', 'src/gone é.txt'])
   expect(run.notKept).toBeUndefined()
-  expect(chatChanges('chat')).toHaveLength(3)
+  expect(await chatChanges('chat')).toHaveLength(3)
   undo('chat', [run.id])
   expect([text('src/a.txt'), readFileSync(at('src/gone é.txt'), 'utf8'), text('out/new [1].bin'), text('ignored/other.txt')]).toEqual([
     'one\r\ntwo\n',
@@ -53,7 +53,7 @@ test('puts back what a command changed, made and deleted, byte for byte', async 
     null,
     'x'
   ])
-  expect(chatChanges('chat')).toEqual([])
+  expect(await chatChanges('chat')).toEqual([])
   // A folder without a repository does not get one.
   expect(existsSync(at('.git'))).toBe(false)
 }, 30_000)

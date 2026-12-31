@@ -8,7 +8,12 @@ export default defineConfig({
   main: { build: { license: { fileName: '.vite/license.json' } } },
   renderer: {
     // The packages in the window with their licences, for scripts/licenses.mjs.
-    build: { minify: true, license: { fileName: '.vite/license.json' } },
+    build: {
+      minify: true,
+      license: { fileName: '.vite/license.json' },
+      // The window, and the hidden page that draws pages of a PDF.
+      rollupOptions: { input: [resolve('src/renderer/index.html'), resolve('src/renderer/pages.html')] }
+    },
     resolve: { alias: { '@': resolve('src/renderer/src') } },
     plugins: [react(), tailwindcss()]
   }
