@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { app } from 'electron'
 import { chatFile, type Chat } from './chats'
-import { isDocument } from './documents'
+import { convert, isDocument } from './documents'
 import { writeSafely } from './save'
 import { hash, noteWrite, watchFolder } from './snapshots'
 import type { BeforeChange } from './tools'
@@ -21,7 +21,7 @@ const readCopies = (path: string): Copy[] => [JSON.parse(readFileSync(path, 'utf
 const copyFile = (chatId: string, toolCallId: string): string => join(undoDir(chatId), `${toolCallId.replace(/[^\w-]/g, '_')}.json`)
 
 // Tool calls that change a file, each with a kept copy for Undo.
-const changeTypes = ['tool-write', 'tool-edit', 'tool-write_document', 'tool-run_python', 'tool-run_command']
+const changeTypes = ['tool-write', 'tool-edit', 'tool-edit_cells', 'tool-write_document', 'tool-run_python', 'tool-run_command']
 
 // Changes that cannot be undone: made before copies were kept, or already undone.
 export function noCopy(chat: Chat): string[] {
@@ -97,10 +97,30 @@ export function undo(chatId: string, toolCallIds: string[]): void {
 
 // For the Changes tab: each file this chat changed, as it was before its first change and as it is now.
 // Built from the kept copies, so an undone change drops out. Steps are the tool calls that changed the file, latest first.
-type FileChange = { file: string; before: string | null; now: string | null; binary: boolean; steps: { toolCallId: string; files: string[] }[] }
+// binary: no lines to show, since it is large or not text. Word, Excel and PDF files show as the text the agent reads.
+type FileChange = {
+  file: string
+  status: 'new' | 'deleted' | 'changed'
+  before: string | null
+  now: string | null
+  binary: boolean
+  steps: { toolCallId: string; files: string[] }[]
+}
 const MAX_DIFF = 500_000
 
-export function chatChanges(chatId: string): FileChange[] {
+// The Changes tab asks again every moment, so the text of a document is worked out once.
+const documentTexts = new Map<string, string | undefined>()
+async function textOfDocument(file: string, data: Buffer): Promise<string | undefined> {
+  const key = hash(data)
+  if (!documentTexts.has(key)) {
+    const text = await convert(data, extname(file).toLowerCase()).catch(() => undefined)
+    if (documentTexts.size >= 50) documentTexts.delete(documentTexts.keys().next().value!)
+    documentTexts.set(key, text && text.length <= MAX_DIFF ? text : undefined)
+  }
+  return documentTexts.get(key)
+}
+
+export async function chatChanges(chatId: string): Promise<FileChange[]> {
   const dir = undoDir(chatId)
   if (!existsSync(dir)) return []
   const calls = readdirSync(dir)
@@ -108,21 +128,28 @@ export function chatChanges(chatId: string): FileChange[] {
     .map((name) => ({ toolCallId: name.slice(0, -5), copies: readCopies(join(dir, name)), at: statSync(join(dir, name)).mtimeMs }))
     .sort((a, b) => a.at - b.at)
   const files = [...new Set(calls.flatMap((step) => step.copies.map((copy) => copy.file)))]
-  const asText = (data: Buffer | null): string | null | undefined =>
-    data === null ? null : data.length > MAX_DIFF || data.subarray(0, 8000).includes(0) ? undefined : data.toString('utf8')
-  return files.flatMap((file) => {
+  const asText = async (file: string, data: Buffer | null): Promise<string | null | undefined> =>
+    data === null
+      ? null
+      : isDocument(file)
+        ? textOfDocument(file, data)
+        : data.length > MAX_DIFF || data.subarray(0, 8000).includes(0)
+          ? undefined
+          : data.toString('utf8')
+  const changes = files.map(async (file): Promise<FileChange[]> => {
     const touching = calls.filter((step) => step.copies.some((copy) => copy.file === file))
     const first = touching[0].copies.find((copy) => copy.file === file)!
     const beforeData = first.before === null ? null : Buffer.from(first.before, 'base64')
     const nowData = existsSync(file) ? readFileSync(file) : null
     if (beforeData === null && nowData === null) return []
     if (beforeData && nowData && beforeData.equals(nowData)) return []
-    const before = asText(beforeData)
-    const now = asText(nowData)
-    const binary = isDocument(file) || before === undefined || now === undefined
+    const before = await asText(file, beforeData)
+    const now = await asText(file, nowData)
+    const binary = before === undefined || now === undefined
     return [
       {
         file,
+        status: beforeData === null ? 'new' : nowData === null ? 'deleted' : 'changed',
         before: binary ? null : (before ?? null),
         now: binary ? null : (now ?? null),
         binary,
@@ -130,4 +157,5 @@ export function chatChanges(chatId: string): FileChange[] {
       }
     ]
   })
+  return (await Promise.all(changes)).flat()
 }

@@ -59,7 +59,7 @@ The first time you use a folder, Gareel asks how to handle changes in it: **Ask 
 
 The switch at the top of the sidebar picks what a new chat can do:
 
-- **Chat**: answers, research and questions about files you attach. It does not touch the files on your computer.
+- **Chat**: answers, research and questions about files you attach. It can make new files for you, and does not touch the ones on your computer.
 - **Code**: the agent works in a project folder. It reads and changes files and runs commands there.
 
 Type a message and press Enter. In Code, first choose a project folder in the menu above the question. See [Chats](/guides/chats/) and [Code and projects](/guides/code-and-projects/).

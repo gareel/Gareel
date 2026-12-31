@@ -1,10 +1,13 @@
 import { diffLines } from 'diff'
-import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
-import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path'
+import { mkdir, open, readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { tool } from 'ai'
 import { z } from 'zod'
-import { documentText, isDocument } from './documents'
+import { documentText, isDocument, PAGES_AT_ONCE, pdfPages } from './documents'
+import { mayMake } from './files'
+import { editCells, editWord, type CellChange, type CellEdit } from './office'
 import { makeDocument, type DocumentType } from './output'
+import { pageImages } from './pages'
 import { runPython, type PythonFile } from './python'
 import { find, findFolders, searchText, type Hit } from './search'
 import { asContent, IMAGES, openImage, type OpenedImage } from './vision'
@@ -81,6 +84,14 @@ export type BeforeChange = (file: string, after: string | Buffer, toolCallId: st
 
 const shownHit = ({ path, line, text }: Hit): string => `${path}:${line}:${text.trim().slice(0, 300)}`
 
+const MAX_WORKBOOK_BYTES = 50_000_000
+export async function workbookOf(file: string): Promise<Buffer> {
+  if (!['.xlsx', '.xlsm'].includes(extname(file).toLowerCase()))
+    throw new Error('Only .xlsx and .xlsm files can be edited in place. Tell the user, and offer to make a new .xlsx file.')
+  if ((await stat(file)).size > MAX_WORKBOOK_BYTES) throw new Error('File is larger than 50 MB')
+  return readFile(file)
+}
+
 const MAX_DOCUMENT_CHARS = 200_000
 const MAX_PYTHON_INPUT_BYTES = 50_000_000
 const MAX_PYTHON_SAVE_BYTES = 50_000_000
@@ -93,12 +104,65 @@ const pythonPath = (path: string): string =>
     .replace(/^(\/data\/|\.\/)/, '')
     .replace(/^\/+/, '')
 
+// The file to read for a path. A file attached to the chat is found by its name, when the folder has none by that name
+// or only an older one that the agent made itself.
+export async function sourceOf(root: string, path: string, attached?: string, own = false): Promise<string> {
+  const file = await inside(root, path)
+  const name = pythonPath(path).replace(/^attached\//, '')
+  if (!attached || !name || name.includes('/')) return file
+  const copy = join(attached, name)
+  const [there, sent] = await Promise.all([file, copy].map((item) => stat(item).catch(() => null)))
+  return sent?.isFile() && (!there || (own && sent.mtimeMs > there.mtimeMs)) ? copy : file
+}
+
+// Office locks a file it has open. Better to know before anything is kept or written.
+async function checkFree(file: string): Promise<void> {
+  const handle = await open(file, 'r+').catch((error) => {
+    if (error.code === 'ENOENT') return null
+    if (['EBUSY', 'EPERM', 'EACCES'].includes(error.code))
+      throw new Error(`${basename(file)} cannot be changed: it is open in another program, such as Word or Excel, or read-only. Nothing was changed.`)
+    throw error
+  })
+  await handle?.close()
+}
+
+// "3", "3-6" or "1, 4" as page numbers.
+function pageNumbers(pages: string, count: number): number[] {
+  const found = pages.split(',').flatMap((part) => {
+    const [, from, to = from] = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/) ?? []
+    if (!from || +from < 1 || +to < +from || +from > count)
+      throw new Error(`"${pages}" is not a page or range, such as "3" or "3-6". The PDF has ${count} pages.`)
+    return Array.from({ length: Math.min(+to, count) - +from + 1 }, (_, index) => +from + index)
+  })
+  return [...new Set(found)]
+}
+
+// Pages of a PDF: their text, or for a page without text an image of it.
+async function readPages(file: string, path: string, pages?: string): Promise<{ message: string; images: OpenedImage[] } | null> {
+  const data = await readFile(file)
+  const texts = await pdfPages(data)
+  if (!pages && texts.some(Boolean)) return null
+  const asked = pageNumbers(pages ?? `1-${texts.length}`, texts.length)
+  const shown: number[] = []
+  for (const number of asked) {
+    if (shown.filter((item) => !texts[item - 1]).length >= PAGES_AT_ONCE) break
+    shown.push(number)
+  }
+  const scans = shown.filter((number) => !texts[number - 1])
+  const lines = shown.map((number) => `--- Page ${number} of ${texts.length} ---\n${texts[number - 1] || `[Image ${scans.indexOf(number) + 1} below]`}`)
+  const next = asked[shown.length]
+  if (next) lines.push(`[Not shown yet: page ${next} and on. Continue with pages "${next}-${Math.min(next + PAGES_AT_ONCE - 1, asked.at(-1)!)}".]`)
+  return { message: `${path}\n${lines.join('\n\n')}`, images: scans.length ? await pageImages(data, scans) : [] }
+}
+
+const cellLine = ({ sheet, cell, before, after }: CellChange): string => `${sheet}!${cell}: ${before || '(empty)'} → ${after || '(empty)'}`
+
 // The files in the folder that Python code names in quotes, so they are there also when the model forgets to list them.
-async function filesNamedIn(root: string, code: string): Promise<string[]> {
+async function filesNamedIn(source: (path: string) => Promise<string>, code: string): Promise<string[]> {
   const names = new Set([...code.matchAll(/(['"])([^'"\n]{1,300})\1/g)].map(([, , name]) => pythonPath(name)))
   const found = await Promise.all(
     [...names].map(async (name) => {
-      const info = await inside(root, name)
+      const info = await source(name)
         .then((file) => stat(file))
         .catch(() => null)
       return info?.isFile() && info.size <= MAX_PYTHON_INPUT_BYTES ? [name] : []
@@ -107,26 +171,48 @@ async function filesNamedIn(root: string, code: string): Promise<string[]> {
   return found.flat()
 }
 
-export function fileTools(root: string, beforeChange: BeforeChange) {
+// attached: the folder with copies of files attached to the chat, which are only read.
+// own: root is a folder of the chat itself, so changes need no approval, and only some kinds of files can be made.
+export function fileTools(root: string, beforeChange: BeforeChange, attached?: string, own = false) {
+  const source = (path: string): Promise<string> => sourceOf(root, path, attached, own)
+  const target = async (path: string): Promise<string> => {
+    if (own) mayMake(path)
+    return changeable(root, path)
+  }
+  const approval = own ? '' : ' The user must approve.'
+  // Where the change of a file goes: over the file itself, or for an attached one to a new file.
+  const change = async (path: string): Promise<{ from: string; file: string; note: string }> => {
+    const from = await source(path)
+    const isAttached = !!attached && dirname(from) === attached
+    const file = await changeable(root, isAttached ? basename(from) : path)
+    return { from, file, note: isAttached ? ` This is a new file, ${basename(from)}. The attached one stays as it was.` : '' }
+  }
   return {
     read: tool({
       description:
-        'Read a file. Returns numbered lines. Use offset and limit for long files. PDF, Word (.docx) and spreadsheet (.xlsx, .xls, .ods) files come as text: PDF pages are marked, each sheet is CSV under its name. Images in them are left out. PNG, JPEG, GIF and WebP files come as an image you can look at.',
+        'Read a file. Returns numbered lines. Use offset and limit for long files. PDF, Word (.docx) and spreadsheet (.xlsx, .xls, .ods) files come as text: PDF pages are marked, each sheet is CSV under its name, with column letters and row numbers. Images in them are left out. Pages of a PDF without text, such as scans, come as images when you ask for them with pages. A file attached to the chat is read by its name. PNG, JPEG, GIF and WebP files come as an image you can look at.',
       inputSchema: z.object({
         path: z.string(),
         offset: z.number().int().min(1).optional().describe('First line, from 1'),
-        limit: z.number().int().min(1).max(MAX_LINES).optional()
+        limit: z.number().int().min(1).max(MAX_LINES).optional(),
+        pages: z.string().optional().describe(`Only for a PDF: pages to look at, such as "3" or "5-8". At most ${PAGES_AT_ONCE} scanned pages at once`)
       }),
       execute: async ({
         path,
         offset = 1,
-        limit = MAX_LINES
+        limit = MAX_LINES,
+        pages
       }: {
         path: string
         offset?: number
         limit?: number
-      }): Promise<string | { message: string; image: OpenedImage }> => {
-        const file = await inside(root, path)
+        pages?: string
+      }): Promise<string | { message: string; image: OpenedImage } | { message: string; images: OpenedImage[] }> => {
+        const file = await source(path)
+        if (extname(file).toLowerCase() === '.pdf') {
+          const seen = await readPages(file, path, pages)
+          if (seen) return seen
+        }
         if (IMAGES[extname(file).toLowerCase()]) return { message: `Image ${path}`, image: await openImage(file) }
         const lines = (isDocument(file) ? await cachedDocumentText(file) : await readText(file)).split(/\r?\n/)
         let shown = lines.slice(offset - 1, offset - 1 + limit)
@@ -138,7 +224,8 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
         const more = end < lines.length ? `\n[${lines.length - end} more lines, use offset ${end + 1}]` : ''
         return shown.map((line, i) => `${offset + i}\t${line}`).join('\n') + more
       },
-      toModelOutput: ({ output }) => (typeof output === 'string' ? { type: 'text', value: output } : asContent(output.message, output.image))
+      toModelOutput: ({ output }) =>
+        typeof output === 'string' ? { type: 'text', value: output } : asContent(output.message, 'images' in output ? output.images : output.image)
     }),
     list: tool({
       description: 'List files and folders matching a glob pattern, for example "**/*.md" or "notes/*". Folders end in /. Use ** to look in all folders.',
@@ -179,10 +266,11 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
       }
     }),
     write: tool({
-      description: 'Create a file or overwrite it with new content. The user must approve.',
+      description: `Create a text file or overwrite it with new content.${approval}`,
       inputSchema: z.object({ path: z.string(), content: z.string() }),
       execute: async ({ path, content }, { toolCallId }) => {
-        const file = await changeable(root, path)
+        if (isDocument(path)) throw new Error('This tool writes plain text. Use write_document for .docx and .pdf, and run_python for a new Excel file.')
+        const file = await target(path)
         await beforeChange(file, content, toolCallId)
         await mkdir(dirname(file), { recursive: true })
         // Only for the line counts, so a file the read tool refuses can still be overwritten.
@@ -194,14 +282,29 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
     }),
     edit: tool({
       description:
-        'Change one file by replacing exact strings. Put all changes to the file in one call. Edits apply in order; each oldText must occur exactly once in the text as it is after the edits before it. If one fails, nothing is changed. The user must approve.',
+        'Change one text file or Word file (.docx) by replacing exact strings. A Word file keeps its layout, images, headers and tables: there oldText is plain text within one paragraph or table cell, without markdown marks, and a new line in newText starts a new paragraph. Put all changes to the file in one call. Edits apply in order; each oldText must occur exactly once in the text as it is after the edits before it. If one fails, nothing is changed.' +
+        approval,
       inputSchema: z.object({
         path: z.string(),
         edits: z.array(z.object({ oldText: z.string().min(1), newText: z.string() })).min(1)
       }),
       execute: async ({ path, edits }, { toolCallId }) => {
-        const file = await changeable(root, path)
-        const text = await readText(file)
+        const { from, file, note } = await change(path)
+        const type = extname(from).toLowerCase()
+        if (type === '.docx') {
+          const after = editWord(await readFile(from), edits)
+          await checkFree(file)
+          await beforeChange(file, after, toolCallId)
+          await writeFile(file, after)
+          return { message: `Edited ${path}. Everything else in the document is as it was.${note}` }
+        }
+        if (isDocument(from))
+          throw new Error(
+            ['.xlsx', '.xlsm'].includes(type)
+              ? 'Use edit_cells for an Excel file.'
+              : `A ${type} file cannot be edited in place. Tell the user, and offer to make a new file.`
+          )
+        const text = await readText(from)
         // The model sees and writes "\n"; keep the file's own line endings.
         const crlf = text.includes('\r\n')
         const fix = (value: string): string => (crlf ? value.replace(/\r?\n/g, '\r\n') : value)
@@ -213,13 +316,44 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
         })
         await beforeChange(file, after, toolCallId)
         await writeFile(file, after, 'utf8')
-        return { message: `Edited ${path}`, ...lineCounts(text, after) }
+        return { message: `Edited ${path}.${note}`, ...lineCounts(text, after) }
+      },
+      toModelOutput: ({ output }) => ({ type: 'text', value: output.message })
+    }),
+    edit_cells: tool({
+      description:
+        'Change cells in an Excel file (.xlsx, .xlsm). Everything else stays: formulas, formatting, charts, images and other sheets. Put all changes to the file in one call. Formulas that use the cells are worked out again. If one change fails, nothing is changed.' +
+        approval,
+      inputSchema: z.object({
+        path: z.string(),
+        cells: z
+          .array(
+            z.object({
+              sheet: z.string().optional().describe('Needed when there is more than one sheet'),
+              cell: z.string().describe('Such as B4'),
+              value: z
+                .union([z.string(), z.number(), z.boolean(), z.null()])
+                .describe('A number, text, true or false, a formula in English such as "=SUM(B2:B9)", a date as 2026-03-31, or null to empty the cell')
+            })
+          )
+          .min(1)
+          .max(1000)
+      }),
+      execute: async ({ path, cells }: { path: string; cells: CellEdit[] }, { toolCallId }: { toolCallId: string }) => {
+        const { from, file, note } = await change(path)
+        const { data, changes, notes } = await editCells(await workbookOf(from), cells)
+        await checkFree(file)
+        await beforeChange(file, data, toolCallId)
+        await writeFile(file, data)
+        return { message: [`Edited ${path}.${note}`, ...changes.map(cellLine), ...notes].join('\n'), changes, notes }
       },
       toModelOutput: ({ output }) => ({ type: 'text', value: output.message })
     }),
     write_document: tool({
       description:
-        'Create a Word (.docx) or PDF (.pdf) document from markdown: headings, paragraphs, bold and italic, links, lists, tables, quotes and code. A first "# " heading becomes the title. Images are not supported. The file type follows the path. To replace an existing file, set replace; its formatting is lost. The user must approve. Afterwards, read the file to check it.',
+        'Create a Word (.docx) or PDF (.pdf) document from markdown: headings, paragraphs, bold and italic, links, lists, tables, quotes and code. A first "# " heading becomes the title. Images are not supported. The file type follows the path. To replace an existing file, set replace; its formatting is lost, so use edit to change one.' +
+        approval +
+        ' Afterwards, read the file to check it.',
       inputSchema: z.object({
         path: z.string(),
         markdown: z.string().min(1).max(MAX_DOCUMENT_CHARS),
@@ -232,7 +366,7 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
       ) => {
         const type = extname(path).toLowerCase()
         if (type !== '.docx' && type !== '.pdf') throw new Error('The path must end in .docx or .pdf.')
-        const file = await changeable(root, path)
+        const file = await target(path)
         const exists = await stat(file).then(
           () => true,
           () => false
@@ -251,8 +385,9 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
       description:
         'Run Python 3 to analyse data, calculate or convert files. numpy, pandas (Excel through openpyxl) and matplotlib are available; nothing can be installed. ' +
         'It runs in a sandbox without network or disk: list in files the folder files the code needs. They are copies, at the same relative paths in the working directory. ' +
-        'print() what you want to see. To keep a result in the folder, write it to the working directory and list its path in save; only those are saved, ' +
-        'and saving needs the user\'s approval. For a chart, use plt.savefig("chart.png") and save it. Each run starts fresh.',
+        'print() what you want to see. To keep a result in the folder, write it to the working directory and list its path in save; only those are saved' +
+        (own ? '' : ", and saving needs the user's approval") +
+        '. For a chart, use plt.savefig("chart.png") and save it. Each run starts fresh.',
       inputSchema: z.object({
         code: z.string().min(1).max(100_000),
         files: z.array(z.string()).max(50).optional().describe('Folder files to copy in'),
@@ -266,14 +401,14 @@ export function fileTools(root: string, beforeChange: BeforeChange) {
         const inputs: PythonFile[] = []
         let size = 0
         const listed = files.map(pythonPath)
-        for (const path of [...files, ...(await filesNamedIn(root, code)).filter((name) => !listed.includes(name))]) {
-          const data = await readFile(await inside(root, path))
+        for (const path of [...files, ...(await filesNamedIn(source, code)).filter((name) => !listed.includes(name))]) {
+          const data = await readFile(await source(path))
           size += data.length
           if (size > MAX_PYTHON_INPUT_BYTES) throw new Error('The files together are larger than 50 MB.')
           inputs.push({ path: pythonPath(path), data })
         }
         // Checked before running, so a bad path fails fast.
-        const targets = await Promise.all(save.map(async (path) => ({ name: pythonPath(path), file: await changeable(root, pythonPath(path)) })))
+        const targets = await Promise.all(save.map(async (path) => ({ name: pythonPath(path), file: await target(pythonPath(path)) })))
         const result = await runPython({ code, files: inputs, timeout })
         let output = result.output
         if (output.length > MAX_PYTHON_OUTPUT_CHARS)

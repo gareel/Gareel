@@ -15,7 +15,14 @@ import { errorOf } from './text'
 // In a Git repository it also lists the other files that differ from the last commit, such as what a command changed,
 // commits the files the user ticks, and pushes them.
 
-type FileChange = { file: string; before: string | null; now: string | null; binary: boolean; steps: { toolCallId: string; files: string[] }[] }
+type FileChange = {
+  file: string
+  status: 'new' | 'deleted' | 'changed'
+  before: string | null
+  now: string | null
+  binary: boolean
+  steps: { toolCallId: string; files: string[] }[]
+}
 
 type GitFile = { file: string; path: string; status: 'new' | 'changed' | 'deleted' | 'conflict' }
 // unsent: commits the remote does not have yet, or null when it does not have the branch.
@@ -300,7 +307,7 @@ function FileDiff({
   const others = [...new Set(change.steps.flatMap((step) => step.files))].filter((file) => file !== change.file).map(baseName)
   const alsoBack = others.length > 5 ? `${others.slice(0, 5).join(', ')} and ${others.length - 5} more` : others.join(', ')
   const shown = path ?? change.file
-  const status = change.before === null && !change.binary ? 'New' : change.now === null && !change.binary ? 'Deleted' : null
+  const status = { new: 'New', deleted: 'Deleted', changed: null }[change.status]
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="border-b">
@@ -321,7 +328,7 @@ function FileDiff({
           )}
         </CollapsibleTrigger>
         <div className="flex items-center gap-1.5">
-          {path !== null && change.now !== null && (
+          {path !== null && change.status !== 'deleted' && (
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => onOpen(path)}>
               Open
             </Button>
@@ -343,8 +350,10 @@ function FileDiff({
       <CollapsibleContent>
         {change.binary ? (
           <p className="px-3 pb-3 text-xs text-muted-foreground">
-            {change.now === null ? 'Deleted.' : 'This file is not plain text, so no line-by-line changes show. Open it to see it.'}
+            {change.status === 'deleted' ? 'Deleted.' : 'This file is large or not text, so no line-by-line changes show. Open it to see it.'}
           </p>
+        ) : !lines.length ? (
+          <p className="px-3 pb-3 text-xs text-muted-foreground">The text is the same. Something else in the file changed.</p>
         ) : (
           <DiffLines hunks={patch!.hunks} />
         )}

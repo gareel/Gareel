@@ -23,7 +23,19 @@ export const planTool = tool({
   execute: async () => 'The user approved this plan. Plan mode is over and all your tools work again. Carry out the plan now.'
 })
 
-const CHANGES = ['write', 'edit', 'write_document', 'run_command', 'stop_process', 'remember', 'browser_click', 'browser_type', 'browser_press', USE_ACTION]
+const CHANGES = [
+  'write',
+  'edit',
+  'edit_cells',
+  'write_document',
+  'run_command',
+  'stop_process',
+  'remember',
+  'browser_click',
+  'browser_type',
+  'browser_press',
+  USE_ACTION
+]
 const isChange = (name: string): boolean => CHANGES.includes(name) || name.includes('__')
 const refusal = `Plan mode is on, so nothing can be changed yet. Show your plan with ${PLAN_TOOL} and wait for the user's approval.`
 

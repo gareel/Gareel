@@ -12,8 +12,8 @@ Gareel is early. It is developed and tested on Windows.
 
 ## What it does
 
-- **Chat**: talk to a model, attach images, PDFs, Word files and spreadsheets.
-- **Code**: give a chat a project folder. The agent reads, edits and creates files there, also Word and PDF, runs commands, and you approve changes or allow them per folder.
+- **Chat**: talk to a model, attach images, PDFs, Word files and spreadsheets, and get finished files back.
+- **Code**: give a chat a project folder. The agent reads, edits and creates files there, also Word, Excel and PDF, runs commands, and you approve changes or allow them per folder.
 - **Undo**: puts back what a step or a whole reply changed in the project, also by a command. The Changes tab shows what a chat changed.
 - **Own copy**: a chat can work in its own copy of a Git project, on its own branch, so several can work at once.
 - **Browser**: a built-in browser that you and the agent share.

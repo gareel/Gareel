@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { createAgentUIStream, generateText, isStepCount, tool, ToolLoopAgent, type LanguageModel, type ModelMessage, type Tool, type UIMessageChunk } from 'ai'
 import { shell } from 'electron'
 import { z } from 'zod'
@@ -14,7 +14,8 @@ import { connectorTools } from './connectors'
 import { dockerGuidance } from './docker'
 import { withAttachedText } from './documents'
 import { errorOf } from './error'
-import { browserGuidance, instructions, plainInstructions, today } from './instructions'
+import { attachedDir, filesDir, keepAttached, trashFiles } from './files'
+import { browserGuidance, chatFilesGuidance, instructions, plainInstructions, today } from './instructions'
 import { knowledge, rememberGuidance, skillGuidance } from './knowledge'
 import { modelFor, thinkingOptions } from './models'
 import { notifyEnded } from './notify'
@@ -112,13 +113,23 @@ async function nameChat(id: string, model: LanguageModel, firstText: string): Pr
   chatsChanged()
 }
 
+// The file tools of a chat. In Chat they work in a folder of the chat itself, so there is nothing to approve or undo.
+type FileTools = ReturnType<typeof fileTools>
+function toolsFor(chatId: string, folder: string | null | undefined): Omit<FileTools, 'list' | 'grep'> & Partial<FileTools> {
+  const attached = attachedDir(chatId)
+  if (folder) return fileTools(folder, keepCopy(chatId), attached)
+  mkdirSync(filesDir(chatId), { recursive: true })
+  const { list: _list, grep: _grep, ...own } = fileTools(filesDir(chatId), async () => {}, attached, true)
+  return own
+}
+
 // /compact: summarises all but the latest turn now. The summary goes where a reply's own would: in the last reply.
 export async function compactChat(id: string): Promise<any[]> {
   if (isRunning(id)) throw new Error('Wait until the reply is done.')
   const { folder, messages } = loadChat(id)
   const { provider, limit, languageModel } = await modelFor(loadSettings(), id)
   const before = visible(await withAttachedText(closeOpenCalls(messages)))
-  const files = folder ? fileTools(folder, keepCopy(id)) : undefined
+  const files = toolsFor(id, folder)
   const stop = AbortSignal.timeout(180_000)
   const compaction = await compactIfFull(languageModel, before.messages, before.summary, limit.tokens, thinkingOptions(provider), stop, files, true)
   // The user may have gone on in the meantime.
@@ -136,6 +147,7 @@ export async function clearChat(id: string): Promise<void> {
   if (isRunning(id)) throw new Error('Wait until the reply is done, then clear the chat.')
   const { folder, allowEdits, alone, plan } = loadChat(id)
   await shell.trashItem(chatFile(id))
+  await trashFiles(id)
   rmSync(undoDir(id), { recursive: true, force: true })
   removePinned(id)
   saveChat(id, { title: '', folder, allowEdits, alone, plan, messages: [] })
@@ -181,8 +193,9 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
   // Attached documents reach the model as text; the saved chat keeps the files.
   const before = visible(await withAttachedText(body.messages))
   const providerOptions = thinkingOptions(provider)
-  const files = body.folder ? fileTools(body.folder, keepCopy(body.id)) : null
-  const compacted = await compactIfFull(languageModel, before.messages, before.summary, limit.tokens, providerOptions, run.signal, files ?? undefined)
+  keepAttached(body.id, body.messages)
+  const files = toolsFor(body.id, body.folder)
+  const compacted = await compactIfFull(languageModel, before.messages, before.summary, limit.tokens, providerOptions, run.signal, files)
   const summary = compacted?.summary ?? before.summary
   const shown = compacted ? before.messages.slice(before.messages.findIndex((message) => message.id === compacted.from)) : before.messages
   const { provider: searchProvider, exaKey, tavilyKey } = settings.search
@@ -228,7 +241,8 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
         : 'This address has not come up in a search or in the chat, so a helper cannot open it. Report it instead.'
   }
   const helperTools = {
-    ...(files ? { read: files.read, list: files.list, grep: files.grep } : {}),
+    read: files.read,
+    ...(files.list && files.grep ? { list: files.list, grep: files.grep } : {}),
     ...(web.tools.web_search ? { web_search: web.tools.web_search } : {}),
     web_fetch: helperFetch,
     search_chats: searchChatsTool
@@ -243,7 +257,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
   // The plan tool stays once the chat has used it, to carry on after the approval.
   const planned = body.messages.some((message) => message.parts?.some((part: any) => part.type === `tool-${PLAN_TOOL}`))
   const allTools = {
-    ...(files ?? {}),
+    ...files,
     ...commands.tools,
     ...known.tools,
     search_chats: searchChatsTool,
@@ -259,7 +273,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     chatId: body.id,
     messages: shown,
     from: compacted?.from ?? before.compaction?.from ?? null,
-    // Without a folder there are no file tools: nothing on disk is touched except the memory file.
+    // Without a folder the agent works only with the chat's own files.
     system: (context) =>
       (body.folder ? instructions(body.folder) : plainInstructions) +
       rememberGuidance +
@@ -274,6 +288,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       'How to write your answers:': styleText[settings.style[body.folder ? 'work' : 'chat']],
       'Actions of connectors, to look up with find_connector_action:': actions.names,
       'Connectors that could not be reached:': connectors.problems,
+      'Files in this chat:': body.folder ? '' : chatFilesGuidance,
       'Commands in Docker:': body.folder && settings.docker.on ? dockerGuidance(settings.docker.image) : '',
       'Your own copy of the project:': copyNote(body.folder, settings.docker.on),
       'Plan mode:': planning ? planGuidance : '',
@@ -288,11 +303,12 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     // Changes wait for the user unless they allowed changes in this folder. Either way, paths outside it are refused.
     // Web addresses the chat has not seen always wait for the user.
     toolApproval: {
-      ...(body.allowEdits
+      ...(body.allowEdits || !body.folder
         ? {}
         : {
             write: 'user-approval',
             edit: 'user-approval',
+            edit_cells: 'user-approval',
             write_document: 'user-approval',
             // Python runs without asking; it only asks when it would save files.
             run_python: (input: { save?: string[] }) => (input.save?.length ? 'user-approval' : 'not-applicable')
