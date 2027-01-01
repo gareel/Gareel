@@ -6,7 +6,9 @@ A small desktop AI agent for work on your own files. You bring the model: Gareel
 
 ![A new chat in Gareel, using a local Ollama model](.github/screenshot.webp)
 
-**[Download Gareel for Windows](https://github.com/gareel/Gareel/releases/latest)**: under **Assets**, choose `Gareel-Setup-<version>.exe`. The installer is not signed yet, so Windows may warn about an unknown publisher: choose **More info > Run anyway**.
+**[Download Gareel for Windows](https://get.microsoft.com/installer/download/9MTL3J7TBHJ8)**. It installs from the [Microsoft Store](https://apps.microsoft.com/detail/9mtl3j7tbhj8), which also keeps it up to date.
+
+Without the Store, or when programs the agent installs with `npm install -g` must also work in your own terminal: use `Gareel-Setup-<version>.exe` from the [newest version on GitHub](https://github.com/gareel/Gareel/releases/latest). That installer is not signed yet, so Windows may warn about an unknown publisher: choose **More info > Run anyway**.
 
 Gareel is early. It is developed and tested on Windows.
 
