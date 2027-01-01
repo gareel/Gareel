@@ -47,7 +47,9 @@ When that limit is reached, switch to the other service or add a key. Both give 
 
 ## Updates
 
-The installed app looks for a new version on GitHub shortly after it starts and every few hours, and downloads it in the background. When it is ready, **Restart to update** shows at the bottom of the sidebar. Gareel never restarts by itself: the new version installs when you click that button or quit Gareel. If a chat is still working, it asks first.
+The Microsoft Store updates the version you got there. The rest of this section is about the version from GitHub.
+
+It looks for a new version on GitHub shortly after it starts and every few hours, and downloads it in the background. When it is ready, **Restart to update** shows at the bottom of the sidebar. Gareel never restarts by itself: the new version installs when you click that button or quit Gareel. If a chat is still working, it asks first.
 
 **Updates** shows the version you have. **Check now** looks for a new one right away.
 
