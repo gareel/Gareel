@@ -56,7 +56,7 @@ A key lets Gareel use a provider's models. You pay the provider for what you use
 Free, and without a key. Your computer does the work, so it needs a good graphics card to be quick.
 
 1. Choose **Ollama**. If you do not have it, **Get Ollama** opens its download page. Install it, start it and choose **Try again**.
-2. No models yet? Choose **Add model** and enter a name, such as `qwen3:4b`.
+2. No models yet? Choose **Add model** and download the one marked **Best fit**.
 3. Choose **Connect**.
 
 See [Models](/guides/models/) for more.

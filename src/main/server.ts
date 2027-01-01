@@ -38,6 +38,7 @@ import { clearChat, compactChat, startReply, writeFeedback } from './reply'
 import { chatsVersion, dropRun, endOfRun, followRun, isRunning, runMessages, steerRun, stopRun } from './runs'
 import { deleteProvider, loadSettings, publicSettings, saveProvider, saveSettings } from './settings'
 import { chatChanges, noCopy, undo, undoDir } from './undo'
+import { recommendModels } from './suggest-models'
 import { checkForUpdate, restartToUpdate, updateState } from './update'
 import { addWorktree, canCopy, mergeState, mergeWorktree, removeWorktree, worktreeLoss, worktreeOf } from './worktrees'
 
@@ -86,6 +87,7 @@ const routes: Record<string, Route> = {
   'POST /chatgpt/cancel': cancelSignIn,
   'POST /models': listModels,
   'POST /thinking': (input) => thinkingLevels(text(input.id)),
+  'GET /ollama/recommended': recommendModels,
   'GET /ollama/downloads': ollamaDownloads,
   'POST /ollama/download': async (input) => {
     await downloadModel(text(input.model), (model) => {
