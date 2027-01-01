@@ -513,9 +513,12 @@ function ThinkingMenu({ provider, busy, onChange }: { provider: Provider | undef
   )
 }
 
-type Usage = { input: number; output: number; cached?: number; context?: number; window?: number }
+type Usage = { input: number; output: number; cached?: number; cost?: number | null; context?: number; window?: number }
 
 const tokens = (count: number): string => (count < 1000 ? String(count) : `${(count / 1000).toFixed(1)}k`)
+
+// Small amounts stay visible as such, instead of as $0.00.
+const dollars = (cost: number): string => (cost < 0.01 ? '< $0.01' : `≈ $${cost.toFixed(2)}`)
 
 const UsageNote = ({ usage }: { usage: Usage }) => (
   <Tip label="Tokens sent to the model, including the whole conversation each step, and tokens it wrote. Cached tokens were sent before and cost about a tenth.">
@@ -813,16 +816,12 @@ export function Chat({
     .at(-1)?.from
 
   // Tokens sent to and received from the model, as the provider reports them.
-  const usage = messages.reduce(
-    (sum, message) => {
-      const used = (message.metadata as { usage?: Usage } | undefined)?.usage
-      return used ? { input: sum.input + used.input, output: sum.output + used.output } : sum
-    },
-    { input: 0, output: 0 }
-  )
+  const replies = messages.flatMap((message) => (message.metadata as { usage?: Usage } | undefined)?.usage ?? [])
+  const usage = replies.reduce((sum, used) => ({ input: sum.input + used.input, output: sum.output + used.output }), { input: 0, output: 0 })
+  // Only when every reply has a known price: part of the cost would look like all of it.
+  const cost = replies.length && replies.every((used) => typeof used.cost === 'number') ? replies.reduce((sum, used) => sum + used.cost!, 0) : undefined
   // How full the model's context window is: the latest request, when the provider reports the window size.
-  const latest = messages.findLast((message) => (message.metadata as { usage?: Usage } | undefined)?.usage)
-  const latestUsage = (latest?.metadata as { usage?: Usage } | undefined)?.usage
+  const latestUsage = replies.at(-1)
 
   // One folder picker at a time: a second click while it is open does nothing.
   const picking = useRef(false)
@@ -1096,13 +1095,21 @@ export function Chat({
       {folder && <AllowedCommands folder={project!} docker={docker} open={showAllowed} onOpenChange={setShowAllowed} />}
       <ModelMenu providers={providers} provider={provider} onChange={onModelChange} onOpenSettings={onOpenSettings} />
       <ThinkingMenu provider={provider} busy={busy} onChange={onThinkingChange} />
+      <span className="ml-auto" />
+      {usage.input + usage.output > 0 && (cost !== undefined || !latestUsage?.window) && (
+        <Tip label={`This chat: ${usage.input.toLocaleString()} tokens sent, ${usage.output.toLocaleString()} received`}>
+          <span className="px-2 text-xs whitespace-nowrap text-muted-foreground">
+            {cost === undefined ? `${tokens(usage.input + usage.output)} tokens` : dollars(cost)}
+          </span>
+        </Tip>
+      )}
       {latestUsage?.window && latestUsage.context ? (
         <Context
           usedTokens={latestUsage.context}
           maxTokens={latestUsage.window}
           usage={{ inputTokens: usage.input, outputTokens: usage.output } as LanguageModelUsage}
         >
-          <ContextTrigger size="sm" className="ml-auto" />
+          <ContextTrigger size="sm" />
           <ContextContent align="end">
             <ContextContentHeader />
             <ContextContentBody className="space-y-1">
@@ -1112,13 +1119,7 @@ export function Chat({
             </ContextContentBody>
           </ContextContent>
         </Context>
-      ) : (
-        usage.input + usage.output > 0 && (
-          <Tip label={`This chat: ${usage.input.toLocaleString()} tokens sent, ${usage.output.toLocaleString()} received`}>
-            <span className="ml-auto px-2 text-xs text-muted-foreground">{tokens(usage.input + usage.output)} tokens</span>
-          </Tip>
-        )
-      )}
+      ) : null}
     </div>
   )
 

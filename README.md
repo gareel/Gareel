@@ -55,6 +55,7 @@ Then open **Models** in the app and connect a provider.
 | `npm run build` | Type-checks and builds into `out` |
 | `npm run dist` | Builds the Windows installer into `dist` |
 | `npm run update-connectors` | Refreshes the connector catalog |
+| `npm run update-prices` | Refreshes the model prices |
 
 Where things are:
 

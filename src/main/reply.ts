@@ -33,7 +33,11 @@ import { worktreeOf } from './worktrees'
 // its title, its summary and the text of feedback.
 
 // input and output add up every step; context is the size of the latest request, which is what fills the window.
-type Usage = { input: number; output: number; cached?: number; context?: number; window?: number }
+// cost is in dollars, and null when the price of something in the reply is unknown.
+type Usage = { input: number; output: number; cached?: number; cost?: number | null; context?: number; window?: number }
+
+const addCost = (before: number | null | undefined, cost: { dollars: number } | undefined): number | null =>
+  cost && typeof before === 'number' ? before + cost.dollars : null
 
 // Tells the model which of its changes the user undid, since the history still shows them.
 function undoneNote(messages: any[], undone: string[]): string {
@@ -127,7 +131,7 @@ function toolsFor(chatId: string, folder: string | null | undefined): Omit<FileT
 export async function compactChat(id: string): Promise<any[]> {
   if (isRunning(id)) throw new Error('Wait until the reply is done.')
   const { folder, messages } = loadChat(id)
-  const { provider, limit, languageModel } = await modelFor(loadSettings(), id)
+  const { provider, limit, languageModel, cost } = await modelFor(loadSettings(), id)
   const before = visible(await withAttachedText(closeOpenCalls(messages)))
   const files = toolsFor(id, folder)
   const stop = AbortSignal.timeout(180_000)
@@ -137,7 +141,9 @@ export async function compactChat(id: string): Promise<any[]> {
   const last = now.findLast((message) => message.role === 'assistant')
   if (!compaction || !last) throw new Error('There is nothing to summarise yet.')
   if (isRunning(id) || now.at(-1)?.id !== messages.at(-1)?.id) throw new Error('The chat went on, so it was not summarised.')
-  const changed = now.map((message) => (message === last ? { ...last, metadata: { ...last.metadata, compaction } } : message))
+  const usage = last.metadata?.usage
+  const metadata = { ...last.metadata, compaction, ...(usage && { usage: { ...usage, cost: addCost(usage.cost, cost) } }) }
+  const changed = now.map((message) => (message === last ? { ...last, metadata } : message))
   saveChat(id, { messages: changed })
   return changed
 }
@@ -182,10 +188,11 @@ Reply with the issue only.`,
 async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<ReadableStream<UIMessageChunk>> {
   const settings = loadSettings()
   if (body.folder && !existsSync(body.folder)) throw new Error(`The folder ${body.folder} no longer exists.`)
-  const { provider, window, limit, languageModel } = await modelFor(settings, body.id)
+  const { provider, window, limit, languageModel, cost } = await modelFor(settings, body.id)
   // The first message of a new chat: name it while the reply is written.
   const firstText = body.messages[0]?.parts?.find((part: any) => part.type === 'text')?.text
   if (isNew && body.messages.length === 1 && firstText) void nameChat(body.id, languageModel, firstText).catch(() => {})
+  const used = { input: 0, output: 0, cached: 0 }
   let lastStep = 0
   let steps = 0
   const known = await knowledge(body.folder ?? null)
@@ -355,7 +362,8 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     onUIMessageStepEnd: save,
     onEnd: save,
     onError: errorOf,
-    // Token use per assistant message. A reply that continues after an approval adds to what it had.
+    // Token use per assistant message, after each step, so a stopped reply has it too. A reply that continues after an
+    // approval adds to what it had.
     // state: 'working' until the reply ends by itself, so one that was cut off can be told from a finished one;
     // 'limit' when it ended because it ran out of steps, 'full' when the model ran out of tokens.
     messageMetadata: ({ part }) => {
@@ -363,17 +371,22 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       if (part.type === 'finish-step') {
         steps++
         lastStep = (part.usage.inputTokens ?? 0) + (part.usage.outputTokens ?? 0)
+        used.input += part.usage.inputTokens ?? 0
+        used.output += part.usage.outputTokens ?? 0
+        used.cached += part.usage.inputTokenDetails?.cacheReadTokens ?? 0
       }
-      if (part.type !== 'finish') return undefined
+      if (part.type !== 'finish' && part.type !== 'finish-step') return undefined
       const last = body.messages.at(-1)
-      const before: Usage = last?.role === 'assistant' ? (last.metadata?.usage ?? { input: 0, output: 0 }) : { input: 0, output: 0 }
+      const before: Usage = (last?.role === 'assistant' && last.metadata?.usage) || { input: 0, output: 0, cost: 0 }
       const usage: Usage = {
-        input: before.input + (part.totalUsage.inputTokens ?? 0) + helperUsage.input,
-        output: before.output + (part.totalUsage.outputTokens ?? 0) + helperUsage.output,
-        cached: (before.cached ?? 0) + (part.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0) + helperUsage.cached,
+        input: before.input + used.input + helperUsage.input,
+        output: before.output + used.output + helperUsage.output,
+        cached: (before.cached ?? 0) + used.cached + helperUsage.cached,
+        cost: addCost(before.cost, cost),
         context: lastStep
       }
       if (window) usage.window = window
+      if (part.type === 'finish-step') return { usage }
       // A continued reply keeps a compaction it already had.
       const compaction = compacted ?? (last?.role === 'assistant' ? last.metadata?.compaction : undefined)
       const state = part.finishReason === 'length' ? 'full' : steps >= maxSteps && part.finishReason === 'tool-calls' ? 'limit' : 'done'

@@ -182,7 +182,7 @@ export const ContextContentBody = ({
   </div>
 );
 
-// Token rows without cost: Gareel has no price list (bring your own key).
+// Token rows without cost: the chat shows that itself, when the price is known.
 const compact = (tokens: number): string => new Intl.NumberFormat("en-US", { notation: "compact" }).format(tokens);
 
 const usageRow = (label: string, pick: (usage: LanguageModelUsage) => number | undefined) =>

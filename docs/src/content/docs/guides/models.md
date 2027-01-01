@@ -73,3 +73,14 @@ Providers charge less for input they have seen before. Gareel keeps the start of
 - OpenAI, DeepSeek, Gemini and most others cache on their own. Gareel sends them a random number for each chat, which helps some of them find what they cached.
 
 The token count under a reply shows how much input was cached.
+
+## Cost
+
+With an API key from Anthropic or OpenAI, the amount below the message box is about what the chat has cost so far, in US dollars. It includes helpers and summaries. Point at it to see the tokens.
+
+- It is an estimate from a price list that comes with Gareel, so a price that changed since the last update is not in it yet. Your provider's own overview shows what you pay.
+- A step you stop halfway is not counted, though the provider may charge for it.
+- There is no amount for other services, for models that are not in the list, or for a chat that used one of those. You see only tokens there.
+- A ChatGPT plan and models on your own computer have no cost per message.
+
+To set a limit on what you spend, use the spending settings of your account at the provider.
