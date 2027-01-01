@@ -1,4 +1,4 @@
-import { ChevronRightIcon, CreditCardIcon, EllipsisIcon, KeyRoundIcon, LaptopIcon, PlugIcon, PlusIcon } from 'lucide-react'
+import { CheckIcon, ChevronRightIcon, CreditCardIcon, DownloadIcon, EllipsisIcon, KeyRoundIcon, LaptopIcon, PlugIcon, PlusIcon } from 'lucide-react'
 import { Tip } from '@/components/tip'
 import { useEffect, useMemo, useState } from 'react'
 import { siAnthropic, siOllama, siOpenrouter } from 'simple-icons'
@@ -343,8 +343,11 @@ function LocalModels({ settings, onSaved, onRemove, adding, onAdding }: LocalPro
         </div>
       ))}
       <Dialog open={adding} onOpenChange={onAdding}>
-        <DialogContent>
-          <AddModel onAdded={(next) => (setDownloads(next), next.length || refresh(), onAdding(false))} onCancel={() => onAdding(false)} />
+        <DialogContent className="sm:max-w-lg">
+          <AddModel
+            have={[...(models ?? []).map((model) => model.id), ...downloads.map((item) => item.model)]}
+            onAdded={(next) => (setDownloads(next), next.length || refresh(), onAdding(false))}
+          />
         </DialogContent>
       </Dialog>
     </div>
@@ -354,52 +357,120 @@ function LocalModels({ settings, onSaved, onRemove, adding, onAdding }: LocalPro
 type Download = { model: string; total: number; done: number; error?: string }
 const gigabytes = (bytes: number): string => (bytes / 1e9).toFixed(1)
 
-// Downloads a model by its name. Closes once the download has begun; the list then shows how far it is.
-function AddModel({ onAdded, onCancel }: { onAdded: (downloads: Download[]) => void; onCancel: () => void }) {
+type Recommended = { computer: Record<string, string>; models: Suggestion[] }
+type Suggestion = { model: string; size: number; good: string; fit: 'fast' | 'slow' | 'too large'; best: boolean }
+const FITS = {
+  fast: 'Fits on your graphics card',
+  slow: 'Does not fit on your graphics card',
+  'too large': 'Needs more memory than this computer has to spare'
+}
+
+// Downloads a recommended model, or one by its name. Closes once the download has begun; the list then shows how far it is.
+function AddModel({ have, onAdded }: { have: string[]; onAdded: (downloads: Download[]) => void }) {
+  const [recommended, setRecommended] = useState<Recommended | null>(null)
+  useEffect(() => void call<Recommended>('/ollama/recommended').then(setRecommended, () => undefined), [])
   const [name, setName] = useState('')
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
-  async function add(event: React.FormEvent) {
-    event.preventDefault()
+  async function add(model: string) {
     setAsking(true)
     setError('')
     try {
-      onAdded(await call<Download[]>('/ollama/download', { model: name }))
+      onAdded(await call<Download[]>('/ollama/download', { model }))
     } catch (caught) {
       setError(errorOf(caught))
       setAsking(false)
     }
   }
   return (
-    <form onSubmit={add} className="grid gap-4">
+    <form onSubmit={(event) => (event.preventDefault(), void add(name))} className="grid gap-4">
       <DialogHeader>
         <DialogTitle>Add model</DialogTitle>
       </DialogHeader>
+      {recommended && (
+        <dl className="flex flex-wrap gap-px overflow-hidden rounded-md border bg-border text-sm">
+          {Object.entries(recommended.computer).map(([part, value]) => (
+            <div key={part} className="grid grow gap-0.5 bg-popover px-4 py-2">
+              <dt className="text-xs text-muted-foreground">{part}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {recommended && (
+        <div className="grid gap-2">
+          <h3 className="text-sm leading-none font-medium">Recommended</h3>
+          <ul aria-label="Recommended models" className="divide-y overflow-hidden rounded-md border text-sm">
+            {recommended.models.map(({ model, size, good, fit, best }) => (
+              <li
+                key={model}
+                className={cn(
+                  'grid grid-cols-[1fr_auto_4rem_1.75rem] items-center gap-x-3 py-2 pr-2 pl-4 sm:grid-cols-[6rem_1fr_auto_4rem_1.75rem] sm:gap-x-4',
+                  best && 'bg-accent/50',
+                  fit === 'too large' && 'text-muted-foreground'
+                )}
+              >
+                <div className="sm:contents">
+                  <div className="font-medium">{model}</div>
+                  <div className="text-muted-foreground">{good}</div>
+                </div>
+                <span className="text-right text-muted-foreground tabular-nums">{size.toFixed(1)} GB</span>
+                <Tip label={FITS[fit]} side="left">
+                  <span className={cn('justify-self-start', !best && 'text-muted-foreground', best && 'font-medium')}>
+                    {best ? 'Best fit' : fit === 'fast' ? 'Fast' : fit === 'slow' ? 'Slow' : 'Too large'}
+                  </span>
+                </Tip>
+                {have.includes(model) ? (
+                  <CheckIcon aria-label="Added" className="size-4 justify-self-center text-muted-foreground" />
+                ) : (
+                  fit !== 'too large' && (
+                    <Button type="button" size="icon-sm" variant="ghost" disabled={asking} aria-label={`Download ${model}`} onClick={() => void add(model)}>
+                      <DownloadIcon />
+                    </Button>
+                  )
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid gap-2">
-        <Label htmlFor="modelName">Model name</Label>
-        <Input id="modelName" value={name} onChange={(e) => setName(e.target.value)} placeholder="qwen3:4b" autoFocus />
-        <a
-          href="https://ollama.com/search?c=tools"
-          target="_blank"
-          rel="noreferrer"
-          className="w-fit text-xs text-muted-foreground underline underline-offset-2"
-        >
-          Find a name on ollama.com
-        </a>
+        <div className="flex items-center gap-1 text-sm leading-none">
+          <Label htmlFor="modelName">Another model</Label>
+          <span className="text-muted-foreground">
+            (find on{' '}
+            <a href="https://ollama.com/search?c=tools" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              ollama.com
+            </a>
+            )
+          </span>
+        </div>
+        <div className="relative">
+          <Input
+            id="modelName"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Name, such as gemma4:12b"
+            className="h-10 pr-12 pl-4"
+            autoFocus
+          />
+          <Button
+            type="submit"
+            size="icon-sm"
+            variant="ghost"
+            disabled={!name.trim() || asking}
+            aria-label="Download"
+            className="absolute top-1/2 right-2.5 -translate-y-1/2"
+          >
+            <DownloadIcon />
+          </Button>
+        </div>
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!name.trim() || asking}>
-          Download
-        </Button>
-      </DialogFooter>
     </form>
   )
 }

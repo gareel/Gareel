@@ -33,11 +33,13 @@ You can add several providers. The **⋯** menu next to a provider has **Edit**,
 [Ollama](https://ollama.com) runs models on your own computer. What you type then stays there, except for the web searches, pages and connectors a chat uses. Models with `cloud` in their name are the exception: those run at Ollama.
 
 1. Install and start Ollama. **Get Ollama** opens its download page.
-2. In Gareel, open **Models > Local models**. If Ollama has no models yet, choose **Add model** first.
+2. In Gareel, open **Models > Local models**. If Ollama has no models yet, choose **Add model** first and download the one marked **Best fit**.
 3. Choose **Connect**. No key or address needed.
 4. Pick the model in the menu below the message box.
 
-**Add model** downloads a model through Ollama. Enter its name, such as `qwen3:4b`, from [Ollama's list of models that can use tools](https://ollama.com/search?c=tools). The download goes on while you chat, as long as Gareel is open. To delete a model, use Ollama, for example with `ollama rm qwen3:4b`.
+**Add model** downloads a model through Ollama. It suggests a few that can use tools and see images, and marks the one that fits your computer best. Gareel looks at the memory of your computer and graphics card for this; that stays on your computer. **Slow** means that the model does not fit on your graphics card, so the processor does part of the work.
+
+For another model, enter its name from [Ollama's list of models that can use tools](https://ollama.com/search?c=tools). The download goes on while you chat, as long as Gareel is open. To delete a model, use Ollama, for example with `ollama rm qwen3.5:4b`.
 
 Good to know:
 
