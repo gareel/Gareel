@@ -140,3 +140,5 @@ For work with several steps, the agent keeps a task list. It shows above the mes
 The agent can hand a side task to a helper, such as reading through files or researching a question, so its own context stays small. Several helpers can run at once; each shows its steps and its answer in the chat.
 
 Helpers can read but never change anything: they read and search files, search the web, read pages and search earlier chats. They open only addresses that already came up in a search or the chat. A helper stops after 15 steps or 5 minutes, at most 3 run at once, and **Stop** stops them too. Their tokens count towards the reply.
+
+Helpers use the same model as the chat. To save money, [choose a cheaper one](/guides/models/#a-cheaper-model-for-helpers).

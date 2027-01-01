@@ -110,9 +110,10 @@ const openaiChat = (baseURL: string, apiKey: string, model: string) =>
     middleware: defaultSettingsMiddleware({ settings: { providerOptions: { openai: { store: false, reasoningSummary: null } } } })
   })
 
-// The model in use, with what is known about it, for one chat.
-export async function modelFor(settings: Settings, chatId: string) {
-  const provider = activeProvider(settings)
+// The model in use, with what is known about it, for one chat. other: another model of the same provider.
+export async function modelFor(settings: Settings, chatId: string, other?: string) {
+  const active = activeProvider(settings)
+  const provider = active && other ? { ...active, model: other } : active
   const complete = provider && provider.model && (provider.type === 'ollama' || (provider.key && (provider.type !== 'compatible' || provider.baseURL)))
   if (!complete) throw new Error('Set up a model in Models first.')
   const { baseURL, model, key } = provider
