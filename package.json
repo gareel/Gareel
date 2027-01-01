@@ -17,6 +17,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.node.json --composite false && tsc --noEmit -p tsconfig.web.json --composite false",
     "update-connectors": "node scripts/update-connector-catalog.mjs",
+    "update-prices": "node scripts/update-prices.mjs",
     "format": "prettier --write src scripts tests"
   },
   "devDependencies": {

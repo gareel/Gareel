@@ -22,7 +22,7 @@ Type and press Enter. Shift+Enter starts a new line. While the agent works, the 
 
 Above each reply, the agent's steps show what it did: searches, pages read, files changed, commands run. Click a step to see its details.
 
-Under each reply, the token count shows how much of the model's input and output the reply used. Cached tokens are input the provider reused from the previous message; they cost about a tenth. Below the message box you see how full the model's context window is, or the tokens used so far if the provider does not say how large it is.
+Under each reply, the token count shows how much of the model's input and output the reply used. Cached tokens are input the provider reused from the previous message; they cost about a tenth. Below the message box you see how full the model's context window is, or the tokens used so far if the provider does not say how large it is. With an Anthropic or OpenAI API key you also see about [what the chat cost](/guides/models/#cost).
 
 ## Working in the background
 

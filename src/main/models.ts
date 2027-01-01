@@ -3,6 +3,7 @@ import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { defaultSettingsMiddleware, wrapLanguageModel } from 'ai'
 import { chatgptChat, chatgptModels } from './chatgpt'
+import { priceOf, withCost } from './cost'
 import { ollamaChat, ollamaModels } from './ollama'
 import { ASSUMED_WINDOW, withRoom, type Limit } from './room'
 import { activeProvider, decrypt, loadSettings, type Provider, type ProviderInput, type Settings } from './settings'
@@ -133,18 +134,25 @@ export async function modelFor(settings: Settings, chatId: string) {
         : openai
           ? openaiChat(baseURL, decrypt(key), model)
           : createOpenAICompatible({ name: 'custom', baseURL, apiKey: decrypt(key), includeUsage: true }).chatModel(model)
+  // Only with an API key: a plan and local models cost nothing extra, and other services do not say what they charge.
+  const price = anthropic ? priceOf('anthropic', model) : openai ? priceOf('openai', model) : undefined
+  const cost = price && { dollars: 0 }
   const options = provider.type === 'chatgpt' || openai ? 'openai' : provider.type === 'compatible' ? 'custom' : undefined
   const refused = kept(refusals, modelKey, { levels: new Set<Level>() })
   const languageModel = withRoom(
     withSight(
-      withThinking(base, { level: provider.thinking?.[model], nested: thinks.get(modelKey)?.nested, cacheKey: chatId, options }, refused),
+      withThinking(
+        cost ? withCost(base, price, cost) : base,
+        { level: provider.thinking?.[model], nested: thinks.get(modelKey)?.nested, cacheKey: chatId, options },
+        refused
+      ),
       kept(sights, modelKey, {}),
       anthropic
     ),
     limit,
     kept(shortened, `${chatId}:${modelKey}`, new Map())
   )
-  return { provider, window, limit, languageModel }
+  return { provider, window, limit, languageModel, cost }
 }
 
 // Newer Claude models refuse earlier thinking once the system prompt or tools differ from when it was written.
