@@ -1,12 +1,12 @@
 # Privacy policy
 
-For Gareel, the desktop app by 9FJ Studio. Last changed: 31 December 2026.
+For Gareel, the desktop app by 9FJ Studio. Last changed: 1 January 2027.
 
 **In short:** Gareel runs on your computer. 9FJ Studio has no server for it, asks for no account, and receives none of your chats, files or keys. What leaves your computer goes straight to the services you choose, such as your model provider.
 
 ## What stays on your computer
 
-Gareel keeps this in its data folder, `%APPDATA%\gareel`:
+Gareel keeps this in its data folder, `%APPDATA%\gareel`, or `.gareel` in your user folder for the version from the Microsoft Store:
 
 - your chats, with what you attached, what the agent read for them and the files it made in Chat;
 - your settings, memory and skills;
@@ -49,7 +49,7 @@ When you download Gareel, Microsoft or GitHub handles that under its own privacy
 - **See your data:** open the data folder. Chats, settings and memory are readable files; keys and sign-ins are encrypted.
 - **Delete a chat:** right-click it and choose **Delete**. It goes to the Recycle Bin with the files made in it, and its undo copies are deleted.
 - **Remove a key or sign-in:** remove the provider under **Models**, or the connector under **Connectors**.
-- **Delete everything:** quit Gareel and delete the data folder. Uninstalling does not delete it.
+- **Delete everything:** quit Gareel and delete the data folder. Uninstalling does not delete it. The version from the Microsoft Store copies what it finds of the version from GitHub at its first start, so if you used both, delete both folders.
 - **Data at a service:** ask that service.
 
 Copies of project files are deleted at a start of Gareel once the project has not been used for a month.

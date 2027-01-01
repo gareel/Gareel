@@ -13,6 +13,13 @@ Gareel runs on Windows.
 
 Gareel updates itself after that. Uninstalling keeps your chats and settings.
 
+### The version from the Microsoft Store
+
+It does the same, with two differences:
+
+- **Its data is in another place.** Chats and settings are in the folder `.gareel` in your user folder. The first time it starts, it copies those of the version from GitHub, if you have that. After that the two do not share chats. A chat that works in [its own copy of a project](/guides/code-and-projects/#a-chats-own-copy) is best finished first in the version where you started it.
+- **Programs you install with a command may stay inside Gareel.** Windows keeps new files in AppData and changes in the registry apart for a Store app, and deletes them when you uninstall it. After `npm install -g`, for example, the program works in Gareel but your own terminal does not find it. Install such programs in your own terminal, or use the version from GitHub. Files in your projects are not affected.
+
 ## Connect a model
 
 Gareel needs an AI model to work with, and has none built in. The first time you start it, it asks which one. Later you find the same under **Models** in the sidebar.

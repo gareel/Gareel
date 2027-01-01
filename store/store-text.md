@@ -54,11 +54,9 @@ Use `logo-300.png` as the app tile icon.
 - Website: https://gareel.dev
 - Support: https://github.com/gareel/Gareel/issues
 
-## Why it needs restricted capabilities
+## Why it needs a restricted capability
 
 runFullTrust: Gareel is a desktop app made with Electron. It reads and changes files in folders the user picks, and runs commands the user approves or allows.
-
-unvirtualizedResources: Gareel runs developer commands in the user's own projects, which the user approves or allows. Such a command can install a tool, for example with npm install -g, or save a setting in AppData or the registry. Other programs, such as the user's own terminal and code editor, must be able to find these. With virtualization they would only exist inside Gareel, and the commands would seem to work but have no effect. It also keeps the user's chats and settings when the app is uninstalled or when they switch from the version on our website.
 
 ## Notes for certification
 

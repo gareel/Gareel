@@ -11,8 +11,12 @@ import { attachNotifications } from './notify'
 import { runningCount, stopAllRuns } from './runs'
 import { startServer } from './server'
 import { cleanSnapshots } from './snapshots'
+import { useStoreFolder } from './store-data'
 import { attachUpdates, isRestarting, keepRunning, quit } from './update'
 import { finishRemoving } from './worktrees'
+
+// Before anything reads or saves data.
+if (process.windowsStore) useStoreFolder()
 
 // One copy per data folder. Two copies at once can disagree on the key that protects
 // saved API keys, which leaves a saved key unreadable. A second start shows the first window.
