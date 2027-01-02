@@ -495,7 +495,14 @@ const ProviderMenu = ({ provider, onEdit, onReset, onRemove }: ProviderMenuProps
 )
 
 // again: changes when the models or the shortlist changed elsewhere.
-type ProviderModelsProps = Omit<ProviderMenuProps, 'onReset'> & { active: boolean; onSaved: (settings: Settings) => void; again?: number }
+type ProviderModelsProps = Omit<ProviderMenuProps, 'onReset'> & {
+  active: boolean
+  onSaved: (settings: Settings) => void
+  again?: number
+}
+
+// A choice in a list cannot be empty.
+const SAME = ' same'
 
 // One provider, as a row that opens to a switch per model, for the shortlist in the chat's model menu.
 function ProviderModels({ provider, active, onSaved, onEdit, onRemove, again }: ProviderModelsProps) {
@@ -512,6 +519,10 @@ function ProviderModels({ provider, active, onSaved, onEdit, onRemove, again }: 
   // The ones that are on come first, as they were when the row opened: a model does not jump away when it is switched off.
   const sorted = useMemo(() => [...models].sort((x, y) => Number(on.includes(y.id)) - Number(on.includes(x.id))), [models, resets, open])
   const found = sorted.filter((model) => `${model.name} ${model.id}`.toLowerCase().includes(search.trim().toLowerCase()))
+  // One that the provider no longer lists stays in sight.
+  const gone =
+    provider.helperModel && !models.some((model) => model.id === provider.helperModel) ? [{ id: provider.helperModel, name: provider.helperModel }] : []
+  const helperModels = [...gone, ...sorted]
   const count = models.filter((model) => !model.noTools && on.includes(model.id)).length
   const problem = isReachable(provider) ? note : 'The API key is missing.'
 
@@ -522,6 +533,15 @@ function ProviderModels({ provider, active, onSaved, onEdit, onRemove, again }: 
       onSaved(await call<Settings>('/providers', { id: provider.id, shortlist: next ?? null }))
     } catch (caught) {
       setListed(provider.shortlist)
+      setError(errorOf(caught))
+    }
+  }
+  // null: the same as the chat's.
+  async function chooseHelperModel(helperModel: string | null) {
+    setError('')
+    try {
+      onSaved(await call<Settings>('/providers', { id: provider.id, helperModel }))
+    } catch (caught) {
       setError(errorOf(caught))
     }
   }
@@ -567,6 +587,29 @@ function ProviderModels({ provider, active, onSaved, onEdit, onRemove, again }: 
       {error && <p className="px-4 pb-3 text-sm text-destructive">{error}</p>}
       {open && (
         <div className="border-t bg-muted/20 py-1">
+          {/* Not for Ollama: a second model would need memory of its own. */}
+          {provider.type !== 'ollama' && (
+            <div className="mb-1 flex items-center justify-between gap-4 border-b py-1.5 pr-2 pl-4 text-sm">
+              <Tip label="Helpers read and search for the agent. A cheaper model can often do that.">
+                <Label htmlFor={`helpers-${provider.id}`} className="shrink-0 font-normal">
+                  Model for helpers
+                </Label>
+              </Tip>
+              <Select value={provider.helperModel ?? SAME} onValueChange={(model) => void chooseHelperModel(model === SAME ? null : model)}>
+                <SelectTrigger id={`helpers-${provider.id}`} size="sm" className="min-w-0 border-0 bg-transparent dark:bg-transparent">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value={SAME}>Same as chat</SelectItem>
+                  {helperModels.map((model) => (
+                    <SelectItem key={model.id} value={model.id}>
+                      {model.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           {models.length > LONG && (
             <div className="px-4 py-2">
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search models" aria-label="Search models" />

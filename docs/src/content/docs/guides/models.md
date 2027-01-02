@@ -65,6 +65,15 @@ The menu with the light bulb, next to the model menu, sets how much the model th
 
 Keys are stored encrypted with your operating system's key store and only sent to the provider they belong to.
 
+## A cheaper model for helpers
+
+[Helpers](/guides/code-and-projects/#helpers) read and search for the agent, which a smaller model can often do too. Under **Models**, click a provider to open its list and pick one at **Model for helpers**. **Same as chat** goes back to how it was.
+
+- You choose from the models of the same provider, so a helper sends your files nowhere else.
+- It counts from your next message, in every chat that uses this provider.
+- A small model can miss something. If the agent's answers get worse, choose a better one.
+- Models on your own computer do not have this choice, because a second model needs memory of its own.
+
 ## Prompt caching
 
 Providers charge less for input they have seen before. Gareel keeps the start of each chat the same from message to message, so providers can reuse it:

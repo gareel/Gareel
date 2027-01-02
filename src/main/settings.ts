@@ -13,6 +13,7 @@ type ProviderType = 'compatible' | 'anthropic' | 'ollama' | 'chatgpt'
 // key: for ChatGPT the sign-in, see chatgpt.ts. account: whose it is.
 // shortlist: the models the user wants in the chat's menu; without it the window picks them.
 // thinking: how much each model thinks, where the user chose that.
+// helperModel: the model of helpers; without it they use the chat's. Of the same provider, so a helper sends files nowhere else.
 type Thinking = Record<string, Level>
 export type Provider = {
   id: string
@@ -24,6 +25,7 @@ export type Provider = {
   shortlist?: string[]
   account?: string
   thinking?: Thinking
+  helperModel?: string
 }
 // active: the provider chats use. search: which service web search uses, with any model, and the
 // user's own key for each. Both work without a key too, up to a free limit.
@@ -43,7 +45,7 @@ export const styleText: Record<ResponseStyle, string> = {
   concise: 'Answer as briefly as the question allows: the point first, no filler, no repeating the question, no closing offers. Use lists only for real lists.',
   detailed: 'Answer thoroughly: explain your reasoning, give context and examples, and cover the main alternatives and caveats.'
 }
-// A shortlist of null goes back to the automatic one, a level of null to the provider's own.
+// A shortlist of null goes back to the automatic one, a level of null to the provider's own, a helper model of null to the chat's.
 export type ProviderInput = {
   id?: string
   type?: ProviderType
@@ -53,6 +55,7 @@ export type ProviderInput = {
   apiKey?: string
   shortlist?: string[] | null
   thinking?: { model: string; level: Level | null }
+  helperModel?: string | null
 }
 type SettingsInput = {
   active?: string
@@ -143,7 +146,8 @@ export function saveProvider(input: ProviderInput): void {
     key: input.apiKey ? encrypt(input.apiKey) : (existing?.key ?? ''),
     shortlist: input.shortlist === null ? undefined : (input.shortlist?.map(String) ?? existing?.shortlist),
     account: existing?.account,
-    thinking: thinkingOf(existing?.thinking, input.thinking)
+    thinking: thinkingOf(existing?.thinking, input.thinking),
+    helperModel: input.helperModel === null ? undefined : (input.helperModel ?? existing?.helperModel)
   }
   settings.providers = existing ? settings.providers.map((item) => (item.id === provider.id ? provider : item)) : [...settings.providers, provider]
   if (!activeProvider(settings)) settings.active = provider.id

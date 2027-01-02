@@ -21,6 +21,8 @@ export type Provider = {
   account?: string
   // For each model where the user chose it.
   thinking?: Record<string, Level>
+  // Without it, helpers use the chat's model.
+  helperModel?: string
 }
 // Gareel's own version, and where a newer one is: see src/main/update.ts.
 export type Update = { current: string; state: 'off' | 'store' | 'latest' | 'checking' | 'downloading' | 'ready' | 'failed'; next?: string }

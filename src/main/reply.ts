@@ -189,6 +189,9 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
   const settings = loadSettings()
   if (body.folder && !existsSync(body.folder)) throw new Error(`The folder ${body.folder} no longer exists.`)
   const { provider, window, limit, languageModel, cost } = await modelFor(settings, body.id)
+  // Not in Ollama: a second model would need memory of its own.
+  const { helperModel } = provider
+  const helper = helperModel && helperModel !== provider.model && provider.type !== 'ollama' ? await modelFor(settings, body.id, helperModel) : undefined
   // The first message of a new chat: name it while the reply is written.
   const firstText = body.messages[0]?.parts?.find((part: any) => part.type === 'text')?.text
   if (isNew && body.messages.length === 1 && firstText) void nameChat(body.id, languageModel, firstText).catch(() => {})
@@ -254,11 +257,18 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
     web_fetch: helperFetch,
     search_chats: searchChatsTool
   }
-  const task = helperTool(languageModel, helperTools, providerOptions, (input, output, cached) => {
-    helperUsage.input += input
-    helperUsage.output += output
-    helperUsage.cached += cached
-  })
+  let helped = false
+  const task = helperTool(
+    helper?.languageModel ?? languageModel,
+    helperTools,
+    helper ? thinkingOptions(helper.provider) : providerOptions,
+    (input, output, cached) => {
+      helped = true
+      helperUsage.input += input
+      helperUsage.output += output
+      helperUsage.cached += cached
+    }
+  )
   const maxSteps = body.folder && body.alone ? MAX_STEPS_ALONE : MAX_STEPS
   const planning = !!body.folder && body.plan === true
   // The plan tool stays once the chat has used it, to carry on after the approval.
@@ -382,7 +392,7 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
         input: before.input + used.input + helperUsage.input,
         output: before.output + used.output + helperUsage.output,
         cached: (before.cached ?? 0) + used.cached + helperUsage.cached,
-        cost: addCost(before.cost, cost),
+        cost: addCost(helper && helped ? addCost(before.cost, helper.cost) : before.cost, cost),
         context: lastStep
       }
       if (window) usage.window = window
