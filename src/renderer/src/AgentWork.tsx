@@ -15,6 +15,7 @@ import {
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { Task, TaskContent, TaskItem, TaskTrigger } from '@/components/ai-elements/task'
 import { cn } from '@/lib/utils'
+import { toolLabels } from './text'
 
 // The agent's task list and its helpers, as the chat shows them.
 
@@ -98,15 +99,6 @@ export function TodoStep({ part }: { part: Part }) {
   return <span className="text-sm text-muted-foreground">Updated the task list{todos.length ? ` · ${done} of ${todos.length} done` : ''}</span>
 }
 
-const stepLabels: Record<string, string> = {
-  read: 'Read',
-  list: 'List',
-  grep: 'Search',
-  web_search: 'Web search',
-  web_fetch: 'Read page',
-  search_chats: 'Search chats'
-}
-
 // A helper's work: open while it runs, folded to one line when it is done, with its answer inside.
 export function HelperStep({ part, live }: { part: Part; live: boolean }) {
   const input = (part.input ?? {}) as { description?: string; prompt?: string }
@@ -122,13 +114,7 @@ export function HelperStep({ part, live }: { part: Part; live: boolean }) {
     <Task open={open} onOpenChange={setOpen}>
       <TaskTrigger title={title}>
         <button type="button" className="flex w-fit items-center gap-1.5 text-left text-sm text-muted-foreground hover:text-foreground">
-          {running ? (
-            <Shimmer as="span" duration={1.5}>
-              {`Helper: ${title}`}
-            </Shimmer>
-          ) : (
-            <span>Helper: {title}</span>
-          )}
+          {running ? <Shimmer as="span">{`Helper: ${title}`}</Shimmer> : <span>Helper: {title}</span>}
           <span className="text-xs">
             · {steps.length} step{steps.length === 1 ? '' : 's'}
           </span>
@@ -140,7 +126,7 @@ export function HelperStep({ part, live }: { part: Part; live: boolean }) {
         {input.prompt && <TaskItem className="line-clamp-3 whitespace-pre-wrap">{input.prompt}</TaskItem>}
         {steps.map((step, index) => (
           <TaskItem key={index} className="flex min-w-0 gap-1.5">
-            <span className="shrink-0">{stepLabels[step.tool] ?? step.tool}</span>
+            <span className="shrink-0">{toolLabels[step.tool] ?? step.tool}</span>
             <span className="truncate font-mono text-xs leading-5">{step.detail}</span>
           </TaskItem>
         ))}

@@ -14,9 +14,10 @@ vi.mock('@ai-sdk/mcp', () => ({
     close: async () => {}
   })
 }))
-vi.mock('@tavily/core', () => ({
-  tavily: ({ apiKey }: any) => ({ search: async () => (answer(apiKey), { results: [{ title: 'from Tavily', url: 'https://a.test/', content: '' }] }) })
-}))
+vi.stubGlobal('fetch', async (_url: string, { headers }: any) => {
+  answer(headers.authorization?.replace('Bearer ', ''))
+  return Response.json({ results: [{ title: 'from Tavily', url: 'https://a.test/', content: '' }] })
+})
 const search = (provider: 'exa' | 'tavily', key = '') => (webTools([], { provider, key }, true).tools.web_search as any).execute({ query: 'news' })
 beforeEach(() => {
   keys = []
@@ -37,4 +38,14 @@ test('says what to do at the limit, and passes on any other error', async () => 
   await expect(search('tavily', 'own')).rejects.toThrow('The search limit of Tavily is reached. In Settings > Web search the user can switch to Exa.')
   problem = 'Invalid API key'
   await expect(search('exa', 'own')).rejects.toThrow('Invalid API key')
+})
+
+test('reads the limit and other refusals of Tavily', async () => {
+  const refuse = (status: number, body: unknown) => vi.stubGlobal('fetch', async () => Response.json(body, { status }))
+  refuse(429, { error: { code: 'daily_cap', message: 'Out of searches' } })
+  await expect(search('tavily')).rejects.toThrow('free search limit of Tavily is reached')
+  refuse(432, { detail: { error: "This request exceeds your plan's set usage limit." } })
+  await expect(search('tavily', 'own')).rejects.toThrow('The search limit of Tavily is reached')
+  refuse(401, { detail: { error: 'Unauthorized: missing or invalid API key.' } })
+  await expect(search('tavily', 'own')).rejects.toThrow('Tavily could not search (401). Unauthorized: missing or invalid API key.')
 })

@@ -1,64 +1,27 @@
-"use client";
-
 import { cn } from "@/lib/utils";
-import { motion } from "motion/react";
-import {
-type CSSProperties,
-type ElementType,
-type JSX,
-memo,
-useMemo,
-} from "react";
+import type { CSSProperties } from "react";
 
-export type TextShimmerProps = {
-  children: string;
-  as?: ElementType;
-  className?: string;
-  duration?: number;
-  spread?: number;
-};
-
-const ShimmerComponent = ({
+// Text with a light moving over it, while something is going on. The movement is the shimmer class of shadcn's style sheet.
+export const Shimmer = ({
   children,
   as: Component = "p",
   className,
-  duration = 2,
-  spread = 2,
-}: TextShimmerProps) => {
-  const MotionComponent = motion.create(
-    Component as keyof JSX.IntrinsicElements
-  );
-
-  const dynamicSpread = useMemo(
-    () => (children?.length ?? 0) * spread,
-    [children, spread]
-  );
-
-  return (
-    <MotionComponent
-      animate={{ backgroundPosition: "0% center" }}
-      className={cn(
-        "relative inline-block bg-[length:250%_100%,auto] bg-clip-text text-transparent",
-        "[--bg:linear-gradient(90deg,#0000_calc(50%-var(--spread)),var(--color-background),#0000_calc(50%+var(--spread)))] [background-repeat:no-repeat,padding-box]",
-        className
-      )}
-      initial={{ backgroundPosition: "100% center" }}
-      style={
-        {
-          "--spread": `${dynamicSpread}px`,
-          backgroundImage:
-            "var(--bg), linear-gradient(var(--color-muted-foreground), var(--color-muted-foreground))",
-        } as CSSProperties
-      }
-      transition={{
-        repeat: Number.POSITIVE_INFINITY,
-        duration,
-        ease: "linear",
-      }}
-    >
-      {children}
-    </MotionComponent>
-  );
-};
-
-export const Shimmer = memo(ShimmerComponent);
+}: {
+  children: string;
+  as?: "p" | "span";
+  className?: string;
+}) => (
+  <Component
+    className={cn("shimmer inline-block text-muted-foreground", className)}
+    style={
+      {
+        "--shimmer-angle": "0deg",
+        "--shimmer-color": "var(--color-background)",
+        "--shimmer-duration": "1.5s",
+        "--shimmer-spread": `${children.length * 2}px`,
+      } as CSSProperties
+    }
+  >
+    {children}
+  </Component>
+);

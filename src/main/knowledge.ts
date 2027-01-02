@@ -28,7 +28,7 @@ async function folderInstructions(folder: string): Promise<string> {
 // A skill is a folder with a SKILL.md, following the agentskills.io format:
 // front matter with a name and a description, then the instructions.
 // overview: a skill whose main text is made, not read from SKILL.md.
-const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/ // the agentskills.io rule for names
+export const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/ // the agentskills.io rule for names
 type Skill = { name: string; description: string; dir: string; overview?: () => Promise<string> }
 
 async function skillsIn(dir: string): Promise<Skill[]> {

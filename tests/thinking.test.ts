@@ -14,7 +14,6 @@ vi.mock('../src/main/settings', () => ({
   activeProvider: (settings: any) => settings.providers[0],
   loadSettings: () => ({ providers: [saved] }),
   decrypt: (key: string) => key,
-  addChatGPT: () => {},
   hostId: () => '',
   saveKey: () => {}
 }))

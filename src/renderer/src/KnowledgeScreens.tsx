@@ -157,7 +157,7 @@ export function MemoryScreen({ open }: ScreenProps) {
 
 type SkillSummary = { folder: string; name: string; description: string }
 
-const newSkill = `---
+export const newSkill = `---
 name: my-skill
 description: What this skill does, and when the agent should use it.
 ---

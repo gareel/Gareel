@@ -943,7 +943,6 @@ export function Chat({
           className={started ? undefined : 'rounded-lg bg-background'}
           accept={ATTACH}
           multiple
-          globalDrop
           maxFileSize={MAX_ATTACHMENT}
           onError={(problem) =>
             setAttachError(
@@ -1013,11 +1012,7 @@ export function Chat({
           </InputGroupAddon>
         </PromptInput>
       </div>
-      {copying && (
-        <Shimmer className="mt-1 text-xs" duration={1.5}>
-          Making a copy of the project…
-        </Shimmer>
-      )}
+      {copying && <Shimmer className="mt-1 text-xs">Making a copy of the project…</Shimmer>}
       {attachError && <p className="mt-1 text-xs text-destructive">{attachError}</p>}
     </PromptInputProvider>
   )
@@ -1289,11 +1284,7 @@ export function Chat({
             </Message>
           ))}
           {error && <ErrorNote error={error} />}
-          {compacting && (
-            <Shimmer className="text-sm" duration={1.5}>
-              Summarising the chat…
-            </Shimmer>
-          )}
+          {compacting && <Shimmer className="text-sm">Summarising the chat…</Shimmer>}
           {!busy && unfinished && (
             <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
               {unfinished.text}
