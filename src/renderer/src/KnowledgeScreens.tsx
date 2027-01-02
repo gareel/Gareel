@@ -219,7 +219,7 @@ export function SkillsScreen({ open }: ScreenProps) {
       <ScreenHeader>
         <ScreenTitle>Skills</ScreenTitle>
       </ScreenHeader>
-      {skills?.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No skills yet.</p>}
+      {skills?.length === 0 && suggestions.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No skills yet.</p>}
       {skills && skills.length > 0 && (
         <ul className="divide-y rounded-md border">
           {skills.map((skill) => (

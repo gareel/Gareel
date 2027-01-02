@@ -40,14 +40,14 @@ export const suggestedSkills: { folder: string; name: string; description: strin
   {
     folder: 'summarize-meeting',
     name: 'Meeting notes',
-    description: 'Turns a transcript or rough notes into decisions and actions',
+    description: 'Turns rough notes into decisions and actions',
     icon: HandshakeIcon,
     source: 'https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-execution/skills/summarize-meeting'
   },
   {
     folder: 'resume-tailor',
     name: 'Tailor your resume',
-    description: 'Fits your resume to a job opening, without making things up',
+    description: 'Fits your resume to a job, without inventing things',
     icon: FileUserIcon,
     source: 'https://github.com/paramchoudhary/resumeskills/tree/74ae19e7c62b0516d1c298328e5544976c12da5d/skills/resume-tailor'
   },
