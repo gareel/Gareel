@@ -1,6 +1,5 @@
 "use client";
 
-import { useControllableState } from "@radix-ui/react-use-controllable-state";
 import {
 Collapsible,
 CollapsibleContent,
@@ -36,29 +35,21 @@ const useChainOfThought = () => {
 };
 
 export type ChainOfThoughtProps = ComponentProps<"div"> & {
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
 export const ChainOfThought = memo(
   ({
     className,
     open,
-    defaultOpen = false,
     onOpenChange,
     children,
     ...props
   }: ChainOfThoughtProps) => {
-    const [isOpen, setIsOpen] = useControllableState({
-      prop: open,
-      defaultProp: defaultOpen,
-      onChange: onOpenChange,
-    });
-
     const chainOfThoughtContext = useMemo(
-      () => ({ isOpen, setIsOpen }),
-      [isOpen, setIsOpen]
+      () => ({ isOpen: open, setIsOpen: onOpenChange }),
+      [open, onOpenChange]
     );
 
     return (
@@ -110,7 +101,6 @@ export const ChainOfThoughtHeader = memo(
 export type ChainOfThoughtStepProps = ComponentProps<"div"> & {
   icon?: LucideIcon;
   label: ReactNode;
-  description?: ReactNode;
   status?: "complete" | "active" | "pending";
 };
 
@@ -119,7 +109,6 @@ export const ChainOfThoughtStep = memo(
     className,
     icon: Icon = DotIcon,
     label,
-    description,
     status = "complete",
     children,
     ...props
@@ -146,9 +135,6 @@ export const ChainOfThoughtStep = memo(
         </div>
         <div className="flex-1 space-y-2 overflow-hidden">
           <div>{label}</div>
-          {description && (
-            <div className="text-muted-foreground text-xs">{description}</div>
-          )}
           {children}
         </div>
       </div>

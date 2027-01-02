@@ -3,13 +3,12 @@ import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, posix, relative, resolve } from 'node:path'
 import { frontMatter } from './front-matter'
-import { skillsDir } from './knowledge'
+import { SKILL_NAME, skillsDir } from './knowledge'
 
 // Adding a skill from GitHub. Nobody reviews published skills, and a skill is instructions the agent
 // follows, so the user reads it first: preview downloads the files and shows them, and install writes
 // exactly those files, never a newer copy.
 
-const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const MAX_FILES = 100
 const MAX_BYTES = 5_000_000
 // Files a skill may have the agent run, in Code with run_command. They can do anything the user can, so the user is warned.

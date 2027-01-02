@@ -19,27 +19,19 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { call } from './api'
+import { newSkill } from './KnowledgeScreens'
 import { errorOf, folderName } from './text'
 
 type Entry = { name: string; path: string; dir: boolean }
 
 const SKILLS = '.agents/skills'
-const isSkill = (path: string): boolean => /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(path)
 
 const newInstructions = `# Instructions for this project
 
 What the agent should know about this folder: what it holds, how files are named, and how you want work done here.
 `
 
-const newSkill = `---
-name: my-skill
-description: What this skill does, and when the agent should use it.
----
-
-Steps or rules for the agent to follow.
-`
-
-// The file being edited in the panel's pop-up: the folder's instructions or one of its skills. path null: a new skill.
+// The file being edited in the panel's pop-up: the folder's instructions or a skill. path null: a new skill.
 type Editing = { path: string | null; title: string; text: string }
 
 // The Work folder beside the chat, like an editor's file tree. Folders open one level at a time.
@@ -238,7 +230,7 @@ export function ProjectPanel({
             <DialogHeader>
               <DialogTitle>{editing?.title}</DialogTitle>
               <DialogDescription>
-                {editing && (editing.path === null || isSkill(editing.path))
+                {editing?.path === null
                   ? 'A skill only this project uses. The agent loads it when a task matches its description.'
                   : 'Instructions the agent reads in every chat in this folder. Other agents read this file too.'}
               </DialogDescription>

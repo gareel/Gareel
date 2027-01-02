@@ -12,7 +12,7 @@ import type { Root } from 'mdast'
 // in a window that runs no scripts and is refused every request.
 
 export type DocumentType = '.docx' | '.pdf'
-export type Summary = { headings: number; tables: number; words: number; images: number; pages?: number }
+type Summary = { headings: number; tables: number; words: number; images: number; pages?: number }
 
 async function parse(markdown: string): Promise<Root> {
   const { unified } = await import('unified')
@@ -131,7 +131,7 @@ async function pageCount(data: Buffer): Promise<number> {
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`
 
-export async function makeDocument(type: DocumentType, markdown: string, title: string): Promise<{ data: Buffer; summary: Summary; note: string }> {
+export async function makeDocument(type: DocumentType, markdown: string, title: string): Promise<{ data: Buffer; note: string }> {
   const tree = await parse(markdown)
   const summary = summarise(tree)
   const data = type === '.docx' ? await wordFile(tree, title) : await pdfFile(tree, title)
@@ -145,5 +145,5 @@ export async function makeDocument(type: DocumentType, markdown: string, title: 
   const note = [parts.filter(Boolean).join(', '), summary.images ? `${plural(summary.images, 'image')} left out: images are not supported yet.` : '']
     .filter(Boolean)
     .join('. ')
-  return { data, summary, note }
+  return { data, note }
 }

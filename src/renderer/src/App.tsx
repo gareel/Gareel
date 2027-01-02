@@ -506,6 +506,23 @@ export default function App() {
     </SidebarMenuItem>
   )
 
+  const controlPane = browser && (
+    <ControlPane
+      state={browser}
+      onState={setBrowser}
+      tab={paneTab}
+      onTab={setPaneTab}
+      chatId={chat.id}
+      folder={workFolder}
+      file={openFile}
+      onOpenFile={showFile}
+      onUndo={async (toolCallIds) => {
+        if (!undoRef.current) throw new Error('Open the chat to undo its changes.')
+        await undoRef.current(toolCallIds)
+      }}
+    />
+  )
+
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon">
@@ -775,40 +792,12 @@ export default function App() {
               <>
                 <ResizableHandle className="transition-colors hover:bg-ring data-[separator=active]:bg-ring" />
                 <ResizablePanel id="browser" defaultSize="50%" minSize="320px">
-                  <ControlPane
-                    state={browser}
-                    onState={setBrowser}
-                    tab={paneTab}
-                    onTab={setPaneTab}
-                    chatId={chat.id}
-                    folder={workFolder}
-                    file={openFile}
-                    onOpenFile={showFile}
-                    onUndo={async (toolCallIds) => {
-                      if (!undoRef.current) throw new Error('Open the chat to undo its changes.')
-                      await undoRef.current(toolCallIds)
-                    }}
-                  />
+                  {controlPane}
                 </ResizablePanel>
               </>
             )}
           </ResizablePanelGroup>
-          {browser?.open && isMobile && (
-            <ControlPane
-              state={browser}
-              onState={setBrowser}
-              tab={paneTab}
-              onTab={setPaneTab}
-              chatId={chat.id}
-              folder={workFolder}
-              file={openFile}
-              onOpenFile={showFile}
-              onUndo={async (toolCallIds) => {
-                if (!undoRef.current) throw new Error('Open the chat to undo its changes.')
-                await undoRef.current(toolCallIds)
-              }}
-            />
-          )}
+          {browser?.open && isMobile && controlPane}
         </div>
         <ModelsScreen open={screen === 'models'} settings={settings} onSaved={saveModels} />
         <ConnectorsScreen open={screen === 'connectors'} />

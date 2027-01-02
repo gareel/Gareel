@@ -377,7 +377,7 @@ export function fileTools(root: string, beforeChange: BeforeChange, attached?: s
         await beforeChange(file, made.data, toolCallId)
         await mkdir(dirname(file), { recursive: true })
         await writeFile(file, made.data)
-        return { message: `${exists ? 'Replaced' : 'Created'} ${path}: ${made.note}`, ...made.summary }
+        return { message: `${exists ? 'Replaced' : 'Created'} ${path}: ${made.note}` }
       },
       toModelOutput: ({ output }) => ({ type: 'text', value: output.message })
     }),

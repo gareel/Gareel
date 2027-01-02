@@ -12,7 +12,7 @@ import { MessageResponse } from '@/components/ai-elements/message'
 import { Confirmation, ConfirmationAction, ConfirmationActions } from '@/components/ai-elements/confirmation'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { HelperStep, TodoStep } from './AgentWork'
-import { errorOf } from './text'
+import { errorOf, toolLabels } from './text'
 
 type Part = ToolUIPart | DynamicToolUIPart
 type Picture = { mediaType: string; data: string }
@@ -53,36 +53,6 @@ function actionOf(part: ToolUIPart | DynamicToolUIPart): { name: string; sent: u
   const name = getToolName(part)
   const used = part.input as { action?: string; input?: unknown } | undefined
   return name === 'use_connector_action' && used?.action?.includes('__') ? { name: used.action, sent: used.input } : { name, sent: part.input }
-}
-
-const labels: Record<string, string> = {
-  read: 'Read',
-  list: 'List',
-  grep: 'Search',
-  write: 'Write',
-  edit: 'Edit',
-  edit_cells: 'Edit cells',
-  write_document: 'Document',
-  run_python: 'Python',
-  run_command: 'Command',
-  propose_plan: 'Plan',
-  process_output: 'Read output',
-  stop_process: 'Stop process',
-  skill: 'Skill',
-  save_skill: 'Save skill',
-  remember: 'Memory',
-  search_chats: 'Search chats',
-  find_connector_action: 'Look up action',
-  use_connector_action: 'Connector',
-  web_fetch: 'Read page',
-  web_search: 'Web search',
-  browser_open: 'Open page',
-  browser_snapshot: 'Read browser',
-  browser_screenshot: 'Look at page',
-  browser_click: 'Click',
-  browser_type: 'Type',
-  browser_press: 'Press',
-  browser_scroll: 'Scroll'
 }
 
 const BROWSER_ACTIONS = ['browser_click', 'browser_type', 'browser_press']
@@ -334,7 +304,7 @@ function ToolCallCard({ part, chatId, folder, allowEdits, docker, onDecision, un
     await onUndo(part.toolCallId).catch((caught) => setUndoError(errorOf(caught)))
   }
 
-  const label = labels[name] ?? name.replace('__', ': ')
+  const label = toolLabels[name] ?? name.replace('__', ': ')
 
   const summary =
     input.command ??
@@ -362,13 +332,7 @@ function ToolCallCard({ part, chatId, folder, allowEdits, docker, onDecision, un
     <Collapsible open={open || waiting} onOpenChange={setOpen}>
       <div className="group/row flex max-w-full items-center gap-2">
         <CollapsibleTrigger className="group flex min-w-0 items-center gap-1.5 text-left text-sm text-muted-foreground hover:text-foreground">
-          {running ? (
-            <Shimmer as="span" duration={1.5}>
-              {label}
-            </Shimmer>
-          ) : (
-            <span className={waiting ? 'text-foreground' : ''}>{label}</span>
-          )}
+          {running ? <Shimmer as="span">{label}</Shimmer> : <span className={waiting ? 'text-foreground' : ''}>{label}</span>}
           {/* A waiting command or address is shown in full below. */}
           {summary && !(waiting && (page || name === 'run_command')) && <span className="truncate font-mono text-xs">{summary}</span>}
           {input.pages && <span className="shrink-0 text-xs">pages {input.pages}</span>}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { call, type ChatSummary } from './api'
-import { errorOf } from './text'
+import { errorOf, folderName } from './text'
 
 type Hit = Pick<ChatSummary, 'id' | 'title' | 'project' | 'updatedAt'> & { snippet: string }
 
@@ -41,7 +41,7 @@ export function ChatSearch({ open, onOpenChange, onPick, age }: Props) {
                 {hit.snippet && <p className="truncate text-xs text-muted-foreground">{hit.snippet}</p>}
               </div>
               <CommandShortcut className="max-w-32 truncate tracking-normal">
-                {hit.project ? `${hit.project.split(/[\\/]/).filter(Boolean).pop()} · ` : ''}
+                {hit.project ? `${folderName(hit.project)} · ` : ''}
                 {age(hit.updatedAt)}
               </CommandShortcut>
             </CommandItem>

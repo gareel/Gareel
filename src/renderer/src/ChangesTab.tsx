@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 import { call } from './api'
-import { errorOf } from './text'
+import { errorOf, folderName } from './text'
 
 // The Changes tab of the control pane: every file this chat changed, as one diff from before its first change to now.
 // Undo puts a file back by undoing this chat's changes to it, latest first, as the Undo buttons in the chat do.
@@ -31,7 +31,6 @@ type GitState = { branch: string; files: GitFile[]; more: number; push: GitPush 
 
 const sameFile = (a: string, b: string): boolean => a.replaceAll('\\', '/').toLowerCase() === b.replaceAll('\\', '/').toLowerCase()
 const MAX_LINES = 2000
-const baseName = (file: string): string => file.split(/[\\/]/).pop() ?? file
 
 // Inside the project folder, the path from it; elsewhere, the full path.
 function relativeTo(folder: string | null, file: string): string | null {
@@ -304,7 +303,7 @@ function FileDiff({
   const lines = patch?.hunks.flatMap((hunk) => hunk.lines) ?? []
   const added = lines.filter((line) => line.startsWith('+')).length
   const removed = lines.filter((line) => line.startsWith('-')).length
-  const others = [...new Set(change.steps.flatMap((step) => step.files))].filter((file) => file !== change.file).map(baseName)
+  const others = [...new Set(change.steps.flatMap((step) => step.files))].filter((file) => file !== change.file).map(folderName)
   const alsoBack = others.length > 5 ? `${others.slice(0, 5).join(', ')} and ${others.length - 5} more` : others.join(', ')
   const shown = path ?? change.file
   const status = { new: 'New', deleted: 'Deleted', changed: null }[change.status]
@@ -336,8 +335,8 @@ function FileDiff({
           <Tip
             label={
               others.length
-                ? `Put ${baseName(change.file)} back as it was before this chat. Also puts back ${alsoBack}, changed in the same step.`
-                : `Put ${baseName(change.file)} back as it was before this chat`
+                ? `Put ${folderName(change.file)} back as it was before this chat. Also puts back ${alsoBack}, changed in the same step.`
+                : `Put ${folderName(change.file)} back as it was before this chat`
             }
           >
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={undoing} onClick={onUndo}>

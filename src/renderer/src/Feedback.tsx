@@ -61,7 +61,7 @@ export function Feedback({ about, open, onOpenChange, asked }: Props) {
           onChange={(event) => setText(event.target.value)}
         />
         {writing && (
-          <Shimmer as="p" className="text-sm" duration={1.5}>
+          <Shimmer as="p" className="text-sm">
             Writing it out…
           </Shimmer>
         )}

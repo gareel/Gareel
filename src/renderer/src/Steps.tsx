@@ -2,6 +2,7 @@ import { getToolName, isToolUIPart, type DynamicToolUIPart, type ReasoningUIPart
 import {
   BookOpenIcon,
   BookmarkIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   HistoryIcon,
   LayersIcon,
@@ -25,10 +26,9 @@ import {
   WrenchIcon,
   type LucideIcon
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import { MessageResponse } from '@/components/ai-elements/message'
-import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Elapsed, HelperIcon, TodoIcon } from './AgentWork'
@@ -82,15 +82,25 @@ export const isWork = (part: Part): boolean => isToolUIPart(part) || part.type =
 // One thought: a single line that opens on click. Opening by itself would push the answer around,
 // and some models send a whole thought at once, just before they answer.
 function Thought({ part }: { part: ReasoningUIPart }) {
+  const writing = part.state === 'streaming'
+  const started = useRef(0)
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    if (writing) started.current ||= Date.now()
+    else if (started.current) setSeconds(Math.ceil((Date.now() - started.current) / 1000))
+  }, [writing])
   return (
-    <Reasoning isStreaming={part.state === 'streaming'} defaultOpen={false} className="mb-0">
-      {/* The step already shows the brain icon. */}
-      <ReasoningTrigger
-        className="w-fit max-w-full [&>svg]:shrink-0 [&>svg:first-child]:hidden"
-        getThinkingMessage={(_, seconds) => <span>{seconds ? `Thought for ${seconds === 1 ? 'a second' : `${seconds} seconds`}` : 'Thought'}</span>}
-      />
-      {part.text.trim() && <ReasoningContent className="mt-2">{part.text}</ReasoningContent>}
-    </Reasoning>
+    <Collapsible>
+      <CollapsibleTrigger className="group flex max-w-full items-center gap-2 text-left text-sm text-muted-foreground transition-colors hover:text-foreground">
+        <span>{seconds ? `Thought for ${seconds === 1 ? 'a second' : `${seconds} seconds`}` : 'Thought'}</span>
+        <ChevronDownIcon className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
+      </CollapsibleTrigger>
+      {part.text.trim() && (
+        <CollapsibleContent className="mt-2 text-muted-foreground data-[state=open]:animate-in data-[state=open]:slide-in-from-top-2">
+          <MessageResponse>{part.text}</MessageResponse>
+        </CollapsibleContent>
+      )}
+    </Collapsible>
   )
 }
 
@@ -204,7 +214,7 @@ export function LiveLine({ message }: { message?: UIMessage }) {
   return (
     <div className="-mt-1 flex h-8 items-center gap-2 text-sm text-muted-foreground">
       <BrainIcon className="size-4 shrink-0" />
-      <Shimmer as="span" className="shrink-0" duration={1.5}>
+      <Shimmer as="span" className="shrink-0">
         {thought ? 'Thinking…' : 'Working…'}
       </Shimmer>
       {since && <Elapsed since={since} />}

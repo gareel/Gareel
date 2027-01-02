@@ -107,8 +107,19 @@ async function searchExa(query: string, key: string): Promise<string> {
 }
 
 async function searchTavily(query: string, key: string): Promise<string> {
-  const { tavily } = await import('@tavily/core')
-  const { results } = await tavily(key ? { apiKey: key } : {}).search(query, { maxResults: 6 })
+  const response = await fetch('https://api.tavily.com/search', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-client-source': 'gareel',
+      ...(key ? { authorization: `Bearer ${key}` } : { 'x-tavily-access-mode': 'keyless' })
+    },
+    body: JSON.stringify({ query, max_results: 6 }),
+    signal: AbortSignal.timeout(TIMEOUT)
+  })
+  const answer: any = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(`Tavily could not search (${response.status}). ${answer.detail?.error ?? answer.error?.message ?? ''}`.trim())
+  const results: { title: string; url: string; content: string }[] = answer.results ?? []
   return results.map((result) => `Title: ${result.title}\nURL: ${result.url}\n${result.content}`).join('\n\n') || 'No results.'
 }
 
