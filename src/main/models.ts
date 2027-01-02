@@ -5,6 +5,7 @@ import { defaultSettingsMiddleware, wrapLanguageModel } from 'ai'
 import { chatgptChat, chatgptModels } from './chatgpt'
 import { priceOf, withCost } from './cost'
 import { ollamaChat, ollamaModels } from './ollama'
+import { isOpenRouter, withLimits } from './openrouter-limits'
 import { ASSUMED_WINDOW, withRoom, type Limit } from './room'
 import { activeProvider, decrypt, loadSettings, type Provider, type ProviderInput, type Settings } from './settings'
 import { levelsOf, reportedLevels, withThinking, type Level, type Refused, type Reported } from './thinking'
@@ -18,6 +19,8 @@ const anthropicURL = 'https://api.anthropic.com'
 const windows = new Map<string, number>()
 // Whether each model can see images, as reported or found out.
 const sights = new Map<string, Sight>()
+// Models that were reported as unable to use tools.
+const toolless = new Set<string>()
 // How much each model can be told to think, as reported, and what it refused.
 const thinks = new Map<string, Reported>()
 const refusals = new Map<string, Refused>()
@@ -94,7 +97,11 @@ export async function listModels(input: ProviderInput): Promise<Model[]> {
     const takes = model.architecture?.input_modalities // OpenRouter
     const sees = anthropic ? model.capabilities?.image_input?.supported : Array.isArray(takes) ? takes.includes('image') : undefined
     if (sees !== undefined) sights.set(key, { sees })
-    return { id: model.id, name: anthropic ? model.display_name : model.id }
+    // OpenRouter lists what each model takes. Others do not say.
+    const noTools = Array.isArray(model.supported_parameters) && !model.supported_parameters.includes('tools')
+    if (noTools) toolless.add(key)
+    else toolless.delete(key)
+    return { id: model.id, name: anthropic ? model.display_name : model.id, noTools: noTools || undefined }
   })
   // Anthropic lists the newest first.
   return anthropic ? models : models.sort((x: Model, y: Model) => x.id.localeCompare(y.id))
@@ -110,6 +117,9 @@ const openaiChat = (baseURL: string, apiKey: string, model: string) =>
     middleware: defaultSettingsMiddleware({ settings: { providerOptions: { openai: { store: false, reasoningSummary: null } } } })
   })
 
+const compatibleChat = (baseURL: string, apiKey: string, model: string) =>
+  createOpenAICompatible({ name: 'custom', baseURL, apiKey, includeUsage: true }).chatModel(model)
+
 // The model in use, with what is known about it, for one chat. other: another model of the same provider.
 export async function modelFor(settings: Settings, chatId: string, other?: string) {
   const active = activeProvider(settings)
@@ -123,6 +133,8 @@ export async function modelFor(settings: Settings, chatId: string, other?: strin
     throw new Error(`Ollama no longer has the model ${model}. Choose another one below the message box.`)
   const window = await contextWindow(provider)
   const modelKey = keyOf(provider)
+  if (toolless.has(modelKey))
+    throw new Error(`${model} cannot use tools, which the agent needs. Choose another model ${other ? 'for helpers in Models' : 'below the message box'}.`)
   const limit = kept(limits, modelKey, { tokens: window || ASSUMED_WINDOW })
   const anthropic = provider.type === 'anthropic'
   const openai = provider.type === 'compatible' && isOpenAI(baseURL)
@@ -134,7 +146,9 @@ export async function modelFor(settings: Settings, chatId: string, other?: strin
         ? chatgptChat(provider.id, model)
         : openai
           ? openaiChat(baseURL, decrypt(key), model)
-          : createOpenAICompatible({ name: 'custom', baseURL, apiKey: decrypt(key), includeUsage: true }).chatModel(model)
+          : isOpenRouter(baseURL)
+            ? withLimits(compatibleChat(baseURL, decrypt(key), model), model)
+            : compatibleChat(baseURL, decrypt(key), model)
   // Only with an API key: a plan and local models cost nothing extra, and other services do not say what they charge.
   const price = anthropic ? priceOf('anthropic', model) : openai ? priceOf('openai', model) : undefined
   const cost = price && { dollars: 0 }

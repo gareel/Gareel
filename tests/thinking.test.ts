@@ -228,3 +228,11 @@ test('every level has a name in the menu', async () => {
   const names = /const levelNames[^{]*\{([^}]*)\}/.exec(readFileSync('src/renderer/src/Chat.tsx', 'utf8'))![1]
   expect([...names.matchAll(/(\w+):/g)].map((match) => match[1])).toEqual([...LEVELS])
 })
+
+test('a model reported as unable to use tools is refused before anything is sent', async () => {
+  use({ baseURL: 'https://toolless.test/v1' }, [{ id: 'm', supported_parameters: ['temperature'] }])
+  await expect(modelFor({ providers: [saved] } as any, 'chat-1')).rejects.toThrow('m cannot use tools')
+  expect(bodies).toEqual([])
+  use({ baseURL: 'https://tools.test/v1' }, [{ id: 'm', supported_parameters: ['tools'] }])
+  await expect(modelFor({ providers: [saved] } as any, 'chat-1')).resolves.toBeTruthy()
+})
