@@ -540,7 +540,7 @@ function ProviderModels({ provider, active, onSaved, onEdit, onRemove, again }: 
   // One that the provider no longer lists stays in sight.
   const gone =
     provider.helperModel && !models.some((model) => model.id === provider.helperModel) ? [{ id: provider.helperModel, name: provider.helperModel }] : []
-  const helperModels = [...gone, ...sorted]
+  const helperModels = [...gone, ...sorted.filter((model) => !model.noTools || model.id === provider.helperModel)]
   const count = models.filter((model) => !model.noTools && on.includes(model.id)).length
   const problem = isReachable(provider) ? note : 'The API key is missing.'
 
@@ -689,7 +689,8 @@ function ProviderForm({ provider, service: firstService, onSaved, onOpenRouter, 
 
   const complete = model.trim() !== '' && (apiKey !== '' || hasKey) && (type === 'anthropic' || baseURL.trim() !== '')
   // A saved model that the list does not contain stays selectable.
-  const options = model && !models.some((item) => item.id === model) ? [{ id: model, name: model }, ...models] : models
+  const usable = models.filter((item) => !item.noTools)
+  const options = model && !usable.some((item) => item.id === model) ? [{ id: model, name: model }, ...usable] : usable
 
   // A key is never tried at another service than the one it was typed for.
   function changeService(next: string) {

@@ -1428,5 +1428,12 @@ const ErrorNote = ({ error }: { error: Error }) => (
   <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
     {errorText(error)}
     {errorText(error).startsWith('Usage limit reached.') && <ManageUsage size="sm" className="text-foreground" />}
+    {/^(Free limit reached|Not enough credit)\./.test(errorText(error)) && (
+      <Button size="sm" variant="outline" className="text-foreground" asChild>
+        <a href="https://openrouter.ai/settings/credits" target="_blank" rel="noreferrer">
+          Add credit
+        </a>
+      </Button>
+    )}
   </div>
 )
