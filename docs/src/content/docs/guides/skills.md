@@ -13,9 +13,14 @@ Every chat sees each skill's name and description. The agent loads the full inst
 
 Open **Skills** in the sidebar:
 
+- **Suggested** lists ten widely used skills, such as tidying a folder, meeting notes and reviewing code. Choose **+** to read one and add it. They are made by others and come from GitHub, in a fixed version.
 - **New skill** opens an editor for its `SKILL.md`. It needs a `name` and a `description`; the description tells the agent when to use it.
-- **Add from GitHub** installs a skill from a public repository: enter `owner/repo` or a link to a skill folder. You see it before adding it.
+- **Add from GitHub** installs a skill from a public repository: enter `owner/repo` or a link to a skill folder. You see it before adding it. Gareel warns when a skill contains scripts: in Code the agent can run those as commands, so add such a skill only if you trust its maker.
 - Deleting a skill moves it to the Recycle Bin.
+
+## Let the agent write one
+
+When a chat went well, type "make a skill of this", or start a message with **/create-skill** and say what the skill should do. The agent writes the name, when to use it and the steps. You read the text and choose **Approve**; only then is it saved. Ask it to change one of your skills in the same way.
 
 ## Skills for one project
 
@@ -28,4 +33,7 @@ Skills in a project's `.agents/skills` folder apply only to chats in that projec
 
 ## Built in
 
-Gareel has one built-in skill, **using-gareel**: this documentation. The agent reads it when you ask how something in Gareel works.
+Gareel has two built-in skills:
+
+- **using-gareel**: this documentation. The agent reads it when you ask how something in Gareel works.
+- **create-skill**: how to write a good skill.

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, posix, relative, resolve } from 'node:path'
+import { frontMatter } from './front-matter'
 import { skillsDir } from './knowledge'
 
 // Adding a skill from GitHub. Nobody reviews published skills, and a skill is instructions the agent
@@ -11,8 +12,8 @@ import { skillsDir } from './knowledge'
 const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const MAX_FILES = 100
 const MAX_BYTES = 5_000_000
-// Files a skill may expect the agent to run. Gareel cannot run them, so the user is told.
-const SCRIPT = /\.(py|sh|bash|js|mjs|cjs|ts|ps1|bat|cmd|rb|pl|php|exe)$/i
+// Files a skill may have the agent run, in Code with run_command. They can do anything the user can, so the user is warned.
+const SCRIPT = /\.(py|sh|bash|[cm]?[jt]sx?|ps1|psm1|bat|cmd|com|vbs|hta|rb|pl|php|exe|dll|msi|scr|lnk|jar|node)$/i
 
 type Source = { owner: string; repo: string; ref?: string; path: string }
 type Pending = { folder: string; files: { path: string; data: Buffer }[]; source: string }
@@ -27,6 +28,8 @@ export type SkillPreview =
       text: string
       files: string[]
       scripts: boolean
+      // A node_modules folder: no skill needs one, and attackers have hidden programs in it.
+      packages: boolean
       license: string
       exists: boolean
       source: string
@@ -60,12 +63,6 @@ async function github(url: string): Promise<Response> {
   return response
 }
 
-const field = (text: string, key: string): string =>
-  text
-    .match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))?.[1]
-    .trim()
-    .replace(/^["']|["']$/g, '') ?? ''
-
 const slug = (text: string): string =>
   text
     .toLowerCase()
@@ -97,8 +94,9 @@ export async function previewSkill(input: string): Promise<SkillPreview> {
     })
   )
   const text = files.find((file) => file.path === 'SKILL.md')!.data.toString('utf8')
-  const name = field(text, 'name')
-  const description = field(text, 'description')
+  const field = frontMatter(text)
+  const name = field('name')
+  const description = field('description')
   if (!description) throw new Error('This SKILL.md has no description, so the agent would not know when to use it.')
   const folder = SKILL_NAME.test(name) ? name : slug(name || posix.basename(dir) || source.repo)
   if (!folder) throw new Error('This skill has no usable name.')
@@ -112,7 +110,8 @@ export async function previewSkill(input: string): Promise<SkillPreview> {
     folder,
     text,
     files: files.map((file) => file.path).sort(),
-    scripts: files.some((file) => SCRIPT.test(file.path)),
+    scripts: files.some((file) => SCRIPT.test(file.path) || file.data.subarray(0, 2).toString() === '#!'),
+    packages: files.some((file) => file.path.split('/').includes('node_modules')),
     // The first line of the skill's own licence file, such as "Apache License" or "All rights reserved".
     license: (
       files

@@ -50,6 +50,7 @@ const icons: Record<string, LucideIcon> = {
   process_output: SquareTerminalIcon,
   stop_process: SquareTerminalIcon,
   skill: BookOpenIcon,
+  save_skill: BookOpenIcon,
   remember: BookmarkIcon,
   search_chats: HistoryIcon,
   find_connector_action: SearchIcon,

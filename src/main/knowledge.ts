@@ -2,7 +2,9 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { tool, type ToolSet } from 'ai'
 import { app, shell } from 'electron'
+import { stringify } from 'yaml'
 import { z } from 'zod'
+import { frontMatter } from './front-matter'
 import { writeSafely } from './save'
 import { inside } from './tools'
 
@@ -26,6 +28,7 @@ async function folderInstructions(folder: string): Promise<string> {
 // A skill is a folder with a SKILL.md, following the agentskills.io format:
 // front matter with a name and a description, then the instructions.
 // overview: a skill whose main text is made, not read from SKILL.md.
+const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/ // the agentskills.io rule for names
 type Skill = { name: string; description: string; dir: string; overview?: () => Promise<string> }
 
 async function skillsIn(dir: string): Promise<Skill[]> {
@@ -33,11 +36,7 @@ async function skillsIn(dir: string): Promise<Skill[]> {
   const skills: Skill[] = []
   for (const entry of entries.filter((item) => item.isDirectory())) {
     const text = await read(join(dir, entry.name, 'SKILL.md'))
-    const field = (key: string): string =>
-      text
-        .match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))?.[1]
-        .trim()
-        .replace(/^["']|["']$/g, '') ?? ''
+    const field = frontMatter(text)
     if (text) skills.push({ name: field('name') || entry.name, description: field('description'), dir: join(dir, entry.name) })
   }
   return skills
@@ -57,7 +56,7 @@ async function docsOverview(): Promise<string> {
   const pages: string[] = []
   for (const file of files) {
     const text = await read(join(docsDir(), file))
-    const field = (key: string): string => text.match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))?.[1].trim() ?? ''
+    const field = frontMatter(text)
     pages.push(`- ${file}: ${field('title')}. ${field('description')}`)
   }
   return `Gareel's own documentation. Read the pages a question needs with the skill tool: name using-gareel, file the page's path.
@@ -74,10 +73,32 @@ const gareelDocs: Skill = {
   overview: docsOverview
 }
 
-// Gareel's documentation, the user's own skills, then the folder's. A later one wins over an earlier one with the same name.
+// Teaches the agent to write a skill. It saves with save_skill, which shows the user the whole text first.
+const createSkill: Skill = {
+  name: 'create-skill',
+  description:
+    'Writes a new skill or improves one of the user. Use when the user wants to make, save or change a skill, or wants a task done the same way from now on.',
+  dir: docsDir(),
+  overview:
+    async () => `A skill is a set of instructions that you load in later chats when a task matches. Write it for yourself in a chat that knows nothing of this one.
+
+1. Find out what the skill is for. When the user means work from this chat, take the steps that worked, with the corrections the user made. Ask only what you cannot tell, in one message: when to use it, what goes in, what the result looks like.
+2. Write it:
+   - name: two or three words, in lowercase with hyphens, such as meeting-notes.
+   - description: one or two sentences on what it does, then "Use when ..." with the words a user would say. This is all you see before you load the skill.
+   - instructions: in Markdown, the steps in order, the user's own rules and the form of the result. Add a short example only when it makes the form clear. Stay under 60 lines, and leave out what you would do well anyway.
+   - Make one-time details general, such as file names, dates and people. Never include passwords, keys or private details.
+   - Only tell it to do what your tools can do.
+3. Save it with save_skill. The user reads the text there and approves it, so do not write it out in the chat first. To change one of the user's skills, load it first and save the whole new text with replace.
+4. Say in one sentence how to use it: type / and its name, or just ask for the task.
+
+save_skill keeps it for every chat. When the user wants it for one project only, write .agents/skills/<name>/SKILL.md in that project instead, starting with the name and description between two --- lines.`
+}
+
+// Gareel's own skills, the user's own skills, then the folder's. A later one wins over an earlier one with the same name.
 async function listSkills(folder: string | null): Promise<Skill[]> {
   const byName = new Map<string, Skill>()
-  byName.set(gareelDocs.name, gareelDocs)
+  for (const skill of [gareelDocs, createSkill]) byName.set(skill.name, skill)
   for (const skill of await skillsIn(skillsDir())) byName.set(skill.name, skill)
   if (folder) for (const skill of await skillsIn(join(folder, '.agents', 'skills'))) byName.set(skill.name, skill)
   return [...byName.values()]
@@ -167,14 +188,26 @@ export async function knowledge(folder: string | null) {
       return readFile(await inside(found.dir, file ?? 'SKILL.md'), 'utf8')
     }
   })
+  const save_skill = tool({
+    description: 'Save a skill for later chats. Load the skill create-skill first. The user reads the text and approves it.',
+    inputSchema: z.object({
+      name: z.string().regex(SKILL_NAME, 'Use lowercase letters, numbers and hyphens, such as meeting-notes.').max(64),
+      description: z.string().min(1).max(1024).describe('What it does and when to use it'),
+      instructions: z.string().min(1).max(30_000).describe('The steps and rules, in Markdown'),
+      replace: z.boolean().optional().describe("Replaces the user's skill with this name")
+    }),
+    execute: async ({ name, description, instructions, replace }: { name: string; description: string; instructions: string; replace?: boolean }) => {
+      const text = `---\n${stringify({ name, description }, { lineWidth: 0 })}---\n\n${instructions.trim()}\n`
+      await saveSkill(replace ? name : undefined, text)
+      return `Saved. The user can use it from the next message on by typing /${name}, and edit it on the Skills page.`
+    }
+  })
   // Always listed, so skills added during a chat do not change the chat's tools.
-  const tools: ToolSet = { remember, skill }
+  const tools: ToolSet = { remember, skill, save_skill }
   return { context, tools }
 }
 
 // Managing the user's own skills and memory from the app's Settings.
-
-const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/ // the agentskills.io rule for names
 
 export async function userSkills(): Promise<{ folder: string; name: string; description: string }[]> {
   return (await skillsIn(skillsDir()))
@@ -191,12 +224,9 @@ export const readSkill = (folder: string): Promise<string> => readFile(join(skil
 
 // Saves a skill. A new one (no folder) gets a folder named after the name in its front matter.
 export async function saveSkill(folder: string | undefined, text: string): Promise<void> {
-  const name =
-    text
-      .match(/^name:\s*(.+)$/m)?.[1]
-      .trim()
-      .replace(/^["']|["']$/g, '') ?? ''
-  if (!text.match(/^description:\s*\S/m)) throw new Error('Add a description: line, so the agent knows when to use the skill.')
+  const field = frontMatter(text)
+  const name = field('name')
+  if (!field('description')) throw new Error('Add a description: line, so the agent knows when to use the skill.')
   if (!folder) {
     if (!SKILL_NAME.test(name)) throw new Error('The name: line needs lowercase letters, numbers and hyphens, for example meeting-notes.')
     folder = name
