@@ -13,6 +13,7 @@ Every chat sees each skill's name and description. The agent loads the full inst
 
 Open **Skills** in the sidebar:
 
+- **Suggested** lists ten widely used skills, such as tidying a folder, meeting notes and reviewing code. Choose **+** to read one and add it. They are made by others and come from GitHub, in a fixed version.
 - **New skill** opens an editor for its `SKILL.md`. It needs a `name` and a `description`; the description tells the agent when to use it.
 - **Add from GitHub** installs a skill from a public repository: enter `owner/repo` or a link to a skill folder. You see it before adding it.
 - Deleting a skill moves it to the Recycle Bin.

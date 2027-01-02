@@ -1,6 +1,6 @@
 import { DownloadIcon, NotebookPenIcon, PencilIcon, PlusIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react'
 import { Tip } from '@/components/tip'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { call } from './api'
 import { Screen, ScreenFooter, ScreenHeader, ScreenSections, ScreenTitle } from './Screen'
+import { suggestedSkills } from './suggested-skills'
 import { errorOf } from './text'
 
 type ScreenProps = { open: boolean }
@@ -169,12 +170,13 @@ export function SkillsScreen({ open }: ScreenProps) {
   const [skills, setSkills] = useState<SkillSummary[] | null>(null)
   const [editing, setEditing] = useState<{ folder?: string; text: string } | null>(null)
   const [error, setError] = useState('')
-  const [adding, setAdding] = useState(false)
+  // A link opens that skill to read; an empty text asks for one.
+  const [adding, setAdding] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
     setEditing(null)
-    setAdding(false)
+    setAdding(null)
     setError('')
     call<SkillSummary[]>('/skills').then(setSkills, (caught) => setError(errorOf(caught)))
   }, [open])
@@ -210,6 +212,8 @@ export function SkillsScreen({ open }: ScreenProps) {
     }
   }
 
+  const suggestions = skills ? suggestedSkills.filter((suggestion) => !skills.some((skill) => skill.folder === suggestion.folder)) : []
+
   return (
     <Screen open={open}>
       <ScreenHeader>
@@ -234,7 +238,7 @@ export function SkillsScreen({ open }: ScreenProps) {
       )}
       {error && !editing && <p className="text-sm text-destructive">{error}</p>}
       <ScreenFooter>
-        <Button variant="outline" onClick={() => setAdding(true)}>
+        <Button variant="outline" onClick={() => setAdding('')}>
           <DownloadIcon />
           Add from GitHub
         </Button>
@@ -243,7 +247,30 @@ export function SkillsScreen({ open }: ScreenProps) {
           New skill
         </Button>
       </ScreenFooter>
-      <AddFromGitHub open={adding} onClose={() => setAdding(false)} onAdded={(next) => (setSkills(next), setAdding(false))} />
+      {suggestions.length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="text-xs tracking-wide text-muted-foreground uppercase">Suggested</h2>
+          <ul aria-label="Suggested skills" className="grid min-w-0 gap-x-8 sm:grid-cols-2">
+            {suggestions.map(({ folder, name, description, icon: Icon, source }) => (
+              <li key={folder} className="flex min-w-0 items-center gap-3 border-b py-3">
+                <Icon className="size-5 shrink-0 text-muted-foreground" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{name}</p>
+                  <Tip label={description} delay={500}>
+                    <p className="line-clamp-2 text-xs text-muted-foreground">{description}</p>
+                  </Tip>
+                </div>
+                <Tip label="Read and add">
+                  <Button size="icon-sm" aria-label={`Add ${name}`} onClick={() => setAdding(source)}>
+                    <PlusIcon />
+                  </Button>
+                </Tip>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <AddFromGitHub from={adding} onClose={() => setAdding(null)} onAdded={(next) => (setSkills(next), setAdding(null))} />
       <Dialog open={editing !== null} onOpenChange={(next) => !next && (setEditing(null), setError(''))}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
@@ -295,33 +322,42 @@ type Preview = {
 }
 
 // A skill from GitHub: the user gives a repository or folder, reads the skill, then adds it.
-// A repository with several skills lists them to pick from.
-function AddFromGitHub({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (skills: SkillSummary[]) => void }) {
+// A repository with several skills lists them to pick from. from: a suggested skill opens right away.
+function AddFromGitHub({ from, onClose, onAdded }: { from: string | null; onClose: () => void; onAdded: (skills: SkillSummary[]) => void }) {
   const [source, setSource] = useState('')
+  const [suggested, setSuggested] = useState(false)
+  // What was asked for last: an earlier, slower answer is dropped.
+  const asked = useRef('')
   const [choices, setChoices] = useState<{ name: string; source: string }[] | null>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!open) return
-    setSource('')
+    asked.current = from ?? ''
+    if (from === null) return
+    setSource(from)
+    setSuggested(from !== '')
+    setBusy(false)
     setChoices(null)
     setPreview(null)
     setError('')
-  }, [open])
+    if (from) void look(from)
+  }, [from])
 
-  async function look(from: string) {
+  async function look(link: string) {
+    asked.current = link
     setBusy(true)
     setError('')
     try {
-      const result = await call<Preview | { choices: { name: string; source: string }[] }>('/skills/preview', { source: from })
+      const result = await call<Preview | { choices: { name: string; source: string }[] }>('/skills/preview', { source: link })
+      if (asked.current !== link) return
       if ('choices' in result) setChoices(result.choices)
       else setPreview(result)
     } catch (caught) {
-      setError(errorOf(caught))
+      if (asked.current === link) setError(errorOf(caught))
     } finally {
-      setBusy(false)
+      if (asked.current === link) setBusy(false)
     }
   }
 
@@ -338,7 +374,7 @@ function AddFromGitHub({ open, onClose, onAdded }: { open: boolean; onClose: () 
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog open={from !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto [scrollbar-gutter:stable] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{preview ? preview.name : 'Add a skill from GitHub'}</DialogTitle>
@@ -349,7 +385,9 @@ function AddFromGitHub({ open, onClose, onAdded }: { open: boolean; onClose: () 
           </Tip>
         </DialogHeader>
 
-        {!preview && (
+        {suggested && !preview && !error && <Spinner className="mx-auto my-6" />}
+
+        {!preview && (!suggested || error) && (
           <form
             className="flex gap-2"
             onSubmit={(event) => {
@@ -430,9 +468,11 @@ function AddFromGitHub({ open, onClose, onAdded }: { open: boolean; onClose: () 
 
         {preview && (
           <DialogFooter>
-            <Button variant="outline" className="sm:mr-auto" onClick={() => (setPreview(null), setError(''))}>
-              Back
-            </Button>
+            {!suggested && (
+              <Button variant="outline" className="sm:mr-auto" onClick={() => (setPreview(null), setError(''))}>
+                Back
+              </Button>
+            )}
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, posix, relative, resolve } from 'node:path'
+import { frontMatter } from './front-matter'
 import { skillsDir } from './knowledge'
 
 // Adding a skill from GitHub. Nobody reviews published skills, and a skill is instructions the agent
@@ -60,12 +61,6 @@ async function github(url: string): Promise<Response> {
   return response
 }
 
-const field = (text: string, key: string): string =>
-  text
-    .match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))?.[1]
-    .trim()
-    .replace(/^["']|["']$/g, '') ?? ''
-
 const slug = (text: string): string =>
   text
     .toLowerCase()
@@ -97,8 +92,9 @@ export async function previewSkill(input: string): Promise<SkillPreview> {
     })
   )
   const text = files.find((file) => file.path === 'SKILL.md')!.data.toString('utf8')
-  const name = field(text, 'name')
-  const description = field(text, 'description')
+  const field = frontMatter(text)
+  const name = field('name')
+  const description = field('description')
   if (!description) throw new Error('This SKILL.md has no description, so the agent would not know when to use it.')
   const folder = SKILL_NAME.test(name) ? name : slug(name || posix.basename(dir) || source.repo)
   if (!folder) throw new Error('This skill has no usable name.')

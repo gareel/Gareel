@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 import { tool, type ToolSet } from 'ai'
 import { app, shell } from 'electron'
 import { z } from 'zod'
+import { frontMatter } from './front-matter'
 import { writeSafely } from './save'
 import { inside } from './tools'
 
@@ -33,11 +34,7 @@ async function skillsIn(dir: string): Promise<Skill[]> {
   const skills: Skill[] = []
   for (const entry of entries.filter((item) => item.isDirectory())) {
     const text = await read(join(dir, entry.name, 'SKILL.md'))
-    const field = (key: string): string =>
-      text
-        .match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))?.[1]
-        .trim()
-        .replace(/^["']|["']$/g, '') ?? ''
+    const field = frontMatter(text)
     if (text) skills.push({ name: field('name') || entry.name, description: field('description'), dir: join(dir, entry.name) })
   }
   return skills
@@ -57,7 +54,7 @@ async function docsOverview(): Promise<string> {
   const pages: string[] = []
   for (const file of files) {
     const text = await read(join(docsDir(), file))
-    const field = (key: string): string => text.match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))?.[1].trim() ?? ''
+    const field = frontMatter(text)
     pages.push(`- ${file}: ${field('title')}. ${field('description')}`)
   }
   return `Gareel's own documentation. Read the pages a question needs with the skill tool: name using-gareel, file the page's path.
