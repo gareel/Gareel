@@ -13,6 +13,7 @@ const names = [
   'run_command',
   'stop_process',
   'remember',
+  'save_skill',
   'browser_click',
   'browser_type',
   'browser_press',

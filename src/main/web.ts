@@ -137,7 +137,7 @@ function isPlain(address: string): boolean {
 }
 
 // Tools whose results hold nothing written by others.
-const OWN_TOOLS = ['todo', 'remember']
+const OWN_TOOLS = ['todo', 'remember', 'save_skill']
 const isOutside = (name: string, failed: boolean): boolean => !OWN_TOOLS.includes(name) && !(name === 'web_search' && failed)
 
 // A page is opened without asking when the user wrote its address, or a search result or earlier page gave it.

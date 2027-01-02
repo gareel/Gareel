@@ -12,6 +12,7 @@ Gareel runs on your computer, so some actions wait for your approval.
 | Writing or editing files | In **Asks first** mode. Undo puts these changes back. |
 | Python that saves files | In **Asks first** mode. Python itself runs in a sandbox without network or disk access. |
 | Opening a page whose address the assistant made up | When the address could carry your information, see [Web pages](#web-pages). Addresses from you, search results or pages it read open freely. |
+| Saving a skill | Every time, with the whole text, because the agent follows it in later chats. |
 | Using a connector | Every time, unless you chose **Always allow** for that action. |
 | Clicking, typing or pressing keys in the browser pane | The first time on each site in a chat. |
 | Running a command | Every new command, also in **Changes allowed** mode, unless it [only looks](#commands-that-only-look) or you chose **Always allow** for it. In **Works on its own** mode, only [risky ones](#working-on-its-own). |

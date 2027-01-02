@@ -316,6 +316,7 @@ type Preview = {
   text: string
   files: string[]
   scripts: boolean
+  packages: boolean
   license: string
   exists: boolean
   source: string
@@ -435,11 +436,14 @@ function AddFromGitHub({ from, onClose, onAdded }: { from: string | null; onClos
             <a href={preview.source} target="_blank" rel="noreferrer" className="truncate text-xs text-muted-foreground underline underline-offset-2">
               {preview.source}
             </a>
-            {preview.scripts && (
-              <p className="flex gap-2 text-sm">
-                <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-primary" />
-                This skill includes scripts. Gareel cannot run them, so the parts that need them will not work.
-              </p>
+            {(preview.scripts || preview.packages) && (
+              <div role="alert" className="flex gap-2 text-sm">
+                <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
+                <div className="grid gap-1">
+                  {preview.scripts && <p>This skill contains scripts. They can harm your computer. Add it only if you trust the maker.</p>}
+                  {preview.packages && <p>It has a node_modules folder. Skills do not need one, and attackers have used it to hide harmful programs.</p>}
+                </div>
+              </div>
             )}
             <pre
               aria-label="SKILL.md"

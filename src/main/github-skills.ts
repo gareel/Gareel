@@ -12,8 +12,8 @@ import { skillsDir } from './knowledge'
 const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const MAX_FILES = 100
 const MAX_BYTES = 5_000_000
-// Files a skill may expect the agent to run. Gareel cannot run them, so the user is told.
-const SCRIPT = /\.(py|sh|bash|js|mjs|cjs|ts|ps1|bat|cmd|rb|pl|php|exe)$/i
+// Files a skill may have the agent run, in Code with run_command. They can do anything the user can, so the user is warned.
+const SCRIPT = /\.(py|sh|bash|[cm]?[jt]sx?|ps1|psm1|bat|cmd|com|vbs|hta|rb|pl|php|exe|dll|msi|scr|lnk|jar|node)$/i
 
 type Source = { owner: string; repo: string; ref?: string; path: string }
 type Pending = { folder: string; files: { path: string; data: Buffer }[]; source: string }
@@ -28,6 +28,8 @@ export type SkillPreview =
       text: string
       files: string[]
       scripts: boolean
+      // A node_modules folder: no skill needs one, and attackers have hidden programs in it.
+      packages: boolean
       license: string
       exists: boolean
       source: string
@@ -108,7 +110,8 @@ export async function previewSkill(input: string): Promise<SkillPreview> {
     folder,
     text,
     files: files.map((file) => file.path).sort(),
-    scripts: files.some((file) => SCRIPT.test(file.path)),
+    scripts: files.some((file) => SCRIPT.test(file.path) || file.data.subarray(0, 2).toString() === '#!'),
+    packages: files.some((file) => file.path.split('/').includes('node_modules')),
     // The first line of the skill's own licence file, such as "Apache License" or "All rights reserved".
     license: (
       files

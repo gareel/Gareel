@@ -337,6 +337,8 @@ async function reply(body: ChatRequest, run: Run, isNew: boolean): Promise<Reada
       ...commands.approval,
       ...actions.approval,
       ...(planning ? lookOnlyApproval(allTools) : {}),
+      // A skill steers later chats, so the user always reads it first.
+      ...(planning ? {} : { save_skill: 'user-approval' as const }),
       [PLAN_TOOL]: 'user-approval'
     },
     stopWhen: isStepCount(maxSteps),

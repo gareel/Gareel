@@ -44,6 +44,8 @@ type Input = {
   port?: number
   id?: string
   plan?: string
+  description?: string
+  instructions?: string
 } & Replacement
 
 // An action of a connector, used through use_connector_action (see src/main/actions.ts), shows as that action.
@@ -67,6 +69,7 @@ const labels: Record<string, string> = {
   process_output: 'Read output',
   stop_process: 'Stop process',
   skill: 'Skill',
+  save_skill: 'Save skill',
   remember: 'Memory',
   search_chats: 'Search chats',
   find_connector_action: 'Look up action',
@@ -323,7 +326,7 @@ function ToolCallCard({ part, chatId, folder, allowEdits, docker, onDecision, un
   // Documents are not text, so they have no line counts.
   const lines = changed && !undone && typeof output === 'object' && typeof output.added === 'number' ? output : undefined
   // A long file takes a while to write: the lines so far show that it goes on.
-  const writing = running ? (input.content ?? input.markdown)?.split('\n').length : undefined
+  const writing = running ? (input.content ?? input.markdown ?? input.instructions)?.split('\n').length : undefined
   const note = part.state === 'output-error' ? 'failed' : declined ? 'declined' : waiting ? 'needs your approval' : undone ? 'undone' : ''
 
   async function undo() {
@@ -446,6 +449,19 @@ function ToolCallCard({ part, chatId, folder, allowEdits, docker, onDecision, un
               <p className="text-sm text-muted-foreground">
                 Nothing has changed yet. Once you start, file changes {allowEdits ? 'run without asking' : 'wait for your approval'}. To change the plan, type
                 what should be different.
+              </p>
+            )}
+          </>
+        )}
+        {name === 'save_skill' && (
+          <>
+            <Block label="When to use it" text={input.description ?? ''} />
+            <Block label="Instructions" text={input.instructions ?? ''} tone="bg-green-500/10" />
+            {waiting && (
+              <p className="text-sm">
+                {input.replace
+                  ? 'This replaces the skill you have with this name.'
+                  : 'The agent follows these instructions in later chats when a task matches.'}
               </p>
             )}
           </>
