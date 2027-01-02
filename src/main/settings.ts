@@ -154,10 +154,10 @@ export function saveProvider(input: ProviderInput): void {
   writeSettings(settings)
 }
 
-// A ChatGPT account just signed in to: the user wants to use it, so it becomes the one in use.
-export function addChatGPT(account: string, key: string, model: string): void {
+// An account just signed in to: the user wants to use it, so it becomes the one in use.
+export function addSignedIn(account: Omit<Provider, 'id' | 'key'>, key: string): void {
   const settings = loadSettings()
-  const provider: Provider = { id: randomUUID(), type: 'chatgpt', name: 'ChatGPT', baseURL: '', model, key: encrypt(key), account }
+  const provider: Provider = { ...account, id: randomUUID(), key: encrypt(key) }
   writeSettings({ ...settings, active: provider.id, providers: [...settings.providers, provider] })
 }
 export function saveKey(id: string, key: string): void {

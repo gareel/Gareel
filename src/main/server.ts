@@ -16,7 +16,9 @@ import { gitCommit, gitFile, gitPush, gitState } from './git'
 import { installSkill, previewSkill } from './github-skills'
 import { allSkills, deleteSkill, MEMORY_LIMIT, readMemory, readSkill, saveMemory, saveSkill, userSkills } from './knowledge'
 import { listModels, thinkingLevels } from './models'
-import { cancelSignIn, signInToChatGPT, signOutOfChatGPT } from './chatgpt'
+import { signInToChatGPT, signOutOfChatGPT } from './chatgpt'
+import { signInToOpenRouter } from './openrouter'
+import { cancelSignIn } from './sign-in'
 import { cancelDownload, downloadModel, ollamaDownloads } from './ollama'
 import { copyFiles, fileInfo, openMade, saveMade, trashFiles } from './files'
 import { previewCells } from './preview'
@@ -84,7 +86,8 @@ const routes: Record<string, Route> = {
     return publicSettings()
   },
   'POST /chatgpt/sign-in': async (input) => (await signInToChatGPT(input.id), publicSettings()),
-  'POST /chatgpt/cancel': cancelSignIn,
+  'POST /openrouter/sign-in': async () => (await signInToOpenRouter(), publicSettings()),
+  'POST /sign-in/cancel': cancelSignIn,
   'POST /models': listModels,
   'POST /thinking': (input) => thinkingLevels(text(input.id)),
   'GET /ollama/recommended': recommendModels,

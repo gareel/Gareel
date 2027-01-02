@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { call, type Provider, type Settings } from './api'
-import { errorOf } from './text'
+import type { Provider, Settings } from './api'
+import { SignInButton } from './SignIn'
 
 // Using a ChatGPT plan, as OpenAI's guidelines for it ask: https://developers.openai.com/siwc/ui-ux-guidelines
 
@@ -21,40 +21,20 @@ export const ManageUsage = ({ size, className }: { size?: 'sm'; className?: stri
   </Button>
 )
 
-// Opens the browser to sign in, and waits for it. id: signs in to that account again.
+// id: signs in to that account again.
 type SignInProps = { id?: string; label?: string; onSaved: (settings: Settings) => void; onError: (text: string) => void }
-export function ContinueWithChatGPT({ id, label = 'Continue with ChatGPT', onSaved, onError }: SignInProps) {
-  const [waiting, setWaiting] = useState(false)
-  // Leaving the page ends the wait.
-  useEffect(() => () => void (waiting && call('/chatgpt/cancel', {})), [waiting])
-  async function signIn() {
-    setWaiting(true)
-    onError('')
-    try {
-      onSaved(await call<Settings>('/chatgpt/sign-in', { id }))
-    } catch (caught) {
-      const text = errorOf(caught)
-      if (!text.includes('was cancelled')) onError(text)
-    } finally {
-      setWaiting(false)
-    }
-  }
-  if (waiting)
-    return (
-      <span className="flex items-center gap-2 text-sm text-muted-foreground">
-        <span role="status">Finish in your browser...</span>
-        <Button type="button" size="sm" variant="ghost" onClick={() => void call('/chatgpt/cancel', {})}>
-          Cancel
-        </Button>
-      </span>
-    )
-  return (
-    <Button type="button" onClick={() => void signIn()} className="bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/85">
-      <ChatGPTLogo />
-      {label}
-    </Button>
-  )
-}
+export const ContinueWithChatGPT = ({ id, label = 'Continue with ChatGPT', onSaved, onError }: SignInProps) => (
+  <SignInButton
+    path="/chatgpt/sign-in"
+    input={{ id }}
+    onSaved={onSaved}
+    onError={onError}
+    className="bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/85"
+  >
+    <ChatGPTLogo />
+    {label}
+  </SignInButton>
+)
 
 // Shown once, after the first sign-in.
 export const UsingYourPlan = ({ onClose }: { onClose: () => void }) => (

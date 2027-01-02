@@ -1,4 +1,4 @@
-import { types } from './ModelsScreen'
+import { iconOf } from './ModelsScreen'
 import { shortlist, split, type Model } from './shortlist'
 import { examples } from './start'
 import { askModels, knownModels, useModels } from './useModels'
@@ -406,7 +406,7 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
         () => undefined
       )
   }, [provider?.id])
-  const ProviderIcon = provider?.model ? types[provider.type].Icon : CpuIcon
+  const ProviderIcon = provider?.model ? iconOf(provider) : CpuIcon
   const name = knownModels.get(provider?.id ?? '')?.find((item) => item.id === provider?.model)?.name ?? provider?.model
 
   const groups = [
@@ -415,7 +415,7 @@ function ModelMenu({ providers, provider, onChange, onOpenSettings }: ModelMenuP
     { name: 'Local models', items: usable.filter((item) => item.type === 'ollama') }
   ].filter((group) => group.items.length)
   const submenu = (item: Provider) => {
-    const { Icon } = types[item.type]
+    const Icon = iconOf(item)
     return (
       <DropdownMenuSub key={item.id}>
         <DropdownMenuSubTrigger>

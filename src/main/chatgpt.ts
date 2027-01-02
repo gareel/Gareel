@@ -1,10 +1,9 @@
-import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { createOpenAI } from '@ai-sdk/openai'
 import { APICallError, wrapLanguageModel } from 'ai'
 import { shell } from 'electron'
 import * as oidc from 'openid-client'
-import { addChatGPT, decrypt, hostId, loadSettings, saveKey, type Provider } from './settings'
+import { addSignedIn, decrypt, hostId, loadSettings, saveKey, type Provider } from './settings'
+import { signInWithBrowser } from './sign-in'
 
 // Sign in with ChatGPT: a user's own ChatGPT plan pays for the models, through OpenAI's route for
 // open-source apps (https://developers.openai.com/siwc/token-sharing-open-source). Gareel gets its own
@@ -17,7 +16,6 @@ const USE_PLAN = 'chatgpt.tokens.use.direct'
 const SCOPE = `openid profile email offline_access resource.invoke ${USE_PLAN}`
 // Names Gareel at the first sign-in. OpenAI then gives this user their own client id.
 const NEW_CLIENT = 'dynamic_agent_client'
-const SIGN_IN_TIME = 10 * 60_000
 
 // Kept encrypted, in the place of an API key.
 type Account = { clientId: string; subject: string; email: string; idToken: string; accessToken: string; refreshToken: string; expiresAt: number }
@@ -49,52 +47,20 @@ const tokensOf = (tokens: oidc.TokenEndpointResponse, before?: Account) => ({
   expiresAt: Date.now() + (tokens.expires_in ?? 3600) * 1000
 })
 
-let stopWaiting: ((reason: Error) => void) | undefined
-export const cancelSignIn = (): void => stopWaiting?.(new Error('The sign-in was cancelled.'))
-
 // Opens OpenAI's page in the browser and waits until the user comes back from it.
 // id: signs in again to an account that is already there. Otherwise a new one is added.
 export async function signInToChatGPT(id?: string): Promise<void> {
-  cancelSignIn()
   const before = accountOf(providerOf(id))
   const config = await configFor(before?.clientId ?? NEW_CLIENT)
   const pkceCodeVerifier = oidc.randomPKCECodeVerifier()
   const expectedState = oidc.randomState()
   const expectedNonce = oidc.randomNonce()
 
-  let server: Server | undefined
-  let timer: NodeJS.Timeout | undefined
-  try {
-    await new Promise<void>((done, fail) => {
-      stopWaiting = fail
-      timer = setTimeout(() => fail(new Error('The sign-in took too long. Try again.')), SIGN_IN_TIME)
-      let used = false
-      server = createServer((request, response) => {
-        const page = (text: string): void =>
-          void response
-            .writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' })
-            .end(`<!doctype html><title>Gareel</title><p style="font:16px system-ui;margin:3rem">${text}</p>`)
-        const url = new URL(request.url ?? '/', redirect)
-        // Anything else on this computer can call this address too: it does not end the wait.
-        if (used || url.pathname !== '/auth/callback' || url.searchParams.get('state') !== expectedState) return page('This sign-in is unknown or has expired.')
-        used = true
-        finish(url).then(
-          () => (page('Signed in. You can close this tab and go back to Gareel.'), done()),
-          (error) => (page('The sign-in failed. Go back to Gareel to see why.'), fail(error))
-        )
-      })
-      let redirect = ''
-      server.once('error', fail)
-      server.listen(0, '127.0.0.1', () => {
-        redirect = `http://127.0.0.1:${(server!.address() as AddressInfo).port}/auth/callback`
-        start(redirect).catch(fail)
-      })
-    })
-  } finally {
-    clearTimeout(timer)
-    stopWaiting = undefined
-    server?.close()
-  }
+  await signInWithBrowser({
+    start: (origin) => start(`${origin}/auth/callback`),
+    isOurs: (url) => url.pathname === '/auth/callback' && url.searchParams.get('state') === expectedState,
+    finish
+  })
 
   async function start(redirect: string): Promise<void> {
     const url = oidc.buildAuthorizationUrl(config, {
@@ -131,7 +97,8 @@ export async function signInToChatGPT(id?: string): Promise<void> {
     if (!tokens.scope?.split(' ').includes(USE_PLAN)) throw new Error('Gareel was not allowed to use your ChatGPT plan. Sign in again and allow it.')
     const account: Account = { clientId, subject: claims.sub, email: String(claims.email ?? before?.email ?? ''), ...tokensOf(tokens) }
     if (before) return saveKey(id!, JSON.stringify(account))
-    addChatGPT(account.email, JSON.stringify(account), (await modelsWith(account.accessToken))[0]?.slug ?? '')
+    const model = (await modelsWith(account.accessToken))[0]?.slug ?? ''
+    addSignedIn({ type: 'chatgpt', name: 'ChatGPT', baseURL: '', model, account: account.email }, JSON.stringify(account))
   }
 }
 

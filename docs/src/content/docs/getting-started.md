@@ -42,6 +42,15 @@ If you already pay for ChatGPT, Gareel can use that plan. You need no key.
 
 What Gareel uses counts toward your plan's limits.
 
+### Try a free model
+
+[OpenRouter](https://openrouter.ai) offers models of many companies, some of them free. You need an account there, but no payment details.
+
+1. Choose **Sign in with OpenRouter**. Your browser opens at OpenRouter.
+2. Sign in or make an account there, and allow Gareel. Then go back to Gareel.
+
+OpenRouter allows 50 free requests a day, and one task takes several. The company that runs a free model may keep what you send and train on it, so don't use it for private files.
+
 ### Use an API key
 
 A key lets Gareel use a provider's models. You pay the provider for what you use, so you may need to buy credit there first.

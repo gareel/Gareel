@@ -18,6 +18,15 @@ Open **Models > Subscriptions** and choose **Continue with ChatGPT**. Sign in at
 
 The sign-in is stored encrypted, like a key. OpenAI ends it after 30 days without use; then choose **⋯ > Edit** and **Sign in again**.
 
+## Sign in with OpenRouter
+
+[OpenRouter](https://openrouter.ai) gives one account access to the models of many companies. Open **Models > API keys**, choose **Add API key** and then the provider **OpenRouter**. With **Sign in with OpenRouter** you approve Gareel in your browser, and OpenRouter makes a key for it. You can set a spending limit for that key on the same page.
+
+- **Free models**: you start with one of these, and need no payment details. OpenRouter allows 50 free requests a day, or 1,000 once you have bought 10 credits. One task takes several requests.
+- **Privacy**: the company that runs a free model may keep what you send and train on it. OpenRouter's [privacy settings](https://openrouter.ai/settings/privacy) let you refuse that, but then some free models do not work.
+- **Paid models**: buy credits at OpenRouter first. Then click OpenRouter under **Models** and switch on the models you want in the chat's menu.
+- **Stopping**: **⋯ > Remove** takes the key out of Gareel. Delete it at [OpenRouter](https://openrouter.ai/keys) as well, as it keeps working there.
+
 ## Add an API key
 
 Open **Models > API keys** and choose **Add API key**:
