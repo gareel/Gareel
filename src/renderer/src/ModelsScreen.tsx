@@ -1,7 +1,7 @@
 import { CheckIcon, ChevronRightIcon, CreditCardIcon, DownloadIcon, EllipsisIcon, KeyRoundIcon, LaptopIcon, PlugIcon, PlusIcon } from 'lucide-react'
 import { Tip } from '@/components/tip'
 import { useEffect, useMemo, useState } from 'react'
-import { siAnthropic, siOllama, siOpenrouter } from 'simple-icons'
+import { siAnthropic, siOllama } from 'simple-icons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,9 +12,10 @@ import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { ChatGPTAccount, ChatGPTLogo, ContinueWithChatGPT, UsingYourPlan } from './ChatGPT'
-import { activeProvider, call, isReachable, type Provider, type ProviderType, type Settings } from './api'
+import { activeProvider, call, isReachable, type Provider, type Settings } from './api'
 import { cn } from '@/lib/utils'
 import { LONG, shortlist, type Model } from './shortlist'
+import { OpenRouterLogo, SignInWithOpenRouter, UsingFreeModel } from './OpenRouter'
 import { Screen, ScreenSections, ScreenTitle } from './Screen'
 import { services } from './start'
 import { useModels } from './useModels'
@@ -36,17 +37,14 @@ const OllamaLogo = () => (
     <path d={siOllama.path} />
   </svg>
 )
-const OpenRouterLogo = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d={siOpenrouter.path} />
-  </svg>
-)
-const serviceIcon = (name: string) => (name === 'Anthropic' ? AnthropicLogo : name === 'OpenRouter' ? OpenRouterLogo : PlugIcon)
-export const types: Record<ProviderType, { name: string; Icon: React.ComponentType }> = {
-  chatgpt: { name: 'ChatGPT', Icon: ChatGPTLogo },
-  compatible: { name: 'OpenAI-compatible endpoint', Icon: PlugIcon },
-  anthropic: { name: 'Anthropic', Icon: AnthropicLogo },
-  ollama: { name: 'Ollama', Icon: OllamaLogo }
+// OpenAI's logo is the one of ChatGPT.
+const logos: Record<string, React.ComponentType> = { Anthropic: AnthropicLogo, OpenAI: ChatGPTLogo, OpenRouter: OpenRouterLogo }
+const serviceIcon = (name: string) => logos[name] ?? PlugIcon
+// By its address and not its name, which the user can change.
+export function iconOf({ type, baseURL }: Provider): React.ComponentType {
+  if (type === 'chatgpt') return ChatGPTLogo
+  if (type === 'ollama') return OllamaLogo
+  return serviceIcon(services.find((service) => service.type === type && (type === 'anthropic' || hostOf(service.baseURL) === hostOf(baseURL)))?.name ?? '')
 }
 
 const sections = [
@@ -75,8 +73,8 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   // null: no form. 'new': adding. Otherwise the id of the provider being edited.
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
-  // Just signed in to ChatGPT.
-  const [welcome, setWelcome] = useState(false)
+  // What the user just signed in to. Kept while the pop-up closes, so its text stays.
+  const [welcome, setWelcome] = useState<{ to: 'chatgpt' | 'openrouter'; open: boolean }>({ to: 'chatgpt', open: false })
   const [error, setError] = useState('')
   // Counts saved forms: a new key can list other models, so the lists are asked again.
   const [saves, setSaves] = useState(0)
@@ -91,7 +89,8 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
   }, [open, settings === null])
 
   const editedAccount = plans.find((provider) => provider.id === editing)
-  const signedIn = (next: Settings) => (onSaved(next), setWelcome(true))
+  const signedIn = (next: Settings) => (onSaved(next), setWelcome({ to: 'chatgpt', open: true }))
+  const signedInToOpenRouter = (next: Settings) => (onSaved(next), setEditing(null), setWelcome({ to: 'openrouter', open: true }))
   const add = (name: string) => (setService(name), setEditing('new'), setError(''))
   async function remove(id: string) {
     try {
@@ -123,7 +122,7 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
           )}
         </div>
         {section === 'start' ? (
-          <StartGuide onService={add} onLocal={() => setSection('local')} onSignedIn={signedIn} />
+          <StartGuide onService={add} onLocal={() => setSection('local')} onSignedIn={signedIn} onOpenRouter={signedInToOpenRouter} />
         ) : (
           <ScreenSections sections={sections} value={section} onChange={(next) => (setSection(next), setError(''))}>
             {section === 'keys' && keys.length === 0 && <p className="text-sm text-muted-foreground">No API keys yet.</p>}
@@ -173,6 +172,7 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
                   setSaves(saves + 1)
                   setEditing(null)
                 }}
+                onOpenRouter={signedInToOpenRouter}
                 onCancel={() => setEditing(null)}
               />
             )}
@@ -180,9 +180,13 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
         </Dialog>
       </Screen>
       {/* Apart from the page: after a first sign-in the chat opens. */}
-      <Dialog open={welcome} onOpenChange={setWelcome}>
+      <Dialog open={welcome.open} onOpenChange={(open) => setWelcome({ ...welcome, open })}>
         <DialogContent>
-          <UsingYourPlan onClose={() => setWelcome(false)} />
+          {welcome.to === 'chatgpt' ? (
+            <UsingYourPlan onClose={() => setWelcome({ ...welcome, open: false })} />
+          ) : (
+            <UsingFreeModel onClose={() => setWelcome({ ...welcome, open: false })} />
+          )}
         </DialogContent>
       </Dialog>
     </>
@@ -190,9 +194,21 @@ export function ModelsScreen({ open, settings, onSaved }: Props) {
 }
 
 // The first screen of a new user: which model to work with. Once one is connected, the chat opens.
-type StartProps = { onService: (name: string) => void; onLocal: () => void; onSignedIn: (settings: Settings) => void }
-function StartGuide({ onService, onLocal, onSignedIn }: StartProps) {
+type StartProps = {
+  onService: (name: string) => void
+  onLocal: () => void
+  onSignedIn: (settings: Settings) => void
+  onOpenRouter: (settings: Settings) => void
+}
+function StartGuide({ onService, onLocal, onSignedIn, onOpenRouter }: StartProps) {
   const [error, setError] = useState('')
+  const [freeError, setFreeError] = useState('')
+  const problem = (text: string) =>
+    text && (
+      <p role="alert" className="text-sm text-destructive">
+        {text}
+      </p>
+    )
   const choice = (name: string, Icon: React.ComponentType, onClick: () => void, tip?: string) => (
     <Tip key={name} label={tip}>
       <button
@@ -209,16 +225,18 @@ function StartGuide({ onService, onLocal, onSignedIn }: StartProps) {
   return (
     <div className="grid max-w-xl gap-6">
       <p className="text-sm text-muted-foreground">
-        Gareel needs an AI model to work with. Use the ChatGPT plan you have, pay a provider for what you use, or run a model on this computer for free.
+        Gareel needs an AI model to work with. Use the ChatGPT plan you have, try a free model, pay a provider for what you use, or run a model on this
+        computer.
       </p>
       <section className="grid justify-items-start gap-3">
         <h2 className="text-base font-semibold">Use my ChatGPT plan</h2>
         <ContinueWithChatGPT onSaved={onSignedIn} onError={setError} />
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {problem(error)}
+      </section>
+      <section className="grid justify-items-start gap-3">
+        <h2 className="text-base font-semibold">Try a free model</h2>
+        <SignInWithOpenRouter onSaved={onOpenRouter} onError={setFreeError} />
+        {problem(freeError)}
       </section>
       <section className="grid gap-3">
         <h2 className="text-base font-semibold">Use an API key</h2>
@@ -506,7 +524,7 @@ const SAME = ' same'
 
 // One provider, as a row that opens to a switch per model, for the shortlist in the chat's model menu.
 function ProviderModels({ provider, active, onSaved, onEdit, onRemove, again }: ProviderModelsProps) {
-  const { Icon } = types[provider.type]
+  const Icon = iconOf(provider)
   const { models, note } = useModels(provider.id, again)
   // Kept here too, so quick clicks do not wait for each other. Undefined: the automatic shortlist.
   const [listed, setListed] = useState(provider.shortlist)
@@ -628,11 +646,12 @@ type FormProps = {
   // The service a new key is for, to start with.
   service: string
   onSaved: (settings: Settings) => void
+  onOpenRouter: (settings: Settings) => void
   onCancel: () => void
 }
 
 // Adds a provider, or edits one. The model list is asked from the provider once there is a key.
-function ProviderForm({ provider, service: firstService, onSaved, onCancel }: FormProps) {
+function ProviderForm({ provider, service: firstService, onSaved, onOpenRouter, onCancel }: FormProps) {
   const [service, setService] = useState(services.find((item) => item.name === firstService)!)
   const type = provider?.type ?? service.type
   // Only a service Gareel does not know needs its address and a name.
@@ -726,6 +745,12 @@ function ProviderForm({ provider, service: firstService, onSaved, onCancel }: Fo
               })}
             </SelectContent>
           </Select>
+        </div>
+      )}
+      {!provider && service.name === 'OpenRouter' && (
+        <div className="grid justify-items-start gap-4">
+          <SignInWithOpenRouter onSaved={onOpenRouter} onError={setError} />
+          <p className="text-sm text-muted-foreground">Or use a key you have:</p>
         </div>
       )}
       {asksURL && (
